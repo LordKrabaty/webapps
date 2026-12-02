@@ -1628,6 +1628,12 @@ function parseItemText(raw, resolvePresent) {
   let blockType = 'TASK', isSubtask = false, done = false, urgent = false;
   let targetBlockKey = null, targetBlockId = null, typeResolve = null;
 
+  // "- [ ] text" / "- [x] text" — a checklist line pasted from Markdown notes (Obsidian): the box is the task marker
+  // like "✒ text", a ticked box a done task like "x text". Same box forms as a description's checklist (CHK_RE),
+  // written out here so the parser does not depend on where that const sits in the file; a bare box stays text.
+  const box = text.match(/^(?:[-–—*•]\s*)?\[([ xX✓✔]?)\]\s*(\S.*)$/);
+  if (box) { isSubtask = true; done = !!box[1].trim(); text = box[2]; }
+
   // "-x text" / "text -x" → task under block x (abbreviation or a unique prefix of the block name, any case).
   // Runs twice: before the markers ("-d x done") and again once durations/times are stripped ("draft -d 30m") —
   // the abbreviation only has to be the first or the last WORD, not the first or last token of any kind.
@@ -1641,7 +1647,8 @@ function parseItemText(raw, resolvePresent) {
   takeBlockAbbrev();
   const viaSendMarker = text.charCodeAt(0) === 0x2712;   // "✒ …" = a task moved here with → — never refused (see unknownAbbrev)
 
-  if (text.startsWith('✒')) { isSubtask = true; text = text.replace(/^(?:✒️?\s*)+/, ''); }
+  if (box) { /* the box already said task / done — "- [ ] x ray" must not turn done */ }
+  else if (text.startsWith('✒')) { isSubtask = true; text = text.replace(/^(?:✒️?\s*)+/, ''); }
   else if (/^[xX] /.test(text)) { isSubtask = true; done = true; text = text.replace(/^[xX] /i, ''); }
 
   if (text.endsWith(' !')) { urgent = true; text = text.slice(0, -2); }
@@ -13134,6 +13141,7 @@ window.addEventListener('resize', updateAppGrid);
       <table>
         <tr><td><code>text !</code></td><td>urgent (space before the <code>!</code>) — works in the name of an existing item too (click its name); an urgent item shows the <code>!</code> there, delete it to unmark</td></tr>
         <tr><td><code>x text</code></td><td>done task</td></tr>
+        <tr><td><code>- [ ] text</code> · <code>- [x] text</code></td><td>checklist line pasted from Markdown notes: a task, a ticked box a done task (like <code>✒ text</code> / <code>x text</code>)</td></tr>
         <tr><td><code>✒ text</code></td><td>task marker — the <code>→</code> (send) button adds it when moving items between cards</td></tr>
         <tr><td><code>20m</code> · <code>2h</code> · <code>45 min</code></td><td>length, anywhere in the line</td></tr>
         <tr><td><code>9:30-10:00</code> · <code>9:30 to 10:00</code></td><td>event with a time range</td></tr>
