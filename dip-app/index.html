@@ -2605,8 +2605,8 @@ function updateLab(v, c, st) {
 // with its sum, the components (name · product picked for the weighing, a nested dip with its W), its maturing and note;
 // the total and the maturing of the whole dip. HTML for Excel: the sums are FORMULAS (a part = its components, the
 // total = the parts; written as if the table started at A1, no function names), grams x:num as 0.0, %chem x:num
-// (General); plain text: values only, the decimal separator of the browser language. The dilution block and the
-// preparation notes are not copied.
+// (General), the greys of the variant copy (see the look in labTable); plain text: values only, the decimal separator
+// of the browser language. The dilution block and the preparation notes are not copied.
 function labCopyName(r) {
   if (isDipRow(r)) return rowName(r) + ' W' + fmtNum(nestStr(r));
   const m = matById(r.mat); if (!m) return rowName(r);
@@ -2642,11 +2642,11 @@ function labTable(v) {
     });
     grid[si] = { k: 'sec', c: [T(s.name || '—'), null, N(sum, 1, rows.length ? '=' + rows.join('+') : '')] };
     parts.push('C' + (si + 1)); total += sum;
-    const mt = labMat(s.id).trim(); if (mt) grid.push({ c: [T(lt('matPart') + ' ' + mt), null, null] });
-    const nt = labNote(s.id).trim(); if (nt) grid.push({ c: [T(lt('notePart') + ': ' + nt.replace(/\s*\n\s*/g, ' · ')), null, null] });
+    const mt = labMat(s.id).trim(); if (mt) grid.push({ k: 'note', c: [T(lt('matPart') + ' ' + mt), null, null] });
+    const nt = labNote(s.id).trim(); if (nt) grid.push({ k: 'note', c: [T(lt('notePart') + ': ' + nt.replace(/\s*\n\s*/g, ' · ')), null, null] });
   });
   grid.push({ k: 'total', c: [T(lt('total', fmtNum(st.str), pct(c.tsc != null ? c.tsc * st.str / 100 : null))), null, N(total, 1, parts.length ? '=' + parts.join('+') : '')] });
-  const ma = labMat('all').trim(); if (ma) grid.push({ c: [T(lt('matAll') + ' ' + ma), null, null] });
+  const ma = labMat('all').trim(); if (ma) grid.push({ k: 'note', c: [T(lt('matAll') + ' ' + ma), null, null] });
   // plain text: a tab or line break would split the row; text that starts like a formula gets an apostrophe
   const shown = x => x.d != null ? x.n.toFixed(x.d) : xlNum(x.n);
   const txt = x => {
@@ -2655,16 +2655,24 @@ function labTable(v) {
     const t = x.t.replace(/[\t\r\n]+/g, ' ').trim(); return /^[=+\-@]/.test(t) ? "'" + t : t;
   };
   const text = grid.map(r => r.c.map(txt).join('\t').replace(/\t+$/, '')).join('\r\n');
-  const B = '.5pt solid windowtext', RS = { head: 'border-bottom:' + B + ';', total: 'border-top:' + B + ';' };
-  const td = (x, k) => {
-    const rs = RS[k] || '', b = s => (k ? '<b>' + s + '</b>' : s);
-    if (!x) return `<td style="${rs}white-space:nowrap"></td>`;
-    if (x.n == null) return `<td x:str style="${rs}white-space:nowrap">${b(esc(x.t))}</td>`;
+  // the look in Excel = the greys of the variant copy (XS, XB): the title bar dark grey, column heads pale grey, a part's
+  // row grey, maturing / note red on pale grey (first cell only), the total row pale grey; the rows with a look are bold.
+  // Thin lines everywhere, medium ones around the table, under the title and the column heads and above the total.
+  const LOOK = { title: ['head', 'head', 'head'], head: ['soft', 'soft', 'soft'], sec: ['sec', 'sec', 'sec'], total: ['soft', 'soft', 'soft'], note: ['note'] };
+  const last = grid.length - 1, M = XB.med;
+  const frame = (ri, ci) => 'border:' + XB.thin
+    + (ri === 0 || grid[ri].k === 'total' ? ';border-top:' + M : '')
+    + (ri === last || grid[ri].k === 'title' || grid[ri].k === 'head' ? ';border-bottom:' + M : '')
+    + (ci === 0 ? ';border-left:' + M : '') + (ci === 2 ? ';border-right:' + M : '');
+  const td = (x, k, ri, ci) => {
+    const lk = LOOK[k] && LOOK[k][ci], st = (lk ? XS[lk] + ';' : '') + frame(ri, ci) + ';white-space:nowrap', b = s => (k ? '<b>' + s + '</b>' : s);
+    if (!x) return `<td style="${st}"></td>`;
+    if (x.n == null) return `<td x:str style="${st}">${b(esc(x.t))}</td>`;
     const f = x.d != null ? `mso-number-format:'0${x.d ? '\\.' + '0'.repeat(x.d) : ''}';` : '';
-    return `<td x:num="${xlNum(x.n)}"${x.fm ? ` x:fmla="${esc(x.fm)}"` : ''} style="${f}${rs}text-align:right;white-space:nowrap">${b(esc(shown(x)))}</td>`;
+    return `<td x:num="${xlNum(x.n)}"${x.fm ? ` x:fmla="${esc(x.fm)}"` : ''} style="${f}${st};text-align:right">${b(esc(shown(x)))}</td>`;
   };
   const html = '<html xmlns:x="urn:schemas-microsoft-com:office:excel"><body><table>'
-    + grid.map(r => '<tr>' + r.c.map(x => td(x, r.k)).join('') + '</tr>').join('') + '</table></body></html>';
+    + grid.map((r, ri) => '<tr>' + r.c.map((x, ci) => td(x, r.k, ri, ci)).join('') + '</tr>').join('') + '</table></body></html>';
   return { text, html };
 }
 function copyLabSheet() {
@@ -3571,9 +3579,9 @@ function moveVarTo(vid, refId, after) {
 // ── COPY A VARIANT AS A TABLE (text + Excel) ──────────────────────────────
 // ⧉ on a variant puts its recipe on the clipboard twice — as plain text (tab-separated: notes, chat, mail) and as an
 // HTML table for Excel, both laid out like the recipe: name · %chem · m · % in dip · % in solid · % wet · price.
-// In Excel the heading row holds the values to type over — batch, solid and strength — and the masses are formulas
-// of those, the name a formula of the strength (see varTable); %chem and the unit prices (a number inside the price formula) are values, everything else
-// is a formula → a new batch, solid or strength (or a mass typed over) recalculates the sums, shares, solid and price.
+// In Excel the heading row holds the values to type over — batch, solid and strength — % in dip is a formula of those
+// and the masses formulas of % in dip, the name a formula of the strength (see varTable); %chem and the unit prices (a number inside the price formula) are values, everything else
+// is a formula → a new batch, solid or strength (or a % in dip / %chem / mass typed over) recalculates the masses, sums, shares, solid and price.
 //   x:num = the value · x:fmla = the formula · mso-number-format = the number format · x:str = keep as text
 // Rules (checked against Excel 2026-11-10 — pasted at B2 and at H20, sums / shares / solid as in the app):
 //   - Excel reads the x: attributes only when its namespace is declared on an <html> element (one inside the copied
@@ -3597,19 +3605,20 @@ function xlMoneyFmt(sym, d, min) {
 }
 // a number for an Excel attribute / formula: always a decimal point, never an exponent
 function xlNum(n) { const x = +(+n).toPrecision(12); return x !== 0 && Math.abs(x) < 1e-6 ? x.toFixed(12) : String(x); }
-// The look of the table in Excel — the fills, font colours and frame of the user's own sheet: name and code dark
-// green, the values to type over pink, section titles green, column heads / sums / the total row pale green, notes
+// The look of the table in Excel — the layout of the user's own sheet, greys instead of its greens (the user asked
+// for that, 2026-12-03; the greys of Excel's theme palette, the same steps as the greens were): name and code dark
+// grey, the values to type over pink, section titles grey, column heads / sums / the total row pale grey, notes
 // red, % in dip purple. LITERAL COLOURS ON PURPOSE (the one exception to "CSS variables only"): this is not app UI but
 // a table that leaves for Excel, which knows no CSS variables — nothing of it is ever shown in the app.
 // Checked against Excel 2026-11-11: background / color / font-style / text-align in the style are taken as they are,
 // <b> = bold, a .5pt border is a thin line and 1pt a medium one (of two neighbours the heavier line shows).
 const XS = {
-  head: 'background:#375623;color:#FFFFFF',      // the name and the code
+  head: 'background:#525252;color:#FFFFFF',      // the name and the code
   inp: 'background:#FCE4D6',                     // a value to type over — batch, solid, strength
-  sec: 'background:#92D050',                     // a section title with its %chem / m heads
-  soft: 'background:#E2EFDA',                    // column heads, sum labels, the total row
-  sum: 'background:#E2EFDA;font-style:italic',   // a sum of masses
-  note: 'background:#E2EFDA;color:#FF0000',      // maturing / note
+  sec: 'background:#C9C9C9',                     // a section title with its %chem / m heads
+  soft: 'background:#EDEDED',                    // column heads, sum labels, the total row
+  sum: 'background:#EDEDED;font-style:italic',   // a sum of masses
+  note: 'background:#EDEDED;color:#FF0000',      // maturing / note
   key: 'color:#7030A0'                           // % in dip
 };
 const XB = { thin: '.5pt solid windowtext', med: '1pt solid windowtext' };
@@ -3638,11 +3647,14 @@ function varTable(v) {
   // Prices leave in the currency the app shows them in: the unit prices inside the formulas are already converted with
   // the current rate (the sheet holds no rate cell), the number format carries that currency's symbol and decimals.
   const ck = dispCur(), rate = fxRate(ck), sym = CUR_SYM[ck], pd = ck === 'CZK' ? 2 : 3;
-  // The heading row drives the masses (when the recipe has a first water and some solid): batch (B1), solid of the
-  // full-strength dip (C1) and strength (G1) are values to type over, D1 shows the solid that comes out. The rules
-  // are those of scale batch / set solid / Lab weighing: every component = its recipe mass × batch × solid × strength
-  // ÷ the dry mass of the recipe, the first water takes up the rest of the batch. Without a water or without any
-  // solid there is nothing to balance with → the masses stay plain values and the heading only shows the sums.
+  // The heading row drives the sheet (when the recipe has a first water and some solid): batch (B1), solid of the
+  // full-strength dip (D1) and strength (G1) are values to type over, C1 shows the solid that comes out at that
+  // strength (= the sum of % in dip). The masses come from % IN DIP (the user asked for that, 2026-12-03): a component's
+  // % in dip = its recipe share × D1 × G1 ÷ the recipe solid, its mass = % in dip × batch ÷ %chem — so a % in dip or a
+  // %chem typed over in Excel gives a new mass. Components without a %chem (and the other waters) = their recipe mass
+  // × batch × solid × strength ÷ the dry mass of the recipe; the first water takes up the rest of the batch. The same
+  // rules as scale batch / set solid / Lab weighing. Without a water or without any solid there is nothing to balance
+  // with → the masses stay plain values, % in dip comes from them and the heading only shows the sums.
   const fw = firstWater(v), par = hasT && c.dry > 0 && !!fw, D0 = xlNum(c.dry);
   const hasMass = r => r.m != null && r.m !== '' && isFinite(+r.m);
   const others = [];   // the rows of every mass cell except the first water — it is the batch minus those
@@ -3654,7 +3666,7 @@ function varTable(v) {
   const title = S(nameW + '100', true, par && nameW.length <= 250 ? '="' + nameW.replace(/"/g, '""') + '"&(G$1*100)' : ''), solid = c.tsc / 100;
   const code = v.code ? K('head', S(v.code, true)) : null;
   const grid = [par
-    ? [K('head', title), K('inp', N(c.total, XF.m, fmt(c.total, 1))), K('inp', N(solid, XF.p2, pct(c.tsc))), N(solid, XF.p2, pct(c.tsc), '=D' + T),
+    ? [K('head', title), K('inp', N(c.total, XF.m, fmt(c.total, 1))), N(solid, XF.p2, pct(c.tsc), '=D' + T), K('inp', N(solid, XF.p2, pct(c.tsc))),
        code, K('soft', S('strength', true)), K('inp', N(1, XF.p2, '100.00%'))]
     : [K('head', title), N(c.total, XF.m, fmt(c.total, 1), '=C' + T), N(solid, XF.p2, pct(c.tsc), '=D' + T), null, code]];
   lay.forEach((L, i) => {
@@ -3666,13 +3678,14 @@ function varTable(v) {
       const conc = water ? null : nested ? x.conc : numOrNull(r.conc);   // a nested dip: its solid, live from its recipe
       const cd = conc == null ? 0 : nested ? 2 : Math.min(4, (fmtNum(conc).split('.')[1] || '').length);
       const hasM = hasMass(r);
+      const byDip = par && hasM && !water && conc > 0;   // the mass comes from its % in dip
       const mass = par && r === fw ? N(+r.m || 0, XF.m, fmtG(+r.m || 0), '=B$1' + others.map(i => '-C' + i).join(''))   // the first water = the batch minus the rest
         : !hasM ? null
-        : N(+r.m, XF.m, fmtG(r.m), par ? `=${xlNum(+r.m)}*B$1*C$1*G$1/${D0}` : '');
+        : N(+r.m, XF.m, fmtG(r.m), byDip ? `=D${n}*B$1/B${n}` : par ? `=${xlNum(+r.m)}*B$1*D$1*G$1/${D0}` : '');
       const row = [S(rowName(r)),
         conc == null ? null : N(conc / 100, xlPctFmt(cd), conc.toFixed(cd) + '%'),
         mass,
-        !water && hasT ? K('key', N(x.dip / 100, XF.p4, pct(x.dip, 4), `=C${n}*B${n}/C$${T}`, true)) : null,
+        !water && hasT ? K('key', N(x.dip / 100, XF.p4, pct(x.dip, 4), byDip ? `=${xlNum(x.dip / 100)}*D$1*G$1/${xlNum(solid)}` : `=C${n}*B${n}/C$${T}`, true)) : null,
         !water && c.dry > 0 ? N(x.solid / 100, XF.p2, pct(x.solid), `=D${n}/D$${T}`) : null,
         hasT ? N(x.wet / 100, XF.p2, pct(x.wet), `=C${n}/C$${T}`) : null,
         hasT && x.unit != null && isFinite(x.unit) ? N(x.price * rate, xlMoneyFmt(sym, pd), money(x.price, true, 3, ''), `=F${n}*${xlNum(x.unit * rate)}`) : null];   // % wet × price per kg of the component (display currency)
