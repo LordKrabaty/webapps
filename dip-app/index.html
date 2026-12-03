@@ -468,6 +468,13 @@ html.dark input[type="date"]{color-scheme:dark}
 .lab-mat,.mat-in,.sec-mat{width:5.6rem;min-width:0;font-family:'DM Sans',sans-serif;font-size:.8rem;font-style:normal;color:var(--black);background:var(--w);border:var(--b);border-radius:var(--r);padding:.18rem .35rem;outline:none}
 .lab-mat:focus,.mat-in:focus,.sec-mat:focus{outline:2px solid var(--black);outline-offset:0;border-color:var(--black)}
 .lab-mat.diff{border:1.5px dashed var(--black);font-weight:500}
+/* a part's maturing + note on one line — the note takes the rest of the width (under the maturing when narrow) and grows with its text */
+.lab-mline{display:flex;flex-wrap:wrap;align-items:flex-start;gap:calc(.3rem/var(--pzc,1)) calc(1rem/var(--pzc,1))}
+.lab-nt{flex:1 1 12rem;min-width:0;align-items:flex-start;white-space:normal}
+.lab-nt>span{flex-shrink:0;white-space:nowrap;line-height:1.35;padding-top:calc(1.5px + .22rem)}
+.lab-note{flex:1 1 0;width:0;min-width:4rem;min-height:0;resize:none;overflow:hidden;font-family:'DM Sans',sans-serif;font-size:.8rem;font-style:normal;line-height:1.35;color:var(--black);background:var(--w);border:var(--b);border-radius:var(--r);padding:.18rem .35rem;outline:none}
+.lab-note:focus{outline:2px solid var(--black);outline-offset:0;border-color:var(--black)}
+.lab-note.diff{border:1.5px dashed var(--black);font-weight:500}
 .sec-mat-w{display:flex;align-items:center;gap:.3rem;font-size:.72rem;font-style:italic;color:var(--muted);white-space:nowrap}
 .sec-mat{width:4.8rem;font-size:.76rem;padding:.12rem .3rem}
 /* system recipe (tab System) — the recipe as entered in the company system */
@@ -2002,7 +2009,7 @@ function renderMain() {
     + pane('sys', sysHtml(v));
   _dipChoices = null;
   updateCalc();
-  autoGrow(el('labPrep'));
+  growLab();
 }
 function mainTabsHtml() {
   return '<div class="notes-tabs main-tabs" id="mainTabs">'
@@ -2014,7 +2021,7 @@ function switchMainTab(t) {
   document.querySelectorAll('#mainTabs .notes-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
   document.querySelectorAll('#mainBody .main-pane').forEach(p => p.classList.toggle('active', p.id === 'mpane-' + t));
   try { localStorage.setItem(MAINTAB_KEY, t); } catch(e) {}
-  autoGrow(el('labPrep'));   // grown while hidden = 0 → grow again now it shows
+  growLab();   // grown while hidden = 0 → grow again now it shows
 }
 function chipsHtml(av) {
   const used = usedVarOf(cur);
@@ -2135,7 +2142,7 @@ function secHtml(s, i, n) {
         <input class="sec-name ed" value="${esc(s.name)}" placeholder="section" oninput="onSecField(${jsArg(s.id)},'name',this.value)" title="section name" autocomplete="off">
         ${dipType(cur) === 'rfl' ? `<select class="sec-kind ed" onchange="onSecKind(${jsArg(s.id)},this)" title="what this section counts as — RF resin and latex drive the parameters (PHR, L in solid…); additives, other and your own kinds count in the total only">${kindOptions(s)}</select>` : ''}
         <label class="sec-mat-w" title="minimum maturing of this part before it is mixed on (e.g. RF resin 30 min) — empty = none; the whole dip's maturing is under the recipe">maturing min. <input class="sec-mat ed" value="${esc(s.mature)}" placeholder="—" oninput="onSecField(${jsArg(s.id)},'mature',this.value)" autocomplete="off"></label>
-        <input class="sec-note ed" value="${esc(s.note)}" placeholder="note" oninput="onSecField(${jsArg(s.id)},'note',this.value)" autocomplete="off">
+        <input class="sec-note ed" value="${esc(s.note)}" placeholder="note" oninput="onSecField(${jsArg(s.id)},'note',this.value)" title="note to this section — also shown next to its maturing in the Lab tab" autocomplete="off">
         <span class="sec-btns"><button class="ib" onclick="moveSection(${jsArg(s.id)},-1)"${i === 0 ? ' disabled' : ''} title="move section up">↑</button><button class="ib" onclick="moveSection(${jsArg(s.id)},1)"${i === n - 1 ? ' disabled' : ''} title="move section down">↓</button><button class="ib" onclick="delSection(${jsArg(s.id)})" title="delete section">✕</button></span>
       </div>
       ${s.rows.map((r, j) => rowHtml(s, r, j)).join('')}
@@ -2220,6 +2227,8 @@ const LAB_T = {
     matPart: 'maturing min.', matAll: 'whole dip — maturing min.',
     matPartTip: 'minimum maturing of this part', matAllTip: 'minimum maturing of the whole mixed dip',
     matTipEnd: ' — prefilled from the recipe; a different value is for this weighing only (dashed = changed)',
+    notePart: 'note',
+    noteTip: 'note to this part — prefilled from the section note in the recipe (tab Parameters); a different text is for this weighing only (dashed = changed)',
     total: 'total W{0} · solid {1}',
     dilTitle: 'or dilute a finished dip with water',
     dilFrom: 'from W', dilTo: 'to',
@@ -2235,7 +2244,7 @@ const LAB_T = {
     helpTip: 'how the lab sheet works',
     copyTip: 'copy the sheet — for Excel (the sums are formulas) or as text; in the language of the sheet',
     copied: '⧉ lab sheet copied — paste into Excel or as text',
-    hint: 'The recipe (tab Parameters) is the full-strength W100 dip — production runs it and the price is W100. The lab line picks up more, so lab dips are diluted: every component × strength, the first water takes up the rest of the batch. A dip used as a component can go in already diluted (its W next to the name, prefilled from its own lab strength): it weighs more and brings water, so the first water is lower. A finished dip can also just be diluted with water — from W100, or stepwise from one already diluted (W90 → W85): it ends up with the same composition. After a material is the product it is weighed from — the alternative mixed in production now (● in ⚗ materials); another one can be picked for a weighing (dashed and bold = not the one in production; a candidate that is not approved yet says “lab testing” / “production testing”). It only names the product, the masses stay those of the recipe — “40 % ≠ %chem” says that product is mixed at another concentration than the recipe counts with. Name, strengths, batch, maturing and alternatives changed on this sheet stay on this device only and do not change the recipe; the preparation notes are saved with the variant.',
+    hint: 'The recipe (tab Parameters) is the full-strength W100 dip — production runs it and the price is W100. The lab line picks up more, so lab dips are diluted: every component × strength, the first water takes up the rest of the batch. A dip used as a component can go in already diluted (its W next to the name, prefilled from its own lab strength): it weighs more and brings water, so the first water is lower. A finished dip can also just be diluted with water — from W100, or stepwise from one already diluted (W90 → W85): it ends up with the same composition. After a material is the product it is weighed from — the alternative mixed in production now (● in ⚗ materials); another one can be picked for a weighing (dashed and bold = not the one in production; a candidate that is not approved yet says “lab testing” / “production testing”). It only names the product, the masses stay those of the recipe — “40 % ≠ %chem” says that product is mixed at another concentration than the recipe counts with. Name, strengths, batch, maturing, notes of the parts and alternatives changed on this sheet stay on this device only and do not change the recipe; the preparation notes are saved with the variant.',
     errNoMass: 'The recipe has no mass yet.',
     errNoWater: 'Diluting needs a water row in the recipe — the first water takes up the dilution.',
     errNestWater: 'A diluted dip brings its own water — the recipe needs a water row to take it up. Or set that dip to W100.',
@@ -2266,6 +2275,8 @@ const LAB_T = {
     matPart: 'zrání min.', matAll: 'celý dip — zrání min.',
     matPartTip: 'minimální zrání této části', matAllTip: 'minimální zrání celého namíchaného dipu',
     matTipEnd: ' — předvyplněno z receptury; jiná hodnota platí jen pro tuto navážku (čárkovaně = změněno)',
+    notePart: 'poznámka',
+    noteTip: 'poznámka k této části — předvyplněno z poznámky sekce v receptuře (záložka Parameters); jiný text platí jen pro tuto navážku (čárkovaně = změněno)',
     total: 'celkem W{0} · sušina {1}',
     dilTitle: 'nebo nařeď hotový dip vodou',
     dilFrom: 'z W', dilTo: 'na',
@@ -2281,7 +2292,7 @@ const LAB_T = {
     helpTip: 'jak list funguje',
     copyTip: 'zkopírovat list — do Excelu (součty jsou vzorce) nebo jako text; v jazyce listu',
     copied: '⧉ list zkopírován — vlož do Excelu nebo jako text',
-    hint: 'Receptura (záložka Parameters) je dip plné síly W100 — tak jede provoz a k němu se počítá cena. Laboratorní linka nanáší víc, proto se laboratorní dipy ředí: každá složka × síla, první voda dorovná zbytek dávky. Dip použitý jako složka může jít do směsi už naředěný (jeho W vedle názvu, předvyplněné z jeho vlastní laboratorní síly): váží se ho víc a přináší vodu, takže první vody je méně. Hotový dip jde také jen naředit vodou — z W100, nebo postupně z už naředěného (W90 → W85): složení vyjde stejné. Za surovinou je produkt, ze kterého se váží — alternativa, která se teď míchá v provozu (● v ⚗ materials); pro navážku jde vybrat jinou (čárkovaně a tučně = není to ta provozní; kandidát, který ještě není schválený, má u sebe „laboratorní test“ / „provozní test“). Jen pojmenovává produkt, hmotnosti zůstávají podle receptury — „40 % ≠ %chem“ znamená, že se ten produkt míchá při jiné koncentraci, než s jakou počítá receptura. Název, síly, dávka, zrání a alternativy změněné na tomto listu zůstávají jen na tomto zařízení a recepturu nemění; poznámky k přípravě se ukládají s variantou.',
+    hint: 'Receptura (záložka Parameters) je dip plné síly W100 — tak jede provoz a k němu se počítá cena. Laboratorní linka nanáší víc, proto se laboratorní dipy ředí: každá složka × síla, první voda dorovná zbytek dávky. Dip použitý jako složka může jít do směsi už naředěný (jeho W vedle názvu, předvyplněné z jeho vlastní laboratorní síly): váží se ho víc a přináší vodu, takže první vody je méně. Hotový dip jde také jen naředit vodou — z W100, nebo postupně z už naředěného (W90 → W85): složení vyjde stejné. Za surovinou je produkt, ze kterého se váží — alternativa, která se teď míchá v provozu (● v ⚗ materials); pro navážku jde vybrat jinou (čárkovaně a tučně = není to ta provozní; kandidát, který ještě není schválený, má u sebe „laboratorní test“ / „provozní test“). Jen pojmenovává produkt, hmotnosti zůstávají podle receptury — „40 % ≠ %chem“ znamená, že se ten produkt míchá při jiné koncentraci, než s jakou počítá receptura. Název, síly, dávka, zrání, poznámky částí a alternativy změněné na tomto listu zůstávají jen na tomto zařízení a recepturu nemění; poznámky k přípravě se ukládají s variantou.',
     errNoMass: 'Receptura zatím nemá žádnou hmotnost.',
     errNoWater: 'K ředění je v receptuře potřeba řádek s vodou — ředění bere první voda.',
     errNestWater: 'Naředěný dip přináší vlastní vodu — receptura potřebuje řádek s vodou, který ji vyrovná. Nebo nastav ten dip na W100.',
@@ -2451,7 +2462,7 @@ function labNameHtml(r) {
   return `<span class="lab-nest"><span class="lab-n">${esc(rowName(r))}</span><label class="lab-m">W<input class="lab-nw${nestOver(r) != null ? ' diff' : ''}" id="ln-${esc(r.id)}" data-r="${esc(r.id)}" inputmode="decimal" value="${fmtNum(nestStr(r))}" oninput="onLabNest(${jsArg(r.id)},this)" onblur="labNestBlur(${jsArg(r.id)})" title="${esc(lt('nestTip'))}" autocomplete="off"></label></span>`;
 }
 // The lab sheet also repeats the dip name and the maturing times — prefilled from the dip / recipe, any of them can be
-// overwritten for this weighing (same local view state as the strength: labView[dip] = { str, batch, title, mat:{secId|'all'}, nest, alt, dfrom, dhave }).
+// overwritten for this weighing (same local view state as the strength: labView[dip] = { str, batch, title, mat:{secId|'all'}, note:{secId}, nest, alt, dfrom, dhave }).
 // Empty or equal to the preset = no override.
 function labViewOf() { return (cur && labView[cur.id]) || {}; }
 function labTitleDef() { return cur ? (cur.name || '') : ''; }
@@ -2484,11 +2495,27 @@ function labMatHtml(key, label) {
   const tip = lt(key === 'all' ? 'matAllTip' : 'matPartTip') + lt('matTipEnd');
   return `<label class="lab-m">${esc(label)} <input class="lab-mat${labMatOver(key) != null ? ' diff' : ''}" id="lm-${key}" data-k="${key}" value="${esc(labMat(key))}" placeholder="—" oninput="onLabMature(${jsArg(String(key))},this)" onblur="labMatBlur(${jsArg(String(key))})" title="${esc(tip)}" autocomplete="off"></label>`;
 }
+// a part's note next to its maturing — prefilled from the section note of the recipe, overwritable for this weighing
+// the same way (labView[dip].note = { <section id>: text }; empty or equal to the recipe = no override). Auto-grow.
+function labNotePreset(sid) { const v = activeVar(), s = v && v.secs.find(x => String(x.id) === String(sid)); return s ? (s.note || '') : ''; }
+function labNoteOver(sid) { const o = labViewOf().note; return o && o[sid] != null ? o[sid] : null; }
+function labNote(sid) { const o = labNoteOver(sid); return o != null ? o : labNotePreset(sid); }
+function onLabNote(sid, ta) {
+  const t = ta.value.trim(), o = { ...(labViewOf().note || {}) };
+  if (!t || t === labNotePreset(sid).trim()) delete o[sid]; else o[sid] = ta.value;
+  setLabView('note', Object.keys(o).length ? o : null);
+  ta.classList.toggle('diff', o[sid] != null);
+  autoGrow(ta);
+}
+function labNoteBlur(sid) { const t = el('lnt-' + sid); if (t && t.value !== labNote(sid)) { t.value = labNote(sid); autoGrow(t); } }
+function labNoteHtml(sid) {
+  return `<label class="lab-m lab-nt"><span>${esc(lt('notePart'))}</span><textarea class="lab-note${labNoteOver(sid) != null ? ' diff' : ''}" id="lnt-${esc(sid)}" data-k="${esc(sid)}" rows="1" placeholder="—" oninput="onLabNote(${jsArg(String(sid))},this)" onblur="labNoteBlur(${jsArg(String(sid))})" title="${esc(lt('noteTip'))}">${esc(labNote(sid))}</textarea></label>`;
+}
 function labHtml(v) {
   const st = labState(), o = labViewOf();
   const body = v.secs.map(s => `<tr class="lab-sec"><td><span class="lab-n" id="lsn${esc(s.id)}">${esc(s.name || '—')}</span></td><td></td><td class="n" id="ls${esc(s.id)}"></td></tr>`
     + s.rows.map(r => `<tr><td>${labNameHtml(r)}</td><td class="n${rowRole(r) === 'water' ? ' num-dash' : ''}" id="lc${esc(r.id)}"></td><td class="n lab-g" id="lw${esc(r.id)}"></td></tr>`).join('')
-    + `<tr class="lab-mrow"><td colspan="3">${labMatHtml(s.id, lt('matPart'))}</td></tr>`).join('');
+    + `<tr class="lab-mrow"><td colspan="3"><div class="lab-mline">${labMatHtml(s.id, lt('matPart'))}${labNoteHtml(s.id)}</div></td></tr>`).join('');
   const T = k => esc(lt(k));   // a text of the sheet in its language (see LAB SHEET LANGUAGE)
   const lang = (l, label) => `<button class="chip${labLang === l ? ' on' : ''}" onclick="setLabLang(${jsArg(String(l))})">${label}</button>`;
   // "to [how much] g of W100 add … g water → … g of W85" — the word order differs by language, the pieces are the same
@@ -2554,6 +2581,11 @@ function updateLab(v, c, st) {
     if (i !== act) i.value = labMat(k);
     i.classList.toggle('diff', labMatOver(k) != null);
   });
+  document.querySelectorAll('#mainBody .lab-note').forEach(t => {   // the preset follows the section note of the recipe
+    const k = t.dataset.k;
+    if (t !== act && t.value !== labNote(k)) { t.value = labNote(k); autoGrow(t); }
+    t.classList.toggle('diff', labNoteOver(k) != null);
+  });
   updateLabDil(v, st);
   document.querySelectorAll('#mainBody .lab-nw[data-r]').forEach(i => {   // the preset follows the nested dip's lab strength
     const r = labRowById(+i.dataset.r); if (!r) return;
@@ -2570,7 +2602,7 @@ function updateLab(v, c, st) {
 }
 // ⧉ the lab sheet for Excel / as text — the same rules as ⧉ of the system recipe (copySysTable) and of a variant
 // (varTable), in the language of the sheet: title (name + strength, variant · code), column heads, per part its name
-// with its sum, the components (name · product picked for the weighing, a nested dip with its W) and its maturing;
+// with its sum, the components (name · product picked for the weighing, a nested dip with its W), its maturing and note;
 // the total and the maturing of the whole dip. HTML for Excel: the sums are FORMULAS (a part = its components, the
 // total = the parts; written as if the table started at A1, no function names), grams x:num as 0.0, %chem x:num
 // (General); plain text: values only, the decimal separator of the browser language. The dilution block and the
@@ -2611,6 +2643,7 @@ function labTable(v) {
     grid[si] = { k: 'sec', c: [T(s.name || '—'), null, N(sum, 1, rows.length ? '=' + rows.join('+') : '')] };
     parts.push('C' + (si + 1)); total += sum;
     const mt = labMat(s.id).trim(); if (mt) grid.push({ c: [T(lt('matPart') + ' ' + mt), null, null] });
+    const nt = labNote(s.id).trim(); if (nt) grid.push({ c: [T(lt('notePart') + ': ' + nt.replace(/\s*\n\s*/g, ' · ')), null, null] });
   });
   grid.push({ k: 'total', c: [T(lt('total', fmtNum(st.str), pct(c.tsc != null ? c.tsc * st.str / 100 : null))), null, N(total, 1, parts.length ? '=' + parts.join('+') : '')] });
   const ma = labMat('all').trim(); if (ma) grid.push({ c: [T(lt('matAll') + ' ' + ma), null, null] });
@@ -2995,7 +3028,8 @@ function autoGrow(ta) {
   if (h > max) { ta.style.height = max + 'px'; ta.style.overflowY = 'auto'; }
   else { ta.style.height = h + 'px'; ta.style.overflowY = 'hidden'; }
 }
-function growAll() { document.querySelectorAll('#panel-notes textarea, #labPrep, #matList textarea').forEach(autoGrow); }
+function growAll() { document.querySelectorAll('#panel-notes textarea, #labPrep, #mainBody .lab-note, #matList textarea').forEach(autoGrow); }
+function growLab() { document.querySelectorAll('#labPrep, #mainBody .lab-note').forEach(autoGrow); }   // the lab sheet's textareas
 
 // ── EDIT HANDLERS ─────────────────────────────────────────────────────────
 function onSolField(key, inp) {
@@ -3037,7 +3071,7 @@ function onSecField(sid, key, val) {
   const s = findSec(sid); if (!s) return;
   coalesceUndo(); s[key] = val;
   if (key === 'kind') renderMain();
-  else if (key === 'name' || key === 'mature') updateCalc();   // the lab weighing quotes both
+  else if (key === 'name' || key === 'mature' || key === 'note') updateCalc();   // the lab weighing quotes all three
   schedSave();
 }
 function onRowNum(sid, rid, key, inp) {
