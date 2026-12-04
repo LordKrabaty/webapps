@@ -604,16 +604,40 @@ textarea::placeholder{color:var(--mid)}
 .up-meta{font-size:.72rem;color:var(--muted);line-height:1.45}
 .up-stock{color:var(--dark);cursor:pointer;border-bottom:1px dashed var(--mid)}
 @media(hover:hover){.up-stock:hover{color:var(--black);border-bottom-color:var(--black)}}
-.up-note{font-size:.72rem;color:var(--muted);font-style:italic;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* the note: first line rendered (markdown), the rest counted — a tap opens it in the item dialog */
+.up-note{display:flex;align-items:baseline;gap:.4rem;min-width:0;font-size:.74rem;color:var(--muted);line-height:1.45;cursor:pointer}
+.up-note>.up-note-ln{flex:1 1 auto}
+@media(hover:hover){.up-note:hover>.up-note-ln{color:var(--black)}}
+.up-note-ln{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.up-note-more{flex:0 0 auto;font-family:'DM Mono',monospace;font-size:.66rem;color:var(--muted);white-space:nowrap}
+.up-note-box{display:flex;align-items:flex-start;gap:.5rem;min-width:0;min-height:2.4rem;padding:calc(.44rem/var(--pzc,1)) calc(.7rem/var(--pzc,1));background:var(--w);border:var(--bh);border-radius:var(--r);cursor:pointer;font-size:.88rem;color:var(--black);line-height:1.45}
+@media(hover:hover){.up-note-box:hover{background:var(--off)}}
+.up-note-body{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:calc(.1rem/var(--pzc,1))}
+.up-note-foot{display:flex;align-items:baseline;gap:.5rem}
+.up-note-ph{color:var(--mid);font-style:italic}
+.up-note-pen{flex:0 0 auto;color:var(--muted)}
+/* "days of the month" — 1–31 to tap */
+.up-dom{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:calc(.25rem/var(--pzc,1));margin-top:calc(.1rem/var(--pzc,1))}
+.up-dom-day{min-width:0;font-family:'DM Mono',monospace;font-size:.82rem;padding:.4rem 0;background:var(--w);color:var(--black);border:var(--b);border-radius:var(--r);cursor:pointer}
+.up-dom-day.on{background:var(--black);color:var(--w);border-color:var(--black);font-weight:600}
+@media(hover:hover){.up-dom-day:not(.on):hover{border-color:var(--dark)}}
 .up-empty{color:var(--muted);font-size:.82rem;font-style:italic;line-height:1.5;padding:.5rem 0}
 .up-empty code{font-family:'DM Mono',monospace;font-style:normal;color:var(--black)}
 .up-foot{display:flex;gap:.3rem;flex-shrink:0}
 .up-step-row{display:flex;align-items:center;gap:.3rem;min-width:0}
 .up-step-row input,.up-step-row select{flex:1 1 auto;min-width:0}
 .up-step{flex:0 0 auto;font-family:'DM Mono',monospace;padding:.38rem .7rem}
-.up-hist{font-size:.74rem;color:var(--muted);line-height:1.5}
+/* history in the editor: what it says about real use, then the events newest first */
+.up-log{display:flex;flex-direction:column;min-width:0}
+.up-log-sum{font-size:.78rem;color:var(--black);line-height:1.45;padding-bottom:calc(.2rem/var(--pzc,1))}
+.up-log-sum+.up-log-row{margin-top:calc(.15rem/var(--pzc,1))}
+.up-log-row{display:flex;align-items:baseline;gap:.55rem;min-width:0;font-size:.76rem;line-height:1.45;padding:calc(.14rem/var(--pzc,1)) 0;border-top:1px solid var(--light)}
+.up-log-d{flex:0 0 auto;min-width:4.6em;font-family:'DM Mono',monospace;font-size:.72rem;color:var(--muted)}
+.up-log-what{flex:1 1 auto;min-width:0;color:var(--dark);overflow-wrap:anywhere}
+.up-log-del{flex:0 0 auto;background:none;border:none;color:var(--mid);cursor:pointer;font-size:.95rem;line-height:1;padding:.1rem .45rem}
+@media(hover:hover){.up-log-del:hover{color:var(--black)}}
+.up-log-more{flex:0 0 auto;align-self:flex-start;margin-top:calc(.3rem/var(--pzc,1));padding:.24rem .65rem}
 .up-hint{font-size:.72rem;color:var(--muted);line-height:1.45}
-#upNote{flex:0 0 auto;resize:none;overflow:hidden}
 /* day windows (profiles) — row above the task tabs */
 .win-tabs{display:flex;flex-wrap:wrap;gap:.3rem;margin-bottom:.45rem;flex-shrink:0;align-items:center}
 .win-tab{display:inline-flex;align-items:center;gap:.28rem;font-family:'DM Sans',sans-serif;font-size:.74rem;padding:.24rem .5rem;background:var(--w);color:var(--black);border:var(--b);border-radius:var(--r);cursor:pointer;line-height:1.2;max-width:170px}
@@ -1001,12 +1025,13 @@ textarea::placeholder{color:var(--mid)}
           <table>
             <tr><td><code>toothbrush 2m</code></td><td>replace every 2 months (<code>d</code> <code>w</code> <code>m</code> <code>y</code>), counting from today</td></tr>
             <tr><td><code>filter 4w 1.11.</code></td><td>… last replaced on 1.11.</td></tr>
+            <tr><td><code>flea drops 12,26.m</code></td><td>on set days of the month — the 12th and 26th (also <code>12.m 26.m</code>)</td></tr>
             <tr><td><code>#3</code></td><td>3 in stock (spares)</td></tr>
             <tr><td><code>+4</code></td><td>a pack has 4 — the +4 button adds it to the stock</td></tr>
             <tr><td><code>pouches 2/d +24</code></td><td>used up by itself, 2 a day (<code>/d</code> <code>/w</code> <code>/m</code>) — the stock counts down on its own</td></tr>
             <tr><td><code>batteries #6 +4</code></td><td>stock only — −1 when you take one</td></tr>
           </table>
-          <p style="margin:.4rem 0 0"><b>↻</b> = replaced today: restarts the countdown and takes one spare from the stock. <b>+N</b> = a pack bought. Tap a name to edit it, tap the stock to set what you counted. The number on the tab = items due now or to buy (within the warning days before the supply runs out).</p>
+          <p style="margin:.4rem 0 0"><b>↻</b> = replaced today: restarts the countdown and takes one spare from the stock. <b>+N</b> = a pack bought. Tap a name to edit it, tap the stock to set what you counted, tap the note to open it (markdown, checklist — like an item’s description). The editor keeps the history — every ↻, +N, −1 and count — and works out how often you really replaced it and how fast the supply really goes. The number on the tab = items due now or to buy (within the warning days before the supply runs out).</p>
         </details>
       </div>
     </div>
@@ -3041,13 +3066,17 @@ function iStartEdit(idx) { openItemEdit(INBOXCTX, idx); }
 // ── ITEM DETAIL (modal: name + free text — description / subtasks) ──────────────
 // Clicking an item name (block / event / task) opens a dialog instead of inline rename.
 let _itemEditCtx = null, _itemEditItem = null;
+// runs once when the dialog closes, however it closes (save, cancel, Esc) — set by an opener that has to
+// get its own dialog back afterwards (the upkeep editor's ✎ note)
+let _ieOnClose = null;
 function openItemEdit(ctx, idx) {
   const item = ctx.list[idx], tab = _ieNextTab;
   _ieNextTab = null;                         // one-shot, also when there is nothing to open
   if (!item) return;
+  _ieOnClose = null;
   _itemEditCtx = ctx; _itemEditItem = item;
   _noteUndo = [];                            // deleted / moved lines belong to the note they came from
-  const type = item.isSubtask ? 'task' : (item.isEvent ? 'event' : ((item.blockType && item.blockType !== 'TASK') ? 'block' : 'item'));
+  const type = ctx.kind === 'upkeep' ? 'upkeep' : item.isSubtask ? 'task' : (item.isEvent ? 'event' : ((item.blockType && item.blockType !== 'TASK') ? 'block' : 'item'));
   el('itemEditTitle').textContent = type;   // small tag at the end of the tab strip
   el('itemEditName').value = ieNameValue(item);
   _ieLink = linksTasks(ctx, item) ? openBlockLink(ctx, item) : null;   // a block lists its tasks in the note
@@ -3058,7 +3087,7 @@ function openItemEdit(ctx, idx) {
   const foreign = ctx.kind === 'foreign';
   el('itemEditWinRow').style.display = foreign ? '' : 'none';
   if (foreign) el('ieWinBtn').textContent = '↗ open in ' + (windowName(ctx.win) || 'its window');
-  el('ieDelBtn').style.display = foreign ? 'none' : '';
+  el('ieDelBtn').style.display = (foreign || ctx.kind === 'upkeep') ? 'none' : '';   // an upkeep item is deleted in its own editor
   el('itemEditRecurRow').style.display = (!foreign && item.recurId != null) ? '' : 'none';   // recurrence actions only for occurrences linked to a rule
   // a whole block (header + its tasks) can become a block type — only on cards that HAVE blocks
   // (day, Done record, template preview); Inbox and Later are flat single-line lists
@@ -5345,7 +5374,7 @@ function openFxInWindow() {
 // "save"; a template draft has no pin. "all" = the scope toggle, only once pinned and with 2+ windows.
 function syncItemPinUi() {
   const ctx = _itemEditCtx, item = _itemEditItem;
-  const show = !!ctx && !!item && ctx.kind !== 'preview' && !item.isGhost;
+  const show = !!ctx && !!item && ctx.kind !== 'preview' && ctx.kind !== 'upkeep' && !item.isGhost;   // the pin bar knows days, Later, Inbox
   const on = show && !!item.pin, all = on && !!item.pin.all, multi = dayWindows.length > 1;
   document.querySelectorAll('#itemEditModal .ie-pin').forEach(b => {
     b.style.display = show ? '' : 'none';
@@ -7725,7 +7754,10 @@ function askLoadConflict(conflicts, singular) {
 }
 
 // ── MODALS ────────────────────────────────────────────────────────────────────
-function closeModal(id) { el(id).classList.remove('open'); if (id === 'itemEditModal') closeNoteToc(); }
+function closeModal(id) {
+  el(id).classList.remove('open');
+  if (id === 'itemEditModal') { closeNoteToc(); const f = _ieOnClose; _ieOnClose = null; if (f) f(); }
+}
 document.addEventListener('click', e => {
   closeBlockMenu();
   closeNewMenu();
@@ -8351,7 +8383,7 @@ document.addEventListener('keydown', e => {
     }
     const openModals = document.querySelectorAll('.modal-bg.open');
     if (openModals.length) {
-      openModals[openModals.length - 1].classList.remove('open');
+      closeModal(openModals[openModals.length - 1].id);   // through closeModal → the item dialog's close hook runs too
       e.preventDefault(); e.stopImmediatePropagation(); return;
     }
   }
@@ -9060,14 +9092,16 @@ function iSendToField(idx) { sendItemToField(INBOXCTX, idx); }
 
 // ── UPKEEP ────────────────────────────────────────────────────────
 // Things that wear out or run out: replace every N days / weeks / months / years (toothbrush, fountain
-// filter, flea treatment) and / or a supply in stock (spares, cat pouches). One tap ↻ = "replaced today"
+// filter) or on set days of the month (flea treatment on the 12th and 26th) and / or a supply in stock (spares, cat pouches). One tap ↻ = "replaced today"
 // (restarts the countdown, takes one spare from the stock), one tap +N = a pack bought. A consumable with a
 // use rate ("2/d") is never tapped per use: its stock is estimated from the last count
 // (stock − rate × days since stockAt) and the list says when it runs out.
 // Sync: its own collection, LWW over the whole item by `id` (tombstones "up:"), per day window like the rest.
 const UPKEEP_KEY = 'todo-app-v1-upkeep';
-// [{ id, name, every:{n,u}|null, last:'YYYY-MM-DD'|'', stock:number|null, stockAt:'YYYY-MM-DD'|'',
-//    use:{n,u}|null, pack, lead, note, hist:['YYYY-MM-DD', …], mt }]
+// [{ id, name, every:{n,u}|null, dom?:[12, 26], last:'YYYY-MM-DD'|'', stock:number|null, stockAt:'YYYY-MM-DD'|'',
+//    use:{n,u}|null, pack, lead, note, log:[{ d, k, n?, s?, e? }, …], hist:['YYYY-MM-DD', …], mt }]
+// note = markdown, opened in the item dialog (checklist, headings … — see UPKEEP NOTE below)
+// log  = what really happened, newest first (see HISTORY below); hist = older builds' list of replacements
 let upkeep = [];
 const UP_UNITS = { d: ['day', 'days'], w: ['week', 'weeks'], m: ['month', 'months'], y: ['year', 'years'] };
 const UP_USE_DAYS = { d: 1, w: 7, m: 30.44 };   // a use rate "n per unit" → per day
@@ -9088,24 +9122,76 @@ function upPeriod(p, units, intOnly) {
   return n > 0 ? { n, u: p.u } : null;
 }
 function newUpkeepId() { return 'up' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }   // passes idOk
+// Replaced on set days of the month (the 12th and 26th) instead of every N units: `dom` = those days.
+// Older builds know only `every`, so such an item carries an `every` that approximates it too
+// (upDomEvery) — they show and count that one and keep `dom` untouched (preserve-unknown). An `every`
+// that no longer matches the days means an older build changed the interval → that edit wins, `dom` goes.
+function upDomList(v) {
+  if (!Array.isArray(v)) return null;
+  const ds = [...new Set(v.map(x => Math.round(+x)).filter(x => x >= 1 && x <= 31))].sort((a, b) => a - b);
+  return ds.length ? ds : null;
+}
+function upDomEvery(dom) { return dom.length === 1 ? { n: 1, u: 'm' } : { n: Math.max(1, Math.round(30 / dom.length)), u: 'd' }; }
+// HISTORY — `log`: what really happened, newest first, one event each: { d: 'YYYY-MM-DD', k, n?, s?, e? }
+//   k 'replace' ↻ · 'buy' +N (n = how many) · 'use' −1 · 'count' the stock set in the editor (e = what the
+//   app had before: its estimate for a use-rate item, the exact stock otherwise)
+//   s = the stock right after (for a use-rate item an estimate — except a count, which is what was counted)
+// The one-tap actions and the editor write it; the editor lists it and works out how often the item was
+// really replaced and how fast its supply really goes. Two rules keep it whole:
+//  · the "last replaced" date is always in it as a replacement (a new item's too — that's what the date says)
+//  · `hist` (the newest 12 replacement dates) is still written for older builds, derived from the log, and
+//    read back: a ↻ tapped in an older build (it only knows hist / last) lands in the log as well. An edit
+//    that drops a replacement from the log therefore has to write hist from the new log (upHistOf).
+const UP_LOG_MAX = 200;
+function upNormLog(arr) {
+  if (!Array.isArray(arr)) return [];
+  return arr.filter(e => e && typeof e === 'object' && typeof e.d === 'string' && UP_ISO_RE.test(e.d)
+                         && typeof e.k === 'string' && e.k && e.k.length <= 20)
+    .map(e => {
+      const o = { ...e };                                    // preserve-unknown — also the kinds of a newer build
+      ['n', 's', 'e'].forEach(f => { const v = upNum(o[f], 0, 1e6); if (v == null) delete o[f]; else o[f] = upRound(v); });
+      return o;
+    });
+}
+function upHistOf(log) { return [...new Set(log.filter(e => e.k === 'replace').map(e => e.d))].slice(0, UP_HIST_MAX); }
+function upLogPush(u, ev) {
+  u.log = [ev, ...(Array.isArray(u.log) ? u.log : [])].slice(0, UP_LOG_MAX);
+  u.hist = upHistOf(u.log);
+}
 function normUpkeep(u) {
   if (!u || typeof u !== 'object') return null;
   const stock = upNum(u.stock, 0, 1e6), lead = upNum(u.lead, 0, 365);
-  return {
+  const every = upPeriod(u.every, UP_UNITS, true);
+  let dom = upDomList(u.dom);
+  if (dom) { const f = upDomEvery(dom); if (!every || every.n !== f.n || every.u !== f.u) dom = null; }
+  const last = (typeof u.last === 'string' && UP_ISO_RE.test(u.last)) ? u.last : '';
+  let log = upNormLog(u.log);
+  const reps = new Set(log.filter(e => e.k === 'replace').map(e => e.d));
+  [last, ...(Array.isArray(u.hist) ? u.hist : [])].forEach(d => {   // the last date + older builds' ↻ → replacements
+    if (typeof d === 'string' && UP_ISO_RE.test(d) && !reps.has(d)) { reps.add(d); log.push({ d, k: 'replace' }); }
+  });
+  const seen = new Set();
+  log = log.sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : 0))      // stable: one day keeps its order
+    .filter(e => e.k !== 'replace' || (!seen.has(e.d) && seen.add(e.d)))   // one replacement a day
+    .slice(0, UP_LOG_MAX);
+  const out = {
     ...u,                                                    // preserve-unknown: fields a newer build added survive the round-trip
     id: u.id != null ? u.id : newUpkeepId(),
     name: String(u.name || ''),
-    every: upPeriod(u.every, UP_UNITS, true),               // replace every n units (null = no interval)
-    last: (typeof u.last === 'string' && UP_ISO_RE.test(u.last)) ? u.last : '',            // last replaced
+    every,                                                   // replace every n units (null = no interval)
+    last,                                                    // last replaced
     stock: stock == null ? null : upRound(stock),            // spares / supply in stock — null = not tracked
     stockAt: (typeof u.stockAt === 'string' && UP_ISO_RE.test(u.stockAt)) ? u.stockAt : '', // the day that stock was right
     use: upPeriod(u.use, UP_USE_DAYS, false),                // used up by itself: n per day / week / month (null = no)
     pack: Math.max(1, Math.round(upNum(u.pack, 1, 1e5) || 1)),                            // what +N adds
     lead: lead == null ? 7 : Math.round(lead),               // warn this many days before the supply runs out
     note: String(u.note || ''),
-    hist: Array.isArray(u.hist) ? u.hist.filter(d => typeof d === 'string' && UP_ISO_RE.test(d)).slice(0, UP_HIST_MAX) : [],
+    hist: upHistOf(log),                                     // older builds' replacement list — from the log
+    log,                                                     // what really happened (HISTORY above)
     mt: +u.mt || 0,
   };
+  if (dom) out.dom = dom; else delete out.dom;               // set days of the month — only when there are some
+  return out;
 }
 function loadUpkeep() {
   let raw = []; try { raw = JSON.parse(localStorage.getItem(WK(UPKEEP_KEY)) || '[]'); } catch(e) {}
@@ -9130,6 +9216,22 @@ function upAddEvery(iso, ev, k) {
   d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
   return isoOfDate(d);
 }
+// the k-th of the set days after iso (k = 1: the next one); a day the month doesn't have (the 30th in
+// February) falls on its last day. null only past 100 years (a huge stock).
+function upDomNext(iso, dom, k) {
+  const d = upDate(iso);
+  let y = d.getFullYear(), m = d.getMonth(), after = d.getDate(), left = Math.max(1, k || 1);
+  for (let i = 0; i < 1200; i++) {
+    const end = new Date(y, m + 1, 0).getDate();
+    const days = [...new Set(dom.map(x => Math.min(x, end)))];   // dom is sorted → so is this
+    for (const x of days) if (x > after && --left === 0) return isoOfDate(new Date(y, m, x));
+    after = 0;
+    if (++m > 11) { m = 0; y++; }
+  }
+  return null;
+}
+// the k-th replacement after iso — on the set days of the month, or every N units
+function upNext(u, iso, k) { return u.dom ? upDomNext(iso, u.dom, k) : upAddEvery(iso, u.every, k); }
 // "D.M." / "D.M.YYYY" → ISO; without a year the last such day not after today (a replacement lies in the past)
 function upDmToIso(d, m, y, today) {
   const mk = yy => { const dt = new Date(yy, m - 1, d); return (dt.getMonth() === m - 1 && dt.getDate() === d) ? isoOfDate(dt) : null; };
@@ -9146,6 +9248,13 @@ function upDM(iso) {
 }
 function upNumLabel(x) { return String(upRound(+x || 0)); }
 function upEveryLabel(ev) { return !ev ? '' : ev.n === 1 ? 'every ' + UP_UNITS[ev.u][0] : 'every ' + ev.n + ' ' + UP_UNITS[ev.u][1]; }
+function upOrd(n) { const t = n % 100; return n + ((t >= 11 && t <= 13) ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] || 'th')); }
+// "every 2 months" · "on the 12th & 26th"
+function upSchedLabel(u) {
+  if (!u.dom) return upEveryLabel(u.every);
+  const o = u.dom.map(upOrd);
+  return 'on the ' + (o.length > 1 ? o.slice(0, -1).join(', ') + ' & ' + o[o.length - 1] : o[0]);
+}
 function upUseLabel(use) { return use ? upNumLabel(use.n) + '/' + UP_UNITS[use.u][0] : ''; }   // "2/day"
 function upSpan(n) {   // a number of days as a short distance: 5 d · 3 wk · 4 mo · 2 y
   const a = Math.abs(n);
@@ -9164,7 +9273,7 @@ function upRate(u) { return u && u.use ? u.use.n / UP_USE_DAYS[u.use.u] : 0; }
 function upStatus(u, today) {
   const s = { due: null, left: null, frac: 0, est: null, outIso: null, supply: null, buy: false, act: Infinity, attn: false };
   if (u.every && u.last) {
-    s.due = upAddEvery(u.last, u.every, 1);
+    s.due = upNext(u, u.last, 1);
     s.left = upDays(today, s.due);
     const span = Math.max(1, upDays(u.last, s.due));
     s.frac = Math.min(1, Math.max(0, (span - s.left) / span));
@@ -9178,7 +9287,7 @@ function upStatus(u, today) {
       s.outIso = upAddDays(today, s.supply);
     } else {
       s.est = u.stock;
-      if (s.due) { s.outIso = upAddEvery(u.last, u.every, 1 + Math.floor(u.stock)); s.supply = upDays(today, s.outIso); }
+      if (s.due) { s.outIso = upNext(u, u.last, 1 + Math.floor(u.stock)); s.supply = s.outIso ? upDays(today, s.outIso) : null; }
     }
     s.buy = s.supply != null ? s.supply <= u.lead : s.est <= 0;
   }
@@ -9221,7 +9330,7 @@ function upkeepRowHtml(u, s) {
   if (!u.every && !rate && u.stock != null) btns.push(`<button class="btn-sm up-btn" onclick="upUseOne(${id})" title="took one — 1 less in stock">−1</button>`);
   if (u.stock != null || rate) btns.push(`<button class="btn-sm up-btn" onclick="upRestock(${id})" title="bought a pack — adds ${esc(u.pack)} to the stock">+${esc(u.pack)}</button>`);
   const meta = [];
-  if (u.every) meta.push(esc(upEveryLabel(u.every)) + (u.last ? ' · ' + esc(upDM(u.last)) + ' → ' + esc(upDM(s.due)) : ''));
+  if (u.every) meta.push(esc(upSchedLabel(u)) + (u.last ? ' · ' + esc(upDM(u.last)) + ' → ' + esc(upDM(s.due)) : ''));
   if (rate) meta.push(esc(upUseLabel(u.use)));
   const stockLink = txt => `<span class="up-stock" onclick="openUpkeepEdit(${id},'stock')" title="set the stock you counted">${esc(txt)}</span>`;
   if (u.stock != null) {
@@ -9234,7 +9343,24 @@ function upkeepRowHtml(u, s) {
     + (when ? `<span class="up-when">${esc(when)}</span>` : '') + btns.join('') + '</div>'
     + (s.due ? `<div class="up-bar"><i style="width:${Math.round(s.frac * 100)}%"></i></div>` : '')
     + (meta.length ? `<div class="up-meta">${meta.join(' · ')}</div>` : '')
-    + (u.note ? `<div class="up-note">${esc(u.note)}</div>` : '')
+    + upNoteRowHtml(u, id)
+    + '</div>';
+}
+// the note on the list: its first line with the marks rendered, how many lines follow, the checklist
+// count — a tap opens the whole note in the item dialog (the count opens it on the Checklist tab)
+function upNoteLine(ln) {
+  const h = MD_HEAD_RE.exec(ln);
+  return h ? '<strong>' + mdInline(h[3]) + '</strong>' : mdLine(ln.trim());   // a heading just bold — no big type in a row
+}
+function upNoteLines(note) { return String(note || '').split('\n').filter(l => l.trim()); }
+function upNoteRowHtml(u, id) {
+  const lines = upNoteLines(u.note);
+  if (!lines.length) return '';
+  const more = lines.length - 1;
+  return `<div class="up-note md" onclick="mdLinkTapped(event)||openUpkeepNote(${id})" title="open the note">`
+    + `<span class="up-note-ln">${upNoteLine(lines[0])}</span>`
+    + (more ? `<span class="up-note-more">+${more} more</span>` : '')
+    + chkBadge(u, `onclick="event.stopPropagation();ieNextTab('list');openUpkeepNote(${id})"`)
     + '</div>';
 }
 
@@ -9264,12 +9390,14 @@ function upReset(id) {
   if (u.last === today) { showStatusMsg('↻ ' + u.name + ' — already replaced today (↩ undoes it)', 2600); return; }
   pushUpUndo();
   u.last = today;
-  u.hist = [today, ...(u.hist || []).filter(d => d !== today)].slice(0, UP_HIST_MAX);
-  let msg = '↻ ' + u.name + ' — next ' + upDM(upAddEvery(today, u.every, 1));
-  if (u.stock != null && !upRate(u)) {   // a use-rate item counts down by itself
+  let msg = '↻ ' + u.name + ' — next ' + upDM(upNext(u, today, 1));
+  const spares = u.stock != null && !upRate(u);   // a use-rate item counts down by itself
+  if (spares) {
     if (u.stock >= 1) { u.stock = upRound(u.stock - 1); msg += ' · ' + upNumLabel(u.stock) + ' left in stock'; }
     else msg += ' · the stock was already empty';
   }
+  u.log = (Array.isArray(u.log) ? u.log : []).filter(e => !(e.k === 'replace' && e.d === today));   // one a day
+  upLogPush(u, spares ? { d: today, k: 'replace', s: u.stock } : { d: today, k: 'replace' });
   u.mt = Date.now();
   saveUpkeep(); renderUpkeep();
   showStatusMsg(msg, 2600);
@@ -9279,6 +9407,7 @@ function upRestock(id) {
   pushUpUndo();
   const today = todayIso(), s = upStatus(u, today);
   u.stock = upRound((s.est || 0) + u.pack); u.stockAt = today;   // a use-rate item: from today's estimate on
+  upLogPush(u, { d: today, k: 'buy', n: u.pack, s: u.stock });
   u.mt = Date.now();
   saveUpkeep(); renderUpkeep();
   showStatusMsg('+' + u.pack + ' ' + u.name + ' — ' + (upRate(u) ? '~' + Math.round(u.stock) : upNumLabel(u.stock)) + ' in stock', 2200);
@@ -9288,19 +9417,25 @@ function upUseOne(id) {
   if (u.stock <= 0) { showStatusMsg(u.name + ' — the stock is already empty', 2200); return; }
   pushUpUndo();
   u.stock = Math.max(0, upRound(u.stock - 1)); u.stockAt = todayIso();
+  upLogPush(u, { d: u.stockAt, k: 'use', s: u.stock });
   u.mt = Date.now();
   saveUpkeep(); renderUpkeep();
   showStatusMsg('−1 ' + u.name + ' — ' + upNumLabel(u.stock) + ' left', 2200);
 }
 
 // quick add — one line = one item; the words that are not a shortcut make the name:
-//   2m 4w 30d 1y (also r2m) = interval · 2/d 3/w 1/m = use rate · #3 = in stock · +4 = pack · 1.11. = last replaced
+//   2m 4w 30d 1y (also r2m) = interval · 12,26.m (also 12.m 26.m, r12.m) = on those days of the month ·
+//   2/d 3/w 1/m = use rate · #3 = in stock · +4 = pack · 1.11. = last replaced
 function parseUpkeepLine(line, today) {
   let every = null, use = null, stock = null, pack = null, last = '';
-  const name = [];
+  const name = [], dom = [];
   line.split(/\s+/).forEach(tok => {
     const t = tok.toLowerCase(); let m;
     if (!every && (m = t.match(/^r?(\d{1,3})([dwmy])$/)) && +m[1] >= 1) { every = { n: +m[1], u: m[2] }; return; }
+    if ((m = t.match(/^r?(\d{1,2}(?:,\d{1,2})*)\.m$/))) {
+      const ds = m[1].split(',').map(Number);
+      if (ds.every(x => x >= 1 && x <= 31)) { dom.push(...ds); return; }
+    }
     if (!use && (m = t.match(/^(\d{1,4}(?:[.,]\d{1,2})?)\/([dwm])$/))) {
       const n = parseFloat(m[1].replace(',', '.'));
       if (n > 0) { use = { n, u: m[2] }; return; }
@@ -9315,9 +9450,14 @@ function parseUpkeepLine(line, today) {
   });
   const nm = name.join(' ').trim();
   if (!nm) return null;
+  const counted = stock != null;                  // "#3" = counted today → the history starts with it
   if (pack != null && stock == null) stock = 0;   // a pack size means the stock is tracked — empty until +N
-  return normUpkeep({ id: newUpkeepId(), name: nm, every, last: every ? (last || today) : last, stock, stockAt: today,
+  const days = upDomList(dom);
+  if (days) every = upDomEvery(days);             // set days win over an interval typed on the same line
+  const u = normUpkeep({ id: newUpkeepId(), name: nm, every, dom: days, last: every ? (last || today) : last, stock, stockAt: today,
     use, pack: pack || 1, lead: 7, note: '', hist: [], mt: Date.now() });
+  if (counted) upLogPush(u, { d: today, k: 'count', s: u.stock });
+  return u;
 }
 function addUpkeepFromInput() {
   const ta = el('quickInput'); if (!ta) return;
@@ -9337,15 +9477,24 @@ function addUpkeepFromInput() {
 
 // editor (also "+ new item")
 let upEditId = null, upEditStockShown = '';
+let upEditKey = null;          // the id the editor works on — a new item gets it up front, so its note dialog
+                               // already remembers its view (Text / Checklist …) under the id it will be saved with
+let upEditNote = '';           // the note being edited — in the item dialog (✎), saved with the rest of the editor
+let upEditDom = new Set();     // "days of the month" picked in the grid
+let upEditLog = [];            // the history as the editor shows it — × takes an event out, saved with the editor
+let upLogAll = false;          // the whole history listed, not just the newest events
 function openUpkeepEdit(id, focus) {
   const u = id != null ? upFind(id) : null;
   if (id != null && !u) return;
   upEditId = u ? u.id : null;
+  upEditKey = u ? u.id : newUpkeepId();
   const today = todayIso(), s = u ? upStatus(u, today) : null;
   el('upTitle').textContent = u ? 'Upkeep item' : 'New upkeep item';
   el('upName').value = u ? u.name : '';
-  el('upEveryN').value = u && u.every ? u.every.n : '';
-  el('upEveryU').value = u && u.every ? u.every.u : 'm';
+  el('upEveryN').value = u && u.every && !u.dom ? u.every.n : '';
+  el('upEveryU').value = u && u.dom ? 'dom' : (u && u.every ? u.every.u : 'm');
+  upEditDom = new Set(u && u.dom ? u.dom : []);
+  upEveryMode();
   el('upLast').value = u ? u.last : today;
   // a use-rate item shows its estimated stock; saving it untouched keeps the original count and its date
   upEditStockShown = (u && u.stock != null) ? (upRate(u) ? String(Math.round(s.est)) : upNumLabel(s.est)) : '';
@@ -9354,11 +9503,13 @@ function openUpkeepEdit(id, focus) {
   el('upLead').value = u ? u.lead : 7;
   el('upUseN').value = u && u.use ? u.use.n : '';
   el('upUseU').value = u && u.use ? u.use.u : 'd';
-  el('upNote').value = u ? u.note : '';
-  el('upHist').innerHTML = (u && u.hist.length) ? 'Replaced: ' + u.hist.map(d => esc(upDM(d))).join(' · ') : '';
+  upEditNote = u ? u.note : '';
+  upRenderNoteBox();
+  upEditLog = u ? u.log.map(e => ({ ...e })) : [];
+  upLogAll = false;
+  upRenderLog();
   el('upDelBtn').style.display = u ? '' : 'none';
   el('upkeepModal').classList.add('open');
-  autoGrowTextarea(el('upNote'));
   // focus only with a mouse — on a phone / e-ink the keyboard would cover the steppers
   const f = focus === 'stock' ? el('upStock') : (!u ? el('upName') : null);
   if (f && window.matchMedia && matchMedia('(hover:hover)').matches) setTimeout(() => { try { f.focus(); if (f.select) f.select(); } catch(e) {} }, 30);
@@ -9370,26 +9521,194 @@ function upStep(inputId, delta, min) {
   if (!isFinite(cur)) { if (delta > 0) inp.value = String(Math.max(min, 1)); return; }
   inp.value = String(Math.max(min, upRound(cur + delta)));
 }
+// "Replace every": N + unit, or the unit "days of the month" → a grid of 1–31 instead of the number
+function upEveryMode() {
+  const dom = el('upEveryU').value === 'dom';
+  document.querySelectorAll('#upkeepModal .up-every-num').forEach(x => { x.style.display = dom ? 'none' : ''; });
+  el('upDom').style.display = dom ? '' : 'none';
+  el('upEveryLabel').textContent = dom ? 'Replace on' : 'Replace every';
+  el('upEveryHint').textContent = dom
+    ? 'Tap the days — e.g. 12 and 26. A day the month doesn’t have (30, 31) falls on its last day. None picked = no schedule.'
+    : 'Empty = no interval (a stock-only item).';
+  if (dom) upRenderDom();
+}
+function upRenderDom() {
+  let h = '';
+  for (let d = 1; d <= 31; d++) h += `<button type="button" class="up-dom-day${upEditDom.has(d) ? ' on' : ''}" onclick="upDomToggle(${d})">${d}</button>`;
+  el('upDom').innerHTML = h;
+}
+function upDomToggle(d) { if (upEditDom.has(d)) upEditDom.delete(d); else upEditDom.add(d); upRenderDom(); }
+
+// the history in the editor: what the log says about real use, then the events, newest first
+const UP_LOG_SHOWN = 6;
+function upDaysLabel(x) {   // 54 d · 3.5 mo · 1.2 y
+  const a = Math.abs(x), r1 = v => Math.round(v * 10) / 10;
+  return a < 100 ? Math.round(a) + ' d' : a < 730 ? r1(a / 30.44) + ' mo' : r1(a / 365.25) + ' y';
+}
+function upPlanDays(u) {    // the planned interval in days (set days of the month: on average)
+  if (!u || !u.every) return null;
+  return u.dom ? 30.44 / u.dom.length : u.every.n * { d: 1, w: 7, m: 30.44, y: 365.25 }[u.every.u];
+}
+function upLogStats(u, log) {
+  const out = [];
+  // how often it was really replaced: the gaps between the logged replacements
+  const reps = [...new Set(log.filter(e => e.k === 'replace').map(e => e.d))];   // newest first
+  if (reps.length >= 2) {
+    const gaps = reps.slice(1).map((d, i) => upDays(d, reps[i]));
+    const avg = gaps.reduce((a, b) => a + b, 0) / gaps.length, plan = upPlanDays(u);
+    out.push('actually every ~' + upDaysLabel(avg)
+      + (gaps.length > 1 ? ' (' + upDaysLabel(Math.min(...gaps)) + ' – ' + upDaysLabel(Math.max(...gaps)) + ')' : '')
+      + (plan ? ' · planned ' + upDaysLabel(plan) : '')
+      + ' — from ' + gaps.length + ' replacement' + (gaps.length > 1 ? 's' : ''));
+  }
+  // how fast a use-rate supply really goes: between two counts, what was there + what was bought − what is left
+  // (the newest count against the oldest one up to half a year before it)
+  if (u && u.use) {
+    const idx = log.map((e, i) => i).filter(i => log[i].k === 'count' && log[i].s != null);   // newest first
+    if (idx.length >= 2) {
+      const ib = idx[0];
+      let ia = idx[1];
+      for (const i of idx.slice(2)) { if (upDays(log[i].d, log[ib].d) > 183) break; ia = i; }
+      const days = upDays(log[ia].d, log[ib].d);
+      let bought = 0;
+      for (let i = ib + 1; i < ia; i++) if (log[i].k === 'buy') bought += log[i].n || 0;
+      const used = log[ia].s + bought - log[ib].s;
+      if (days >= 1 && used >= 0) {
+        const per = Math.round(used / days * UP_USE_DAYS[u.use.u] * 10) / 10;
+        out.push('actually ~' + per + '/' + UP_UNITS[u.use.u][0] + ' · set ' + upUseLabel(u.use)
+          + ' — counted ' + upDM(log[ia].d) + ' → ' + upDM(log[ib].d));
+      }
+    }
+  }
+  // spares taken one by one (−1)
+  const uses = log.filter(e => e.k === 'use');
+  if (uses.length >= 2) {
+    const first = uses[uses.length - 1].d, span = upDays(first, uses[0].d);
+    out.push('took ' + uses.length + ' since ' + upDM(first) + (span > 0 ? ' — ~1 every ' + upDaysLabel(span / (uses.length - 1)) : ''));
+  }
+  return out;
+}
+// one event in words; gap = days since the replacement before it
+function upLogText(e, rate, gap) {
+  const left = (x, word) => x == null ? '' : ' → ' + (rate ? '~' + Math.round(x) : upNumLabel(x)) + ' ' + word;
+  if (e.k === 'replace') return '↻ replaced' + (gap != null ? ' after ' + upDaysLabel(gap) : '') + (e.s != null ? ' · ' + upNumLabel(e.s) + ' left' : '');
+  if (e.k === 'buy') return '+' + upNumLabel(e.n || 0) + ' bought' + left(e.s, 'in stock');
+  if (e.k === 'use') return '−1 taken' + left(e.s, 'left');
+  if (e.k === 'count') return 'counted ' + upNumLabel(e.s || 0)
+    + (e.e == null ? '' : rate ? ' · the app had ~' + Math.round(e.e) : ' · was ' + upNumLabel(e.e));
+  return e.k;   // a kind from a newer build
+}
+function upRenderLog() {
+  const box = el('upLog'), field = el('upLogField'); if (!box || !field) return;
+  const log = upEditLog, u = upEditId != null ? upFind(upEditId) : null;
+  field.style.display = log.length ? '' : 'none';
+  if (!log.length) { box.innerHTML = ''; return; }
+  const rate = upRate(u), keep = u ? u.last : '';
+  const gap = new Map();
+  for (let i = log.length - 1, prev = null; i >= 0; i--) {   // oldest → newest
+    if (log[i].k !== 'replace') continue;
+    if (prev) gap.set(i, upDays(prev, log[i].d));
+    prev = log[i].d;
+  }
+  const rows = (upLogAll ? log : log.slice(0, UP_LOG_SHOWN)).map((e, i) =>
+    `<div class="up-log-row"><span class="up-log-d">${esc(upDM(e.d))}</span><span class="up-log-what">${esc(upLogText(e, rate, gap.get(i)))}</span>`
+    // the current "last replaced" stays — it moves with the date field above
+    + ((e.k === 'replace' && e.d === keep) ? '' : `<button type="button" class="up-log-del" onclick="upLogDel(${i})" title="take it out of the history — the dates and the stock stay as they are (↩ undoes a tap)">×</button>`)
+    + '</div>').join('');
+  box.innerHTML = upLogStats(u, log).map(t => `<div class="up-log-sum">${esc(t)}</div>`).join('') + rows
+    + (log.length > UP_LOG_SHOWN ? `<button type="button" class="btn-io up-log-more" onclick="upLogToggleAll()">${upLogAll ? 'show fewer' : 'show all ' + log.length}</button>` : '');
+}
+function upLogToggleAll() { upLogAll = !upLogAll; upRenderLog(); }
+function upLogDel(i) { upEditLog.splice(i, 1); upRenderLog(); }
+
+// ── UPKEEP NOTE ──────────────────────────────────────────────────────────────
+// The note opens in the item dialog (#itemEditModal) — markdown, checklist, contents, the lot — instead of
+// a small field that scrolled inside a scrolling dialog. Its ctx (kind 'upkeep') holds one stand-in item
+// { id, text, note }: the dialog edits the stand-in and "save" hands name + note back (the name and the
+// note are all an upkeep item shares with a task). Two ways in:
+//  · the note on the list → the item itself: a save is one ↩ step and a new stamp, only on a real change
+//  · ✎ in the editor → the editor's draft: the editor steps aside while the dialog is open and comes
+//    back when it closes (save, cancel or Esc) — the note is then saved with the editor, or not at all
+function UPCTX(src, onSave) {
+  const one = { id: src.id, text: src.text, note: src.note };
+  return {
+    kind: 'upkeep', h: {}, rowsEl() { return null; }, input: 'quickInput',
+    list: [one],
+    winStart() { return '8:00'; },
+    undo() {},
+    // " !" at the end is a task's urgent mark — the dialog takes it off the name; here it stays part of it
+    save() { onSave(String(one.text || '') + (one.urgent ? ' !' : ''), one.note || ''); },
+    render() {},
+    call() { return ''; },
+  };
+}
+function openUpkeepNote(id) {
+  const u = upFind(id); if (!u) return;
+  openItemEdit(UPCTX({ id: u.id, text: u.name, note: u.note }, (name, note) => {
+    const cur = upFind(id);
+    if (!cur) { showStatusMsg('the item was deleted meanwhile — not saved', 2600); return; }   // e.g. by sync
+    const nm = name.trim() || cur.name;
+    if (nm === cur.name && note === cur.note) return;
+    pushUpUndo();
+    cur.name = nm; cur.note = note; cur.mt = Date.now();
+    saveUpkeep(); renderUpkeep();
+  }), 0);
+}
+function openUpkeepNoteDraft() {
+  const dlg = el('upkeepModal');
+  dlg.classList.remove('open');   // one dialog at a time: the item dialog sits earlier in the page → it would open UNDER this one
+  openItemEdit(UPCTX({ id: upEditKey, text: el('upName').value.trim(), note: upEditNote }, (name, note) => {
+    if (name.trim()) el('upName').value = name.trim();
+    upEditNote = note;
+    upRenderNoteBox();
+  }), 0);
+  _ieOnClose = () => dlg.classList.add('open');
+}
+// the note in the editor: its first lines rendered, the rest counted — the whole box opens it
+const UP_NOTE_BOX_LINES = 4;
+function upRenderNoteBox() {
+  const box = el('upNoteView'); if (!box) return;
+  const lines = upNoteLines(upEditNote);
+  if (!lines.length) { box.innerHTML = '<span class="up-note-ph">brand, size, where to buy… — tap to write</span>'; return; }
+  const more = lines.length - UP_NOTE_BOX_LINES;
+  const badge = chkBadge({ note: upEditNote }, `onclick="event.stopPropagation();ieNextTab('list');openUpkeepNoteDraft()"`);
+  box.innerHTML = lines.slice(0, UP_NOTE_BOX_LINES).map(l => `<div class="up-note-ln">${upNoteLine(l)}</div>`).join('')
+    + ((more > 0 || badge) ? '<div class="up-note-foot">' + (more > 0 ? `<span class="up-note-more">+${more} more</span>` : '') + badge + '</div>' : '');
+}
 function saveUpkeepEdit() {
   const name = el('upName').value.trim();
   if (!name) { showStatusMsg('⚠ the name is empty', 2200); el('upName').focus(); return; }
   const today = todayIso();
   const old = upEditId != null ? upFind(upEditId) : null;
   if (upEditId != null && !old) { closeModal('upkeepModal'); showStatusMsg('the item was deleted meanwhile', 2200); return; }   // e.g. by sync
-  const lastIn = el('upLast').value;
-  const draft = { ...(old || { id: newUpkeepId(), hist: [], stock: null, stockAt: '' }),
+  const lastIn = el('upLast').value, last = UP_ISO_RE.test(lastIn) ? lastIn : '';
+  const domMode = el('upEveryU').value === 'dom', dom = domMode ? upDomList([...upEditDom]) : null;
+  // the history as left in the editor (× took some out). "Last replaced" moved BACK is a correction, not a
+  // replacement: the logged one moves with it (moved forward = a replacement not tapped → normUpkeep adds it)
+  const log = upEditLog.map(e => ({ ...e }));
+  if (old && old.last && last && last < old.last) {
+    const i = log.findIndex(e => e.k === 'replace' && e.d === old.last);
+    if (i >= 0) log[i].d = last;
+  }
+  const draft = { ...(old || { id: upEditKey || newUpkeepId(), stock: null, stockAt: '' }),
     name,
-    every: { n: el('upEveryN').value, u: el('upEveryU').value },
+    every: dom ? upDomEvery(dom) : domMode ? null : { n: el('upEveryN').value, u: el('upEveryU').value },
+    dom,                                                  // null → normUpkeep drops the field
     use: { n: String(el('upUseN').value).replace(',', '.'), u: el('upUseU').value },
-    last: UP_ISO_RE.test(lastIn) ? lastIn : '',
-    pack: el('upPack').value, lead: el('upLead').value, note: el('upNote').value };
-  const next = normUpkeep(draft);
-  if (next.every && !next.last) next.last = today;   // an interval needs a start — today unless set
+    last,
+    pack: el('upPack').value, lead: el('upLead').value, note: upEditNote.trim() ? upEditNote : '',
+    log, hist: upHistOf(log) };                           // hist from the log, else what × took out would come back
+  let next = normUpkeep(draft);
+  if (next.every && !next.last) { next.last = today; next = normUpkeep(next); }   // an interval needs a start — today unless set
   const stockIn = String(el('upStock').value).trim();
   const useChanged = !!old && JSON.stringify(old.use) !== JSON.stringify(next.use);
   if (stockIn === '') next.stock = null;                                          // not tracked
   else if (!old || stockIn !== upEditStockShown) {                                // typed / stepped = counted today
+    const had = (old && old.stock != null) ? upRound(upStatus(old, today).est) : null;   // what the app had before
     next.stock = upRound(Math.min(1e6, Math.max(0, +stockIn.replace(',', '.') || 0))); next.stockAt = today;
+    const top = next.log[0];
+    if (top && top.k === 'count' && top.d === today) next.log[0] = { ...top, s: next.stock };   // recounted today → one count
+    else upLogPush(next, had == null ? { d: today, k: 'count', s: next.stock } : { d: today, k: 'count', s: next.stock, e: had });
   } else if (useChanged) {                                                        // new rate applies from today on
     next.stock = upRound(upStatus(old, today).est); next.stockAt = today;
   }
@@ -13313,19 +13632,21 @@ window.addEventListener('resize', updateAppGrid);
       <input type="text" id="upName" placeholder="e.g. Toothbrush" onkeydown="if(event.key==='Enter'){event.preventDefault();saveUpkeepEdit();}">
     </div>
     <div class="field">
-      <label>Replace every</label>
+      <label id="upEveryLabel">Replace every</label>
       <div class="up-step-row">
-        <button type="button" class="btn-sm up-step" onclick="upStep('upEveryN',-1,1)">−</button>
-        <input type="number" id="upEveryN" min="1" max="999" inputmode="numeric" placeholder="—">
-        <button type="button" class="btn-sm up-step" onclick="upStep('upEveryN',1,1)">+</button>
-        <select id="upEveryU">
+        <button type="button" class="btn-sm up-step up-every-num" onclick="upStep('upEveryN',-1,1)">−</button>
+        <input type="number" id="upEveryN" class="up-every-num" min="1" max="999" inputmode="numeric" placeholder="—">
+        <button type="button" class="btn-sm up-step up-every-num" onclick="upStep('upEveryN',1,1)">+</button>
+        <select id="upEveryU" onchange="upEveryMode()">
           <option value="d">days</option>
           <option value="w">weeks</option>
           <option value="m">months</option>
           <option value="y">years</option>
+          <option value="dom">days of the month</option>
         </select>
       </div>
-      <div class="up-hint">Empty = no interval (a stock-only item).</div>
+      <div class="up-dom" id="upDom" style="display:none"></div>
+      <div class="up-hint" id="upEveryHint">Empty = no interval (a stock-only item).</div>
     </div>
     <div class="field">
       <label>Last replaced</label>
@@ -13376,9 +13697,16 @@ window.addEventListener('resize', updateAppGrid);
     </div>
     <div class="field">
       <label>Note</label>
-      <textarea id="upNote" rows="1" placeholder="brand, size, where to buy…" oninput="autoGrowTextarea(this)"></textarea>
+      <!-- opens the item dialog: markdown, checklist … (see UPKEEP NOTE) -->
+      <div class="up-note-box md" onclick="mdLinkTapped(event)||openUpkeepNoteDraft()" title="open the note — markdown, checklist…">
+        <div class="up-note-body" id="upNoteView"></div>
+        <span class="up-note-pen">✎</span>
+      </div>
     </div>
-    <div id="upHist" class="up-hist"></div>
+    <div class="field" id="upLogField" style="display:none">
+      <label>History</label>
+      <div id="upLog" class="up-log"></div>
+    </div>
     <div class="modal-row" style="margin-top:.1rem">
       <button class="modal-btn primary" onclick="saveUpkeepEdit()">save</button>
       <button class="modal-btn" onclick="closeModal('upkeepModal')">cancel</button>
