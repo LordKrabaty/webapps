@@ -321,6 +321,54 @@ textarea::placeholder{color:var(--mid)}
 @media(hover:hover){.notes-tab:hover:not(.active){color:var(--dark)}}
 .notes-pane{display:none;flex-direction:column;flex:1;min-height:0;gap:calc(.55rem/var(--pzc,1))}
 .notes-pane.active{display:flex}
+/* five tabs on a phone: tighter tabs, and a second row rather than a clipped last tab */
+.notes-tabs{flex-wrap:wrap}
+@media(max-width:480px){.notes-tab{padding:.4rem .5rem}}
+
+/* MARKDOWN NOTES (notes + general tabs) — the note stays plain text, the marks only change how it is
+   SHOWN (same rendering as the todo-app description). The formatted view and the source field share box
+   and metrics, so the swap on a tap doesn't move anything; both grow with the text (no inner scroller),
+   only .md-scroll scrolls — that is what keeps a long note reachable in the expanded panel. */
+.md-bar{flex-shrink:0;display:flex;align-items:center;gap:calc(.3rem/var(--pzc,1));flex-wrap:wrap}
+.md-bar .btn-io{flex:0 0 auto;min-width:2rem}
+.md-bar .btn-io.on{background:var(--black);border-color:var(--black);color:var(--w)}
+.md-bar-gap{flex:1}
+.md-scroll{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column}
+.md-view,textarea.md-src{font-family:'DM Sans',sans-serif;font-size:.88rem;line-height:max(1.4,calc(1.8/var(--pzc,1)));color:var(--black);background:var(--w);border:var(--b);border-radius:var(--r);padding:calc(.7rem/var(--pzc,1)) calc(.75rem/var(--pzc,1));width:100%;min-height:220px;flex:0 0 auto}
+.md-view{white-space:pre-wrap;word-break:break-word;cursor:text}
+textarea.md-src{resize:none;overflow:hidden}
+.panel-expanded .md-view,.panel-expanded textarea.md-src{min-height:100%}
+@media(max-width:820px){.md-view,textarea.md-src{min-height:100px}}
+.md-empty{color:var(--mid)}
+.md strong{font-weight:600}
+.md em{font-style:italic}
+.md code{font-family:'DM Mono',monospace;font-size:.92em;background:var(--off);border-radius:var(--r);padding:0 .22rem}
+.md s{opacity:.55}
+/* a link takes the colour of the text around it — the underline is what marks it */
+.md a{color:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px;overflow-wrap:anywhere;cursor:pointer}
+@media(hover:hover){.md a:hover{text-decoration-thickness:2px}}
+/* "#" is bigger with a rule under it, "##" the small uppercase label used elsewhere in the app */
+.md-h1{display:inline-block;font-size:1.16em;font-weight:600;color:var(--black);letter-spacing:.01em;border-bottom:1.5px solid var(--black);padding-bottom:.06em}
+.md-h2{font-size:.82em;font-weight:600;color:var(--black);letter-spacing:.09em;text-transform:uppercase}
+.md-h3{display:inline-block;font-size:1.02em;font-weight:600;color:var(--black);border-bottom:1px dotted var(--mid);padding-bottom:.04em}
+/* checklist box: a tap ticks the item off (the line does not open for editing) */
+.md-chk{cursor:pointer;user-select:none;-webkit-user-select:none;padding:0 .05em}
+.md-done{color:var(--muted);text-decoration:line-through}
+/* pipe table: its own scroller, so a wide one never pushes the panel sideways */
+.md-tbl-wrap{display:block;max-width:100%;overflow-x:auto;white-space:normal;margin:.25rem 0}
+.md-tbl{border-collapse:collapse;font-size:.94em}
+.md-tbl td,.md-tbl th{border:1px solid var(--light);padding:.18em .45em;text-align:left;vertical-align:top}
+.md-tbl th{font-weight:600;color:var(--black);background:var(--off);white-space:nowrap}
+.md-help-legend{display:flex;flex-direction:column;gap:calc(.3rem/var(--pzc,1))}
+.md-help-legend table{border-collapse:collapse;width:100%;font-size:.82rem;color:var(--dark)}
+.md-help-legend td{padding:calc(.28rem/var(--pzc,1)) .4rem;border-bottom:1px solid var(--light);vertical-align:top;line-height:1.45}
+.md-help-legend td:first-child{white-space:nowrap;width:1%}
+.md-help-legend h3{font-size:.7rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-top:calc(.4rem/var(--pzc,1))}
+.md-help-legend code,.md-help-src{font-family:'DM Mono',monospace}
+.md-help-src{font-size:.72rem;line-height:1.5;color:var(--black);background:var(--off);border:var(--b);border-radius:var(--r);padding:calc(.45rem/var(--pzc,1)) calc(.55rem/var(--pzc,1));white-space:pre;overflow-x:auto;margin:0}
+.md-help-demo{display:grid;grid-template-columns:1fr 1fr;gap:calc(.5rem/var(--pzc,1));align-items:start}
+.md-help-demo .md-view{min-height:0;cursor:default}
+@media(max-width:560px){.md-help-demo{grid-template-columns:1fr}}
 
 /* FIELD placeholder state */
 .field input:placeholder-shown:not(:focus){background:var(--off);border-color:var(--light)}
@@ -737,7 +785,8 @@ textarea::placeholder{color:var(--mid)}
     <div class="card-title"><span class="card-title-text">log, body &amp; stats</span></div>
     <div class="notes-tabs">
       <button class="notes-tab active" onclick="switchTab('log',this)">log</button>
-      <button class="notes-tab" onclick="switchTab('note',this)">notes</button>
+      <button class="notes-tab" onclick="switchTab('note',this)" title="notes of the loaded workout — saved with it and with the logged session">notes</button>
+      <button class="notes-tab" onclick="switchTab('general',this)" title="general notes — one notebook shared by all workouts (synced)">general</button>
       <button class="notes-tab" onclick="switchTab('body',this)">body</button>
       <button class="notes-tab" onclick="switchTab('stats',this)">stats</button>
     </div>
@@ -760,7 +809,34 @@ textarea::placeholder{color:var(--mid)}
       <div id="logList" class="log-list"></div>
     </div>
     <div class="notes-pane" id="pane-note">
-      <textarea id="wkNote" placeholder="workout notes — HR, feel, adjustments… (saved with the logged workout)" oninput="wk.note=this.value;schedSave()"></textarea>
+      <div class="md-bar">
+        <button class="btn-io" onmousedown="event.preventDefault()" onclick="mdTool('wk','b')" title="bold (Ctrl+B)"><b>B</b></button>
+        <button class="btn-io" onmousedown="event.preventDefault()" onclick="mdTool('wk','i')" title="italic (Ctrl+I)"><i>I</i></button>
+        <button class="btn-io" onmousedown="event.preventDefault()" onclick="mdTool('wk','h')" title="heading: # → ## → plain (Ctrl+H)">H</button>
+        <button class="btn-io" onmousedown="event.preventDefault()" onclick="mdTool('wk','l')" title="checklist item on / off for the line (Ctrl+L) · Ctrl+Enter ticks it off">☐</button>
+        <span class="md-bar-gap"></span>
+        <button class="btn-io" id="mdSrcBtn-wk" onmousedown="event.preventDefault()" onclick="mdTool('wk','src')" title="keep the markdown source open (on) / show the formatted text (off)">⟨⟩</button>
+        <button class="btn-io" onclick="openMdHelp()" title="formatting help">?</button>
+      </div>
+      <div class="md-scroll" id="mdScroll-wk">
+        <div id="mdView-wk" class="md-view md" onclick="mdViewClick(event,'wk')"></div>
+        <textarea id="mdSrc-wk" class="md-src" data-md="wk" style="display:none" placeholder="workout notes — HR, feel, adjustments… (saved with the logged workout)" oninput="mdInput('wk')" onkeydown="mdKey(event,'wk')" onblur="mdBlur('wk')"></textarea>
+      </div>
+    </div>
+    <div class="notes-pane" id="pane-general">
+      <div class="md-bar">
+        <button class="btn-io" onmousedown="event.preventDefault()" onclick="mdTool('gen','b')" title="bold (Ctrl+B)"><b>B</b></button>
+        <button class="btn-io" onmousedown="event.preventDefault()" onclick="mdTool('gen','i')" title="italic (Ctrl+I)"><i>I</i></button>
+        <button class="btn-io" onmousedown="event.preventDefault()" onclick="mdTool('gen','h')" title="heading: # → ## → plain (Ctrl+H)">H</button>
+        <button class="btn-io" onmousedown="event.preventDefault()" onclick="mdTool('gen','l')" title="checklist item on / off for the line (Ctrl+L) · Ctrl+Enter ticks it off">☐</button>
+        <span class="md-bar-gap"></span>
+        <button class="btn-io" id="mdSrcBtn-gen" onmousedown="event.preventDefault()" onclick="mdTool('gen','src')" title="keep the markdown source open (on) / show the formatted text (off)">⟨⟩</button>
+        <button class="btn-io" onclick="openMdHelp()" title="formatting help">?</button>
+      </div>
+      <div class="md-scroll" id="mdScroll-gen">
+        <div id="mdView-gen" class="md-view md" onclick="mdViewClick(event,'gen')"></div>
+        <textarea id="mdSrc-gen" class="md-src" data-md="gen" style="display:none" placeholder="general notes — goals, technique, gear, what to try next… (one notebook for all workouts)" oninput="mdInput('gen')" onkeydown="mdKey(event,'gen')" onblur="mdBlur('gen')"></textarea>
+      </div>
     </div>
     <div class="notes-pane" id="pane-body">
       <div id="bodyForm"></div>
@@ -776,6 +852,40 @@ textarea::placeholder{color:var(--mid)}
 
 </div>
 
+<!-- Markdown help (notes + general tabs) -->
+<div class="modal-bg" id="mdHelpModal">
+  <div class="modal" style="max-width:620px">
+    <h2>Formatting notes</h2>
+    <p>A note stays plain text — the marks below only change how it is <b>shown</b>. Tap the formatted text and it turns into its source, with the cursor where you tapped; tap outside it (or Esc) and it is formatted again. A tap on a <b>☐</b> box ticks the item off, a tap on a link opens it. <b>⟨⟩</b> keeps the source open.</p>
+    <div class="md-help-legend">
+      <h3>Inside a line</h3>
+      <table>
+        <tr><td><code>**text**</code></td><td><b>bold</b> — Ctrl+B or <b>B</b></td></tr>
+        <tr><td><code>_text_</code> · <code>*text*</code></td><td><i>italic</i> — Ctrl+I or <i>I</i>. The mark has to sit at a word boundary, so <code>snake_case</code> and <code>2 * 3</code> stay as they are.</td></tr>
+        <tr><td><code>`text`</code></td><td>code / verbatim — marks inside it are not read as marks</td></tr>
+        <tr><td><code>~~text~~</code></td><td>struck through</td></tr>
+        <tr><td><code>https://…</code> · <code>www.…</code></td><td>link — opens in a new tab</td></tr>
+        <tr><td><code>[text](https://…)</code></td><td>link under your own text</td></tr>
+      </table>
+      <h3>Whole lines</h3>
+      <table>
+        <tr><td><code># Heading</code></td><td>heading (<b>H</b> or Ctrl+H steps the line <code>#</code> → <code>##</code> → plain)</td></tr>
+        <tr><td><code>## Heading</code></td><td>sub-heading — a small uppercase label</td></tr>
+        <tr><td><code>- text</code></td><td>bullet — Enter continues the list, Enter on an empty one ends it; Tab / Shift+Tab nests the line deeper / back</td></tr>
+        <tr><td><code>- [ ] text</code></td><td>checklist item (<b>☐</b> or Ctrl+L turns the line or the selected lines into items and back); Ctrl+Enter ticks off the item the cursor is on</td></tr>
+        <tr><td><code>- [x] text</code></td><td>a ticked item</td></tr>
+        <tr><td><code>| a | b |</code></td><td>table — cells between <code>|</code>, and right under the first row a divider <code>|---|--:|</code> (<code>--:</code> right-aligns the column, <code>:-:</code> centres it)</td></tr>
+      </table>
+      <h3>All of it together</h3>
+      <div class="md-help-demo">
+        <pre class="md-help-src" id="mdHelpSrc"></pre>
+        <div id="mdHelpOut" class="md-view md"></div>
+      </div>
+    </div>
+    <div class="modal-row"><button class="modal-btn primary" onclick="closeModal('mdHelpModal')">close</button></div>
+  </div>
+</div>
+
 <!-- Export modal -->
 <div class="modal-bg" id="exportModal">
   <div class="modal" style="max-width:38rem">
@@ -788,6 +898,7 @@ textarea::placeholder{color:var(--mid)}
     <div class="modal-row" style="gap:.35rem">
       <label class="modal-item sel" id="ex-inc-body"><input type="checkbox" checked onchange="toggleExportInc('body',this.checked)"><span>body measurements</span></label>
       <label class="modal-item sel" id="ex-inc-weekNotes"><input type="checkbox" checked onchange="toggleExportInc('weekNotes',this.checked)"><span>week notes</span></label>
+      <label class="modal-item sel" id="ex-inc-general"><input type="checkbox" checked onchange="toggleExportInc('general',this.checked)"><span>general notes</span></label>
       <label class="modal-item sel" id="ex-inc-equip"><input type="checkbox" checked onchange="toggleExportInc('equip',this.checked)"><span>equipment</span></label>
     </div>
     <div style="margin-top:.8rem">
@@ -1140,7 +1251,7 @@ textarea::placeholder{color:var(--mid)}
 // merge keeps whole objects (identity normalize) → additive fields round-trip
 // losslessly; if you add a whitelisting normalizer, spread the original first
 // ({ ...it, …known }) so it never strips unknown/newer fields.
-const APP_SCHEMA = 14;   // 2: archive merged via LWW · 3: bodyFields collection (configurable body columns) · 4: per-step restSec + per-segment innerPauseSec — older builds whitelist-copy them away (tplFromWk) on push · 5: equipment collection (equip) + per-set eq combo — older builds strip both on push · 6: per-workout music selection (music) + per-exercise musTrack — older builds strip both on push · 7: per-workout sound override (snd) — older builds strip it on push · 8: per-week log notes (weekNotes collection) — older builds drop the whole collection on push · 9: per-set planned-change mark (chg/pw/pr) — older builds whitelist-copy it away (tplFromWk) on push and would then overwrite the untrained plan from the last logged session · 10: the same mark for a planned TIME (pd) and for added/removed sets (per-exercise schg/psn) — same whitelist problem, and without schg the log's index → set mapping reshuffles the times of a changed exercise · 11: exercise-bike resistance per interval (lvl) + during rests (restLvl) — older builds whitelist-copy both away (tplFromWk) on push · 12: the indoor-bike flag on a cardio workout (bike) — same whitelist problem · 13: per-interval heart-rate / cadence target bands (hrLo/hrHi/rpmLo/rpmHi) — older builds whitelist-copy them away (tplFromWk) on push · 14: planned-change marks for the bike level and the HR / cadence band (pl/ph/pc) — older builds whitelist-copy them away (withChg) on push
+const APP_SCHEMA = 15;   // 2: archive merged via LWW · 3: bodyFields collection (configurable body columns) · 4: per-step restSec + per-segment innerPauseSec — older builds whitelist-copy them away (tplFromWk) on push · 5: equipment collection (equip) + per-set eq combo — older builds strip both on push · 6: per-workout music selection (music) + per-exercise musTrack — older builds strip both on push · 7: per-workout sound override (snd) — older builds strip it on push · 8: per-week log notes (weekNotes collection) — older builds drop the whole collection on push · 9: per-set planned-change mark (chg/pw/pr) — older builds whitelist-copy it away (tplFromWk) on push and would then overwrite the untrained plan from the last logged session · 10: the same mark for a planned TIME (pd) and for added/removed sets (per-exercise schg/psn) — same whitelist problem, and without schg the log's index → set mapping reshuffles the times of a changed exercise · 11: exercise-bike resistance per interval (lvl) + during rests (restLvl) — older builds whitelist-copy both away (tplFromWk) on push · 12: the indoor-bike flag on a cardio workout (bike) — same whitelist problem · 13: per-interval heart-rate / cadence target bands (hrLo/hrHi/rpmLo/rpmHi) — older builds whitelist-copy them away (tplFromWk) on push · 14: planned-change marks for the bike level and the HR / cadence band (pl/ph/pc) — older builds whitelist-copy them away (withChg) on push · 15: general notes (general = {text, mt}) — older builds drop it on push
 // ── STORAGE KEYS ──────────────────────────────────────────────────────────
 const SESSION_KEY = 'workout-v1-session';
 const LIBRARY_KEY = 'workout-v1-library';
@@ -1413,6 +1524,7 @@ function applyPanelFs(pid) {
   // spacing rules cancel that out, so above 100% (panel zoom × global size) only the text grows
   panel.style.setProperty('--pzc', +(Math.max(1, z) * Math.max(1, FS_STEPS[fsIdx])).toFixed(3));
   updatePfsVal(pid);
+  mdGrowAll();   // --pzc changes the line height of the open note source → its height has to follow
 }
 function updatePfsVal(pid) {
   const valEl = el('pfs-'+pid); if (!valEl) return;
@@ -1492,7 +1604,7 @@ function customAlert(msg, okLabel='ok') {
 function closeModal(id) { el(id).classList.remove('open'); }
 document.addEventListener('click', e => {
   closeNewMenu();
-  ['exportModal','importModal','exportCopyModal','clearStorageModal','jsonbinModal','gistHistoryModal','logEditModal','tplNameModal','actModal','finishModal','exSetModal','exScoreModal','wkHistModal','musicModal','logPickModal','hrZonesModal','bikeModal'].forEach(id => {
+  ['exportModal','importModal','exportCopyModal','clearStorageModal','jsonbinModal','gistHistoryModal','logEditModal','tplNameModal','actModal','finishModal','exSetModal','exScoreModal','wkHistModal','musicModal','logPickModal','hrZonesModal','bikeModal','mdHelpModal'].forEach(id => {
     const m = el(id); if (m && m.classList.contains('open') && e.target === m) m.classList.remove('open');
   });
   // a track preview must not outlive the ♪… modal (covers close button + backdrop click)
@@ -1558,13 +1670,13 @@ function openExportModal() {
 function updateExportFilename() {
   const d = new Date();
   const yymmdd = String(d.getFullYear()).slice(2)+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
-  const extras = (exportInc.body ? 'B' : '') + (exportInc.weekNotes ? 'W' : '') + (exportInc.equip ? 'E' : '');
+  const extras = (exportInc.body ? 'B' : '') + (exportInc.weekNotes ? 'W' : '') + (exportInc.equip ? 'E' : '') + (exportInc.general ? 'G' : '');
   el('exportFilename').value = 'workout_'+yymmdd+'_I'+exportSelected.size+'A'+exportArchSelected.size+extras+'.json';
 }
 // the non-workout collections that ride along in the exported file — the JSON download
 // honors these; doCloudUpload does NOT (it rewrites the whole gist file, so dropping a
 // collection there would strip it for every device that pulls it next)
-let exportInc = {body: true, weekNotes: true, equip: true};
+let exportInc = {body: true, weekNotes: true, equip: true, general: true};
 function setExportInc(k, on) {
   exportInc[k] = on;
   const row = el('ex-inc-' + k); if (!row) return;
@@ -1602,6 +1714,7 @@ function doExport() {
   if (exportInc.body) { rec.body = body; rec.bodyFields = bodyFields; }
   if (exportInc.equip) rec.equip = equip;
   if (exportInc.weekNotes) rec.weekNotes = weekNotes;
+  if (exportInc.general) rec.general = general;
   const json = JSON.stringify(rec, null, 2);
   const rawName = (el('exportFilename').value.trim() || 'export');
   const fname = rawName.endsWith('.json') ? rawName : rawName+'.json';
@@ -1650,7 +1763,7 @@ function parseImportJson(text) {
     ['items', 'teas', 'archive', 'body', 'weekNotes'].forEach(k => { if (parsed[k] != null) parsed[k] = okRecs(parsed[k]); });
     importRecord = parsed;
     const items = parsed.items || parsed.teas || [];
-    if (!items.length && !(parsed.archive || []).length && !(parsed.body || []).length && !(parsed.weekNotes || []).length) throw new Error('No items in the file');
+    if (!items.length && !(parsed.archive || []).length && !(parsed.body || []).length && !(parsed.weekNotes || []).length && !generalTextOf(parsed.general)) throw new Error('No items in the file');
     importData = items;
     importSelected = new Set(items.map(x => x.id));
     el('importList').innerHTML = items.map(x => `
@@ -1673,11 +1786,18 @@ function previewImport() {
   const r = new FileReader(); r.onload = ev => parseImportJson(ev.target.result); r.readAsText(file);
 }
 function toggleImportSel(id, on) { on ? importSelected.add(id) : importSelected.delete(id); el('ii-'+id)?.classList.toggle('sel', on); }
-function doImport() {
+async function doImport() {
   const rec = importRecord || {};
   const toAdd = importData.filter(x => importSelected.has(x.id));
-  const hasExtra = (rec.archive || []).length || (rec.body || []).length || (rec.weekNotes || []).length;
+  const genIn = generalTextOf(rec.general);
+  const hasExtra = (rec.archive || []).length || (rec.body || []).length || (rec.weekNotes || []).length || genIn;
   if (!toAdd.length && !hasExtra) { customAlert('Nothing is selected.'); return; }
+  // general notes are ONE text, not records to merge: an empty or identical local note just takes the
+  // file's, a different one is replaced only on a yes — asked first, before anything else is imported
+  let genTake = !!genIn && genIn !== general.text;
+  if (genTake && general.text.trim()) {
+    genTake = await customConfirm('The file has general notes that differ from yours. Replace your general notes with the ones from the file? (Cancel keeps yours — the rest is imported either way.)', 'replace');
+  }
   // dedup by id — update an existing item in place, do not duplicate; mt = now (import wins on sync)
   let added = 0, updated = 0;
   toAdd.forEach(t => {
@@ -1731,8 +1851,13 @@ function doImport() {
     wnAdded++;
   });
   if (wnAdded) { saveWeekNotes(); renderLog(); }
+  // general notes: adopt from the file (mt = now → import wins on sync); spread first — unknown/newer fields survive
+  if (genTake) {
+    general = {...rec.general, text: genIn, mt: Date.now()};
+    saveGeneral(); mdRender('gen');
+  }
   closeModal('importModal');
-  showSave('↓ imported: ' + (added + updated) + ' workouts' + (logAdded ? ' +' + logAdded + ' log' : '') + (bodyAdded ? ' +' + bodyAdded + ' body' : '') + (wnAdded ? ' +' + wnAdded + ' week notes' : ''));
+  showSave('↓ imported: ' + (added + updated) + ' workouts' + (logAdded ? ' +' + logAdded + ' log' : '') + (bodyAdded ? ' +' + bodyAdded + ' body' : '') + (wnAdded ? ' +' + wnAdded + ' week notes' : '') + (genTake ? ' + general notes' : ''));
 }
 
 // ── INIT ──────────────────────────────────────────────────────────────────
@@ -1740,10 +1865,11 @@ function init() {
   initFs();
   initDark();
   loadPanelFs();
-  loadLibrary(); loadArchive(); loadBody(); loadBodyFields(); loadEquip(); loadWeekNotes(); loadHrZones();
+  loadLibrary(); loadArchive(); loadBody(); loadBodyFields(); loadEquip(); loadWeekNotes(); loadHrZones(); loadGeneral();
   seedLibrary();
   const restored = loadSession();
   if (activeLibId) markSaved();
+  mdInit();
   renderLibrary(); renderMain(); renderNotes(); renderLog(); renderBody();
   updateUndoBtn();
   if (restored) showSave('↓ restored');
@@ -1752,7 +1878,7 @@ function init() {
   initBikePanel();
   setInterval(tick, 500);
   // web fonts change line metrics → re-grow the note fields once fonts are ready
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => document.querySelectorAll('.ex-note-in,.ex-snote-in,.log-note-in').forEach(autoResizeTA));
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { document.querySelectorAll('.ex-note-in,.ex-snote-in,.log-note-in').forEach(autoResizeTA); mdGrowAll(); });
 }
 // init() is called at the very end of this script — the app state (let wk/body) must be initialized first
 window.addEventListener('resize', updateAppGrid);
@@ -2686,12 +2812,509 @@ function initWkDnd() {
   }
   c.addEventListener('pointerdown', onDown);
 }
-function renderNotes() { const t = el('wkNote'); if (t) t.value = wk.note || ''; }
+function renderNotes() { mdRender('wk'); }
 function switchTab(name, btn) {
+  // a source opened by a tap closes with its tab (a hidden field may never get its blur) — ⟨⟩ keeps it open
+  Object.keys(mdEditing).forEach(k => { mdEditing[k] = false; });
+  flushGeneral();
   document.querySelectorAll('.notes-tab').forEach(b => b.classList.toggle('active', b === btn));
   document.querySelectorAll('.notes-pane').forEach(p => p.classList.toggle('active', p.id === 'pane-' + name));
   document.querySelectorAll('.notes-pane.active .log-note-in').forEach(autoResizeTA);   // grow after becoming visible
   if (name === 'stats') renderStats();   // built only while visible — renderLog keeps it fresh after that
+  if (name === 'note') mdRender('wk');   // an open source field was hidden → measure it again now that it shows
+  if (name === 'general') mdRender('gen');
+}
+
+// ── MARKDOWN NOTES (notes + general tabs) ─────────────────────────────────────
+// Same marks as the todo-app description: **bold**, _italic_ / *italic*, `code`, ~~strike~~, "# heading"
+// lines, "- " bullets, "- [ ]" checklist items, links and "| a | b |" tables. Only a RENDERING of the
+// note text — nothing new is stored, so sync, export and older builds keep seeing the plain string.
+// The field shows the formatted text; a tap opens the whole note as its source (caret where the tap
+// was), leaving it formats it again. ⟨⟩ keeps the source open (remembered per field on this device).
+const MD_HEAD_RE   = /^(\s*)(#{1,3})\s+(.*)$/;
+const MD_BULLET_RE = /^(\s*)[-*•]\s+(?=\S)(.*)$/;
+// table: a row of "| a | b |" and, right under the first one, a "|---|:--:|" divider
+const MD_ROW_RE    = /^\s*\|(.+)\|\s*$/;
+const MD_DIV_RE    = /^\s*\|(\s*:?-{1,}:?\s*\|)+\s*$/;
+// Links point only at the web or mail — "javascript:", "data:" and the like stay plain text.
+// [text](address): the address may hold one level of brackets (…/wiki/Foo_(bar)).
+const MD_LINK_RE   = /\[([^\]\n]+)\]\(\s*((?:https?:\/\/|mailto:|www\.)(?:[^\s()]|\([^\s()]*\))+)\s*\)/gi;
+// a bare address — not glued to a word before it (so "foo.www.bar" is not one)
+const MD_URL_RE    = /(^|[^\w@/.-])((?:https?:\/\/|www\.)[^\s<>"`\u0000]+)/gi;
+const MD_URL_OK    = /^(?:https?:\/\/|www\.)[^\s.,;:!?/]/i;
+// checklist item: "- [ ] x", "[] x", "- [x] x" …; a bullet marker needs a space after it, otherwise
+// "**bold**" would read as a "*" bullet
+const CHK_RE    = /^(\s*)(?:[-–—*•]\s*)?\[([ xX✓✔]?)\]\s?(.*)$/;
+const BULLET_RE = /^(\s*)(?:[-–—*•]\s+)?(.*)$/;
+function parseChkLine(line) {
+  const m = CHK_RE.exec(line || '');
+  return m ? { indent: m[1], done: m[2] !== '' && m[2] !== ' ', text: m[3] } : null;
+}
+function chkLine(indent, done, text) { return indent + '- [' + (done ? 'x' : ' ') + '] ' + text; }
+function mdLineStart(lines, idx) { let s = 0; for (let i = 0; i < idx; i++) s += lines[i].length + 1; return s; }
+// A bare address ends where the sentence goes on: punctuation and marks at its end are not part
+// of it, nor is a ")" without its "(" — "(see https://x.cz/a)" vs "https://x.cz/wiki/Foo_(bar)".
+function mdUrlSplit(u) {
+  let end = u.length;
+  while (end) {
+    const ch = u[end - 1];
+    if (ch === ')') {
+      const s = u.slice(0, end);
+      if ((s.match(/\(/g) || []).length >= (s.match(/\)/g) || []).length) break;
+    } else if (!/[.,;:!?*_~'\]}]/.test(ch)) break;
+    end--;
+  }
+  return [u.slice(0, end), u.slice(end)];
+}
+// opens in a new tab: the note stays where it was
+function mdLinkHtml(url, labelHtml) {
+  const href = /^www\./i.test(url) ? 'https://' + url : url;
+  return `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer" title="${esc(href)}">${labelHtml}</a>`;
+}
+// the marks of one already escaped piece of text (a link's label gets them too)
+function mdMarks(h) {
+  h = h.replace(/\*\*(?=\S)([\s\S]*?\S)\*\*/g, '<strong>$1</strong>')
+       .replace(/~~(?=\S)([\s\S]*?\S)~~/g, '<s>$1</s>');
+  // single * / _ only on a word boundary: "* milk" stays a bullet, snake_case stays a name
+  // (the text is escaped already, so a quote next to the mark arrives as &quot; / &#39;)
+  return h.replace(/(^|[\s([{]|&quot;|&#39;)[*_](?=\S)([^*_\n]*\S)[*_](?=$|[\s.,;:!?)\]}]|&quot;|&#39;)/g, '$1<em>$2</em>');
+}
+// Every field that shows this HTML carries class="md".
+function mdInline(s) {
+  const park = [];
+  const keep = html => '\u0000' + (park.push(html) - 1) + '\u0000';
+  // Code first, then links, parked in placeholders before the text is escaped and marked up — nothing
+  // inside a `…` span is markup any more (not even an address), and a "_" or "*" inside an address is
+  // never read as italics. NUL is the placeholder mark — a NUL already in the text would be taken for
+  // one (and could pull a parked link into another link's address, breaking out of the attribute),
+  // so it is dropped first.
+  const h = String(s || '').replace(/\u0000/g, '')
+    .replace(/`([^`\n]+)`/g, (_m, c) => keep('<code>' + esc(c) + '</code>'))
+    .replace(MD_LINK_RE, (_m, label, url) => keep(mdLinkHtml(url, mdMarks(esc(label)))))
+    .replace(MD_URL_RE, (m, pre, raw) => {
+      const [url, tail] = mdUrlSplit(raw);
+      return MD_URL_OK.test(url) ? pre + keep(mdLinkHtml(url, esc(url))) + tail : m;
+    });
+  // a link's label may itself hold a parked `code` span → unpark until nothing is left
+  const unpark = x => x.replace(/\u0000(\d+)\u0000/g, (_m, i) => unpark(park[i]));
+  return unpark(mdMarks(esc(h)));
+}
+// one line: checklist box (a tap on it ticks the item off), heading, bullet — or just inline marks
+function mdLine(ln) {
+  const it = parseChkLine(ln);
+  if (it) return esc(it.indent) + `<span class="md-chk" title="tick off / untick">${it.done ? '☑' : '☐'}</span> `
+    + (it.done ? `<span class="md-done">${mdInline(it.text)}</span>` : mdInline(it.text));
+  const h = MD_HEAD_RE.exec(ln);
+  if (h) return esc(h[1]) + `<span class="md-h${h[2].length}">` + mdInline(h[3]) + '</span>';
+  const b = MD_BULLET_RE.exec(ln);
+  if (b) return esc(b[1]) + '• ' + mdInline(b[2]);
+  return mdInline(ln);
+}
+// rows[0] = header, rows[1] = the divider (which also carries the column alignment). Every <tr> carries
+// the line it came from, so a tap inside the table finds the right source row.
+function mdTable(rows, lineIdx) {
+  const cells = r => r.replace(/^\s*\|/, '').replace(/\|\s*$/, '').split('|').map(c => c.trim());
+  const al = cells(rows[1]).map(c => /^:-+:$/.test(c) ? ' style="text-align:center"'
+                                   : /-+:$/.test(c)   ? ' style="text-align:right"' : '');
+  const cell = (tag, list) => list.map((c, i) => `<${tag}${al[i] || ''}>${mdInline(c)}</${tag}>`).join('');
+  const body = rows.slice(2).map((r, k) => `<tr data-ln="${lineIdx + 2 + k}">${cell('td', cells(r))}</tr>`).join('');
+  return `<div class="md-tbl-wrap" data-ln="${lineIdx}">`
+    + `<table class="md-tbl"><tr data-ln="${lineIdx}">${cell('th', cells(rows[0]))}</tr>${body}</table></div>`;
+}
+// the pieces of a note: one per source line, a table one piece over all of its rows
+function mdParts(s) {
+  const lines = (s || '').split('\n'), parts = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (MD_ROW_RE.test(lines[i]) && MD_DIV_RE.test(lines[i + 1] || '')) {
+      const rows = [lines[i], lines[i + 1]];
+      let j = i + 2;
+      while (j < lines.length && MD_ROW_RE.test(lines[j])) rows.push(lines[j++]);
+      parts.push({ block: true, line: i, html: mdTable(rows, i) });
+      i = j - 1;
+    } else parts.push({ block: false, line: i, html: mdLine(lines[i]) });
+  }
+  return parts;
+}
+// The view is pre-wrap: each line is a span with its line break INSIDE (an empty line has nothing
+// else to hit — this way a tap on it still lands on its [data-ln]). A table is a block: it swallows
+// the breaks around it, so no empty line shows up next to it.
+function mdDisplay(s) {
+  const parts = mdParts(s);
+  return parts.map((p, i) => p.block ? p.html
+    : `<span class="md-ln" data-ln="${p.line}">${p.html}`
+      + (parts[i + 1] && !parts[i + 1].block ? '\n' : '') + '</span>').join('');
+}
+
+// the two fields: where the text lives and what to say while it is empty
+const MD_FIELDS = {
+  wk:  { get: () => wk.note || '',      set: v => { wk.note = v; schedSave(); },
+         empty: 'Workout notes — HR, feel, adjustments… (saved with the logged workout). Tap to write; markdown works (? for help).' },
+  gen: { get: () => general.text || '', set: v => setGeneralText(v),
+         empty: 'General notes — one notebook for all workouts: goals, technique, gear, what to try next… Tap to write; markdown works (? for help).' },
+};
+const MD_SRC_KEY = 'workout-md-src';   // { wk: true, … } — ⟨⟩ source kept open (view preference, not synced)
+let mdPinned = {};
+const mdEditing = {};                  // opened by a tap → closes again when the field is left
+function mdInit() {
+  try { mdPinned = JSON.parse(localStorage.getItem(MD_SRC_KEY) || '{}') || {}; } catch(e) { mdPinned = {}; }
+  // a narrower / wider panel re-wraps the open source → its height has to follow (width changes only —
+  // the field's own growth must not trigger another round)
+  if (window.ResizeObserver) {
+    const ro = new ResizeObserver(entries => entries.forEach(en => {
+      const w = Math.round(en.contentRect.width);
+      if (en.target._mdW === w) return;
+      en.target._mdW = w;
+      const ta = en.target.querySelector('textarea.md-src'); if (ta) mdGrow(ta);
+    }));
+    document.querySelectorAll('.md-scroll').forEach(sc => ro.observe(sc));
+  }
+  window.addEventListener('pagehide', flushGeneral);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushGeneral(); });
+  mdRender('gen');
+}
+// the source grows with its text — no inner scroller; the scroll positions around it are kept, so
+// shrinking to 'auto' for the measurement doesn't make the page jump while typing at the bottom
+function mdGrow(ta) {
+  if (!ta || ta.offsetParent === null) return;
+  const sc = ta.closest('.md-scroll'), st = sc ? sc.scrollTop : 0, wy = window.scrollY;
+  ta.style.height = 'auto';
+  ta.style.height = (ta.scrollHeight + ta.offsetHeight - ta.clientHeight) + 'px';   // border-box: + the borders
+  if (sc && sc.scrollTop !== st) sc.scrollTop = st;
+  if (window.scrollY !== wy) window.scrollTo(window.scrollX, wy);
+}
+function mdGrowAll() { document.querySelectorAll('textarea.md-src').forEach(mdGrow); }
+function mdRender(f) {
+  const view = el('mdView-' + f), ta = el('mdSrc-' + f), cfg = MD_FIELDS[f];
+  if (!view || !ta || !cfg) return;
+  const text = cfg.get(), src = !!(mdPinned[f] || mdEditing[f]);
+  view.style.display = src ? 'none' : '';
+  ta.style.display = src ? '' : 'none';
+  const btn = el('mdSrcBtn-' + f); if (btn) btn.classList.toggle('on', !!mdPinned[f]);
+  if (src) {
+    if (ta.value !== text) {                     // changed underneath (sync, undo, another workout) → keep the caret
+      const a = ta.selectionStart, b = ta.selectionEnd;
+      ta.value = text;
+      if (document.activeElement === ta) ta.setSelectionRange(Math.min(a, text.length), Math.min(b, text.length));
+    }
+    mdGrow(ta);
+  } else {
+    view.innerHTML = text.trim() ? mdDisplay(text) : '<span class="md-empty">' + esc(cfg.empty) + '</span>';
+  }
+}
+function mdInput(f) {
+  const ta = el('mdSrc-' + f), cfg = MD_FIELDS[f];
+  if (!ta || !cfg) return;
+  if (ta.value !== cfg.get()) cfg.set(ta.value);
+  mdGrow(ta);
+}
+function mdChanged(ta) { const f = ta && ta.dataset.md; if (f) mdInput(f); }
+// leaving the source formats it again — unless ⟨⟩ keeps it open. Deferred a tick: a press on a tool
+// button keeps the focus (mousedown preventDefault), anything else really leaves the field.
+function mdBlur(f) {
+  if (f === 'gen') flushGeneral();
+  if (mdPinned[f]) return;
+  setTimeout(() => {
+    const ta = el('mdSrc-' + f);
+    if (!ta || document.activeElement === ta) return;   // still in it (the window only lost focus)
+    mdEditing[f] = false; mdRender(f);
+  }, 0);
+}
+// open the source with the caret at pos (null = the end); clientY = where the tap was → the tapped
+// line is scrolled back under the finger (headings / tables take more room formatted than as source)
+function mdEdit(f, pos, clientY) {
+  const ta = el('mdSrc-' + f); if (!ta) return;
+  mdEditing[f] = true; mdRender(f);
+  const p = pos == null ? ta.value.length : Math.max(0, Math.min(pos, ta.value.length));
+  ta.focus({ preventScroll: true });
+  ta.setSelectionRange(p, p);
+  if (clientY != null) mdKeepAt(ta, p, clientY);
+}
+function mdKeepAt(ta, pos, clientY) {
+  const r = ta.getBoundingClientRect(), scale = ta.offsetHeight ? r.height / ta.offsetHeight : 1;   // panel zoom
+  const lh = (parseFloat(getComputedStyle(ta).lineHeight) || 20) * scale;
+  const delta = r.top + taCaretTop(ta, pos) + lh / 2 - clientY;
+  if (Math.abs(delta) < 2) return;
+  const sc = ta.closest('.md-scroll');
+  if (sc && sc.scrollHeight > sc.clientHeight + 1) sc.scrollTop += delta; else window.scrollBy(0, delta);
+}
+// How far down inside the field does a given offset sit (screen px)? Measured on a throwaway copy of the
+// field — same width, font and padding, in the same zoomed panel — with the rest of the text in a marker span.
+function taCaretTop(ta, pos) {
+  const cs = getComputedStyle(ta);
+  const mirror = document.createElement('div');
+  ['fontFamily','fontSize','fontWeight','fontStyle','letterSpacing','wordSpacing','lineHeight',
+   'textIndent','textTransform','wordBreak','overflowWrap','boxSizing',
+   'paddingTop','paddingRight','paddingBottom','paddingLeft',
+   'borderTopWidth','borderRightWidth','borderBottomWidth','borderLeftWidth'
+  ].forEach(p => mirror.style[p] = cs[p]);
+  mirror.style.cssText += ';position:absolute;left:-9999px;top:0;visibility:hidden;white-space:pre-wrap;border-style:solid';
+  mirror.style.width = ta.offsetWidth + 'px';
+  mirror.textContent = ta.value.slice(0, pos);
+  const mark = document.createElement('span');
+  mark.textContent = ta.value.slice(pos) || '.';
+  mirror.appendChild(mark);
+  (ta.parentNode || document.body).appendChild(mirror);   // inside the panel → the same zoom as the field
+  const top = mark.getBoundingClientRect().top - mirror.getBoundingClientRect().top;
+  mirror.remove();
+  return top;
+}
+// A tap in the formatted text → the same spot in the source. caretRangeFromPoint lands in the RENDERED
+// text, where the marks are missing, so: data-ln gives the line, and the rendered prefix of that line is
+// walked character by character forward through the source line — what gets skipped is the markup.
+function mdSrcPos(e, view, text) {
+  const lines = text.split('\n');
+  let node = null, off = 0;
+  if (document.caretRangeFromPoint) {
+    const r = document.caretRangeFromPoint(e.clientX, e.clientY);
+    if (r) { node = r.startContainer; off = r.startOffset; }
+  } else if (document.caretPositionFromPoint) {
+    const p = document.caretPositionFromPoint(e.clientX, e.clientY);
+    if (p) { node = p.offsetNode; off = p.offset; }
+  }
+  const host = node && (node.nodeType === 3 ? node.parentElement : node);
+  const lnEl = (host && host.closest && host.closest('[data-ln]')) || (e.target.closest && e.target.closest('[data-ln]'));
+  if (!lnEl || !view.contains(lnEl)) return null;                       // padding → the end of the note
+  const li = +lnEl.dataset.ln;
+  if (!(li >= 0 && li < lines.length)) return null;
+  let prefix = '';
+  try {
+    if (!node || !lnEl.contains(node)) throw 0;
+    const r = document.createRange();
+    r.selectNodeContents(lnEl);
+    r.setEnd(node, off);
+    prefix = r.toString();
+  } catch (_) { return mdLineStart(lines, li) + lines[li].length; }    // beside the line → its end
+  const src = lines[li];
+  let si = 0;
+  for (const ch of prefix) {
+    const k = src.indexOf(ch, si);
+    if (k >= 0) si = k + ch.length;                                     // no counterpart (☐, •) → skip it
+  }
+  return mdLineStart(lines, li) + si;
+}
+function mdViewClick(e, f) {
+  if (e.target.closest && e.target.closest('a[href]')) return;         // a link opens, the note stays as it is
+  const box = e.target.closest && e.target.closest('.md-chk');
+  if (box) { const ln = box.closest('[data-ln]'); if (ln) mdToggleItem(f, +ln.dataset.ln); return; }
+  const sel = window.getSelection && window.getSelection();
+  if (sel && !sel.isCollapsed && el('mdView-' + f).contains(sel.anchorNode)) return;   // selecting to copy — not an edit
+  const text = MD_FIELDS[f].get();
+  const pos = text.trim() ? mdSrcPos(e, el('mdView-' + f), text) : null;
+  mdEdit(f, pos, pos == null ? null : e.clientY);           // no line hit (empty note, padding) → the end, no scrolling
+}
+function mdToggleItem(f, ln) {
+  const cfg = MD_FIELDS[f], lines = cfg.get().split('\n'), it = parseChkLine(lines[ln]);
+  if (!it) return;
+  lines[ln] = chkLine(it.indent, !it.done, it.text);
+  cfg.set(lines.join('\n'));
+  mdRender(f);
+}
+function mdTool(f, k) {
+  if (k === 'src') {
+    mdPinned[f] = !mdPinned[f];
+    try { localStorage.setItem(MD_SRC_KEY, JSON.stringify(mdPinned)); } catch(e) {}
+    if (mdPinned[f]) mdEdit(f, null); else { mdEditing[f] = false; mdRender(f); }
+    return;
+  }
+  const ta = el('mdSrc-' + f); if (!ta) return;
+  if (ta.style.display === 'none') {
+    // from the formatted text: the tool starts a fresh line at the end of the note
+    const v = ta.value = MD_FIELDS[f].get();
+    mdEdit(f, null);
+    if (v && !v.endsWith('\n')) { taEdit(ta, v.length, v.length, '\n'); mdChanged(ta); }
+  } else if (document.activeElement !== ta) ta.focus();
+  if (k === 'b' || k === 'i') mdWrapSelection(ta, k === 'b' ? '**' : '_');
+  else if (k === 'h') mdCycleHeading(ta);
+  else if (k === 'l') toggleChkOnSelection(ta);
+}
+// an edit through execCommand, so the field's own Ctrl+Z undoes it (setRangeText when that is refused)
+function taEdit(ta, from, to, text) {
+  if (!text && from === to) return;                          // nothing to do — a 'delete' would eat the char before
+  ta.focus();
+  ta.setSelectionRange(from, to);
+  let ok = false;
+  try { ok = document.execCommand(text ? 'insertText' : 'delete', false, text); } catch (_) {}
+  if (!ok) ta.setRangeText(text, from, to, 'end');
+}
+// B / I (Ctrl+B / Ctrl+I) wrap the selection in the mark — the same on an already wrapped selection takes
+// it back off. Without a selection the marks go in and the caret lands between them.
+function mdWrapSelection(ta, mark) {
+  const val = ta.value, a = ta.selectionStart, b = ta.selectionEnd, n = mark.length;
+  const inside = val.slice(a, b);
+  if (inside.length > 2 * n && inside.startsWith(mark) && inside.endsWith(mark)) {
+    taEdit(ta, a, b, inside.slice(n, -n)); ta.setSelectionRange(a, b - 2 * n);     // marks inside the selection
+  } else if (a >= n && val.slice(a - n, a) === mark && val.slice(b, b + n) === mark) {
+    taEdit(ta, a - n, b + n, inside); ta.setSelectionRange(a - n, b - n);         // …or just outside it
+  } else {
+    taEdit(ta, a, b, mark + inside + mark);
+    if (inside) ta.setSelectionRange(a, b + 2 * n); else ta.setSelectionRange(a + n, a + n);
+  }
+  mdChanged(ta);
+}
+// H / Ctrl+H steps the caret's line through the levels: plain → # → ## → plain. A list marker on the line
+// gives way — a heading is not a list item.
+function mdCycleHeading(ta) {
+  const val = ta.value;
+  const from = val.lastIndexOf('\n', ta.selectionStart - 1) + 1;
+  let to = val.indexOf('\n', ta.selectionStart); if (to < 0) to = val.length;
+  const m = /^(\s*)(#{1,3})?\s*(.*)$/.exec(val.slice(from, to));
+  const indent = m[1], cur = m[2] ? m[2].length : 0;
+  let body = m[3];
+  const chk = parseChkLine(body);
+  if (chk) body = chk.text;                                    // "- [ ] x" → "x"
+  else { const bl = BULLET_RE.exec(body); if (bl) body = bl[2]; }   // "- x" → "x"
+  const next = cur === 0 ? 1 : (cur === 1 ? 2 : 0);
+  const out = next ? indent + '#'.repeat(next) + ' ' + body : indent + body;
+  if (out !== val.slice(from, to)) { taEdit(ta, from, to, out); mdChanged(ta); }
+}
+// ☐ / Ctrl+L: the current line (or every selected line) plain text ⇄ checklist item
+function toggleChkOnSelection(ta) {
+  const val = ta.value;
+  const from = val.lastIndexOf('\n', ta.selectionStart - 1) + 1;
+  let to = val.indexOf('\n', Math.max(ta.selectionStart, ta.selectionEnd)); if (to < 0) to = val.length;
+  const seg = val.slice(from, to).split('\n');
+  if (seg.length === 1 && !seg[0].trim()) {                         // empty line → start an item right there
+    taEdit(ta, from, to, chkLine(seg[0], false, '')); mdChanged(ta); return;
+  }
+  const toItems = seg.some(ln => ln.trim() && !parseChkLine(ln));   // any plain line → make items, else strip
+  const out = seg.map(ln => {
+    const it = parseChkLine(ln);
+    if (toItems) {
+      if (it || !ln.trim()) return ln;
+      const m = BULLET_RE.exec(ln);                                 // an existing bullet becomes the marker
+      return chkLine(m[1], false, m[2]);
+    }
+    return it ? it.indent + it.text : ln;
+  }).join('\n');
+  taEdit(ta, from, to, out);
+  mdChanged(ta);
+}
+// Ctrl+Enter: the item(s) under the caret / selection ticked off — any still open → all ticked, else all
+// back. The caret keeps its place in the item's text. false = no checklist line there.
+function taToggleChk(ta) {
+  const v = ta.value, a = ta.selectionStart, b0 = ta.selectionEnd;
+  const b = (b0 > a && v[b0 - 1] === '\n') ? b0 - 1 : b0;       // a selection ending at a line start leaves that line out
+  const from = v.lastIndexOf('\n', a - 1) + 1;
+  let to = v.indexOf('\n', b); if (to < 0) to = v.length;
+  const seg = v.slice(from, to).split('\n'), items = seg.map(parseChkLine);
+  if (!items.some(Boolean)) return false;
+  const done = items.some(it => it && !it.done);
+  const outLines = seg.map((ln, i) => items[i] ? chkLine(items[i].indent, done, items[i].text) : ln);
+  const k = v.slice(from, a).split('\n').length - 1;
+  const lineEnd = from + seg.slice(0, k + 1).join('\n').length, fromEnd = lineEnd - a;
+  const newStart = from + outLines.slice(0, k).reduce((s, l) => s + l.length + 1, 0);
+  const mark = items[k] ? outLines[k].length - items[k].text.length : 0;
+  const caret = Math.max(newStart + mark, newStart + outLines[k].length - fromEnd);
+  taEdit(ta, from, to, outLines.join('\n'));
+  if (a === b0) ta.setSelectionRange(caret, caret);
+  else ta.setSelectionRange(from, from + outLines.join('\n').length);
+  return true;
+}
+// Tab / Shift+Tab: the line (or every selected line) two spaces deeper / back
+function taIndentLines(ta, dir) {
+  const v = ta.value, a = ta.selectionStart, b0 = ta.selectionEnd;
+  const b = (b0 > a && v[b0 - 1] === '\n') ? b0 - 1 : b0;
+  const from = v.lastIndexOf('\n', a - 1) + 1;
+  let to = v.indexOf('\n', b); if (to < 0) to = v.length;
+  const seg = v.slice(from, to).split('\n');
+  const outLines = seg.map(l => dir > 0 ? ((l.trim() || seg.length === 1) ? '  ' + l : l) : l.replace(/^(?: {1,2}|\t)/, ''));
+  const out = outLines.join('\n');
+  if (out === seg.join('\n')) return false;
+  const k = v.slice(from, a).split('\n').length - 1;               // the caret's line in the run
+  const lineStart = from + seg.slice(0, k).reduce((s, l) => s + l.length + 1, 0);
+  const newStart = from + outLines.slice(0, k).reduce((s, l) => s + l.length + 1, 0);
+  const caret = Math.max(newStart, newStart + (a - lineStart) + (outLines[k].length - seg[k].length));
+  taEdit(ta, from, to, out);
+  if (a === b0) ta.setSelectionRange(caret, caret);
+  else ta.setSelectionRange(from, from + out.length);
+  return true;
+}
+// Keys in the source: Ctrl+B / I / H / L format, Ctrl+Enter ticks off, Tab nests, Enter continues a list
+// (an empty item / bullet ends it), Esc formats the text again. Shift is left out on purpose — Ctrl+Shift+B / I
+// belong to the browser.
+function mdKey(e, f) {
+  const ta = e.target;
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.length === 1) {
+    const k = e.key.toLowerCase();
+    if (k === 'b' || k === 'i') { e.preventDefault(); mdWrapSelection(ta, k === 'b' ? '**' : '_'); return; }
+    if (k === 'h')              { e.preventDefault(); mdCycleHeading(ta); return; }
+    if (k === 'l')              { e.preventDefault(); toggleChkOnSelection(ta); return; }
+  }
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key === 'Enter') {
+    e.preventDefault();
+    if (taToggleChk(ta)) mdChanged(ta); else showStatusMsg('not a checklist line — Ctrl+L makes it one', 2200);
+    return;
+  }
+  if (e.key === 'Escape' && !mdPinned[f]) { e.preventDefault(); e.stopPropagation(); ta.blur(); return; }   // the expanded panel stays open
+  if (e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    e.preventDefault();
+    if (taIndentLines(ta, e.shiftKey ? -1 : 1)) mdChanged(ta);
+    return;
+  }
+  if (e.key !== 'Enter' || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
+  const pos = ta.selectionStart;
+  if (pos !== ta.selectionEnd) return;                       // a selection → plain Enter
+  const val = ta.value;
+  const from = val.lastIndexOf('\n', pos - 1) + 1;
+  const nl = val.indexOf('\n', pos);
+  const line = val.slice(from, nl < 0 ? val.length : nl);
+  const it = parseChkLine(line);
+  const bl = !it && /^(\s*)([-*•])(\s+)(.*)$/.exec(line);
+  if (!it && !bl) return;
+  const markLen = it ? line.length - it.text.length : line.length - bl[4].length;
+  if (pos - from < markLen) return;                          // caret in front of / inside the marker → a plain Enter
+  e.preventDefault();
+  const empty = it ? !it.text.trim() : !bl[4].trim();
+  if (empty) taEdit(ta, from, from + line.length, '');       // empty item → drop the marker, end the list
+  else taEdit(ta, pos, pos, '\n' + (it ? it.indent + '- [ ] ' : bl[1] + bl[2] + ' '));
+  mdChanged(ta);
+}
+// "?": the demo is rendered by the same mdDisplay() the fields use, so the help can never drift away
+// from what the app actually does
+const MD_HELP_DEMO = [
+  '# Shoulder rehab',
+  'Keep the elbow **below shoulder** height — _slow_ negatives.',
+  'Form check: [face pull video](https://example.com/facepull) · www.example.com',
+  '## This block',
+  '- [x] deload in week 4',
+  '- [ ] retest the `5RM` squat',
+  '- ~~running on Mondays~~',
+  '',
+  '| lift  |    5RM |',
+  '|-------|-------:|',
+  '| squat | 100 kg |',
+  '| bench |  75 kg |',
+].join('\n');
+function openMdHelp() {
+  el('mdHelpSrc').textContent = MD_HELP_DEMO;
+  el('mdHelpOut').innerHTML = mdDisplay(MD_HELP_DEMO);
+  el('mdHelpModal').classList.add('open');
+}
+
+// ── GENERAL NOTES ─────────────────────────────────────────────────────────────
+// One markdown notebook shared by all workouts: {text, mt}. Synced as ONE record — whole-object LWW by mt
+// (like hrZones / equip); an emptied note is just text '' with a newer mt, no tombstone needed.
+const GENERAL_KEY = 'workout-v1-general';
+let general = { text: '', mt: 0 };
+let generalT = null;
+function generalTextOf(g) { return (g && typeof g === 'object' && typeof g.text === 'string') ? g.text : ''; }
+function loadGeneral() {
+  let g = null;
+  try { g = JSON.parse(localStorage.getItem(GENERAL_KEY) || 'null'); } catch(e) {}
+  general = (g && typeof g === 'object') ? { ...g, text: generalTextOf(g), mt: +g.mt || 0 } : { text: '', mt: 0 };
+}
+function saveGeneral() { try { localStorage.setItem(GENERAL_KEY, JSON.stringify(general)); } catch(e) {} }
+// typing: the text + mt (only on a real change) right away, the save (→ sync push) debounced
+function setGeneralText(v) {
+  if (v === general.text) return;
+  general.text = v; general.mt = Date.now();
+  clearTimeout(generalT);
+  generalT = setTimeout(flushGeneral, 400);
+}
+function flushGeneral() {
+  if (generalT == null) return;
+  clearTimeout(generalT); generalT = null;
+  saveGeneral(); showSave();
 }
 
 // ── STRUCTURE EDITS ─────────────────────────────────────────────────────────
@@ -6843,13 +7466,13 @@ init();
   // lwwMerge, which applies tombstones itself; kept as a no-op extension point
   function applyTombstones() { return 0; }
   // summary signature of the state (incl. mt and tombstones) to detect a cloud↔local difference
-  function sigOf(items, arch, bod, bf, eq, hz, wn, tomb) {
+  function sigOf(items, arch, bod, bf, eq, hz, wn, tomb, gn) {
     const idS  = arr => arr.map(x => String((x && x.id) || '') + '@' + ((x && x.mt) || 0)).sort().join(',') + ':' + arr.length;
     const tS   = o => Object.keys(o || {}).sort().join(',');
-    return [idS(items), idS(arch), idS(bod), 'bf@' + ((bf && bf.mt) || 0), 'eq@' + ((eq && eq.mt) || 0), 'hz@' + ((hz && hz.mt) || 0), idS(wn), tS(tomb)].join('||');   // archive and week notes with mt — note edits must sync
+    return [idS(items), idS(arch), idS(bod), 'bf@' + ((bf && bf.mt) || 0), 'eq@' + ((eq && eq.mt) || 0), 'hz@' + ((hz && hz.mt) || 0), idS(wn), tS(tomb), 'gn@' + ((gn && gn.mt) || 0)].join('||');   // archive and week notes with mt — note edits must sync
   }
-  function localSig() { return sigOf(library, archive, body, bodyFields, equip, hrZones, weekNotes, tombstones); }
-  function cloudSig(r) { return sigOf(r.items || r.teas || [], r.archive || [], r.body || [], r.bodyFields, r.equip, r.hrZones, r.weekNotes || [], r.tombstones || {}); }
+  function localSig() { return sigOf(library, archive, body, bodyFields, equip, hrZones, weekNotes, tombstones, general); }
+  function cloudSig(r) { return sigOf(r.items || r.teas || [], r.archive || [], r.body || [], r.bodyFields, r.equip, r.hrZones, r.weekNotes || [], r.tombstones || {}, r.general); }
 
   // the toolbar button is also a status indicator
   function updateAutoSyncBtn() {
@@ -6890,7 +7513,7 @@ init();
 
   // autosync uploads the whole state + tombstones (not a selection like doCloudUpload)
   function buildAutoPayload() {
-    return { v:1, schema: APP_SCHEMA, items: library, archive: archive, body: body, bodyFields: bodyFields, equip: equip, hrZones: hrZones, weekNotes: weekNotes, tombstones: tombstones, device: getDeviceName() };
+    return { v:1, schema: APP_SCHEMA, items: library, archive: archive, body: body, bodyFields: bodyFields, equip: equip, hrZones: hrZones, weekNotes: weekNotes, general: general, tombstones: tombstones, device: getDeviceName() };
   }
   function scheduleAutoPush() {
     if (!autosyncEnabled() || !hasToken()) return;
@@ -7015,6 +7638,13 @@ init();
     if (chz && Array.isArray(chz.zones) && (+chz.mt || 0) > (+(hrZones && hrZones.mt) || 0)) {
       hrZones = JSON.parse(JSON.stringify(chz));
       saveHrZones(); updated++; renderHrBar();
+    }
+    // general notes — whole-object LWW by mt; a payload without it (older build) leaves ours alone
+    const cgn = record.general;
+    if (cgn && typeof cgn === 'object' && typeof cgn.text === 'string' && (+cgn.mt || 0) > (+general.mt || 0)) {
+      general = { ...cgn, mt: +cgn.mt };   // spread → unknown/newer fields survive
+      clearTimeout(generalT); generalT = null;   // nothing of ours is pending any more — the newer text replaced it
+      saveGeneral(); updated++; mdRender('gen');
     }
     // NOTE: the live workout (wk) is intentionally NOT refreshed from a merged template —
     // it is a working copy with the user's in-progress sets; a manual save (LWW, mt=now) wins.
@@ -7141,7 +7771,7 @@ init();
     const items    = library.filter(e => exportSelected.has(e.id));
     const archItems = archive.filter(e => exportArchSelected.has(e.id));
     if (!items.length && !archItems.length) { customAlert('Nothing is selected.'); return; }
-    const payload = {v:1, schema: APP_SCHEMA, items, archive: archItems, body, bodyFields, equip, hrZones, weekNotes};
+    const payload = {v:1, schema: APP_SCHEMA, items, archive: archItems, body, bodyFields, equip, hrZones, weekNotes, general};
     if (gistId && !await manualUploadOk(gistId, token)) return;   // newer / unreadable cloud → ask first (the export modal stays open on "cancel")
     closeModal('exportModal');
     showSyncTooltip('↑ uploading…');
@@ -7358,7 +7988,7 @@ init();
   window.autoSyncOnSave       = autoSyncOnSave;   // hook after a synced collection changes (the wrapped save functions call it themselves)
   loadTombstones(); loadKnownIds();
   // wrap the persistent save functions so deletions also trigger reconcile (tombstone) + push
-  ['saveLibrary','saveArchive','saveBody','saveBodyFields','saveEquip','saveHrZones','saveWeekNotes'].forEach(fn => {
+  ['saveLibrary','saveArchive','saveBody','saveBodyFields','saveEquip','saveHrZones','saveWeekNotes','saveGeneral'].forEach(fn => {
     const orig = window[fn];
     if (typeof orig === 'function') window[fn] = function() { const r = orig.apply(this, arguments); try { autoSyncOnSave(); } catch(e) {} return r; };
   });
