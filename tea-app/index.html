@@ -340,6 +340,50 @@ textarea::placeholder{color:var(--mid)}
 @media(hover:hover){.notes-tab:hover:not(.active){color:var(--dark)}}
 .notes-pane{display:none;flex-direction:column;flex:1;min-height:0;gap:calc(.55rem/var(--pzc,1))}
 .notes-pane.active{display:flex}
+/* MARKDOWN NOTES (general tab, ported from workout-app) — the note stays plain text, the marks only change how it is
+   SHOWN (same rendering as the todo-app description). The formatted view and the source field share box
+   and metrics, so the swap on a tap doesn't move anything; both grow with the text (no inner scroller),
+   only .md-scroll scrolls — that is what keeps a long note reachable in the expanded panel. */
+.md-bar{flex-shrink:0;display:flex;align-items:center;gap:calc(.3rem/var(--pzc,1));flex-wrap:wrap}
+.md-bar .btn-io{flex:0 0 auto;min-width:2rem}
+.md-bar .btn-io.on{background:var(--black);border-color:var(--black);color:var(--w)}
+.md-bar-gap{flex:1}
+.md-scroll{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column}
+.md-view,textarea.md-src{font-family:'DM Sans',sans-serif;font-size:.88rem;line-height:max(1.4,calc(1.8/var(--pzc,1)));color:var(--black);background:var(--w);border:var(--b);border-radius:var(--r);padding:calc(.7rem/var(--pzc,1)) calc(.75rem/var(--pzc,1));width:100%;min-height:220px;flex:0 0 auto}
+.md-view{white-space:pre-wrap;word-break:break-word;cursor:text}
+textarea.md-src{resize:none;overflow:hidden}
+.panel-expanded .md-view,.panel-expanded textarea.md-src{min-height:100%}
+@media(max-width:820px){.md-view,textarea.md-src{min-height:100px}}
+.md-empty{color:var(--mid)}
+.md strong{font-weight:600}
+.md em{font-style:italic}
+.md code{font-family:'DM Mono',monospace;font-size:.92em;background:var(--off);border-radius:var(--r);padding:0 .22rem}
+.md s{opacity:.55}
+/* a link takes the colour of the text around it — the underline is what marks it */
+.md a{color:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px;overflow-wrap:anywhere;cursor:pointer}
+@media(hover:hover){.md a:hover{text-decoration-thickness:2px}}
+/* "#" is bigger with a rule under it, "##" the small uppercase label used elsewhere in the app */
+.md-h1{display:inline-block;font-size:1.16em;font-weight:600;color:var(--black);letter-spacing:.01em;border-bottom:1.5px solid var(--black);padding-bottom:.06em}
+.md-h2{font-size:.82em;font-weight:600;color:var(--black);letter-spacing:.09em;text-transform:uppercase}
+.md-h3{display:inline-block;font-size:1.02em;font-weight:600;color:var(--black);border-bottom:1px dotted var(--mid);padding-bottom:.04em}
+/* checklist box: a tap ticks the item off (the line does not open for editing) */
+.md-chk{cursor:pointer;user-select:none;-webkit-user-select:none;padding:0 .05em}
+.md-done{color:var(--muted);text-decoration:line-through}
+/* pipe table: its own scroller, so a wide one never pushes the panel sideways */
+.md-tbl-wrap{display:block;max-width:100%;overflow-x:auto;white-space:normal;margin:.25rem 0}
+.md-tbl{border-collapse:collapse;font-size:.94em}
+.md-tbl td,.md-tbl th{border:1px solid var(--light);padding:.18em .45em;text-align:left;vertical-align:top}
+.md-tbl th{font-weight:600;color:var(--black);background:var(--off);white-space:nowrap}
+.md-help-legend{display:flex;flex-direction:column;gap:calc(.3rem/var(--pzc,1))}
+.md-help-legend table{border-collapse:collapse;width:100%;font-size:.82rem;color:var(--dark)}
+.md-help-legend td{padding:calc(.28rem/var(--pzc,1)) .4rem;border-bottom:1px solid var(--light);vertical-align:top;line-height:1.45}
+.md-help-legend td:first-child{white-space:nowrap;width:1%}
+.md-help-legend h3{font-size:.7rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-top:calc(.4rem/var(--pzc,1))}
+.md-help-legend code,.md-help-src{font-family:'DM Mono',monospace}
+.md-help-src{font-size:.72rem;line-height:1.5;color:var(--black);background:var(--off);border:var(--b);border-radius:var(--r);padding:calc(.45rem/var(--pzc,1)) calc(.55rem/var(--pzc,1));white-space:pre;overflow-x:auto;margin:0}
+.md-help-demo{display:grid;grid-template-columns:1fr 1fr;gap:calc(.5rem/var(--pzc,1));align-items:start}
+.md-help-demo .md-view{min-height:0;cursor:default}
+@media(max-width:560px){.md-help-demo{grid-template-columns:1fr}}
 
 /* SESSION LOG */
 .log-toolbar{display:flex;gap:.4rem;align-items:center;flex-wrap:wrap}
@@ -463,6 +507,7 @@ html.dark .btn-log{background:var(--black);color:var(--w)}
 .mlog-group{display:flex;flex-direction:column;gap:calc(.3rem/var(--pzc,1));flex-shrink:0}
 .mlog-hd{display:flex;align-items:center;justify-content:space-between;gap:.5rem;font-size:.8rem;color:var(--muted)}
 .mlog-info{margin-left:auto;font-size:.7rem;opacity:.55;white-space:nowrap}
+.imp-gen-peek{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .arch-notes-ta{width:100%;box-sizing:border-box;flex:0 0 auto;min-height:70px;font-family:'DM Sans',sans-serif;font-size:.85rem;line-height:1.65;color:var(--black);background:var(--w);border:var(--b);border-radius:var(--r);padding:.55rem .7rem;outline:none;resize:none;overflow-y:hidden}
 .arch-log-ta{width:100%;box-sizing:border-box;flex:0 0 auto;min-height:52px;font-family:'DM Sans',sans-serif;font-size:.82rem;line-height:1.65;color:var(--black);background:var(--w);border:none;border-top:var(--b);outline:none;resize:none;overflow-y:hidden;padding:.45rem .65rem}
 /* template name modal */
@@ -761,8 +806,8 @@ html.dark .btn-log{background:var(--black);color:var(--w)}
     </div>
     <div id="apm-setup" style="background:var(--off);border:var(--b);border-radius:var(--r);padding:.65rem .85rem;font-size:.8rem;line-height:1.75;white-space:pre-wrap;font-family:'DM Mono',monospace;color:var(--dark)"></div>
     <div id="apm-notes-wrap">
-      <div style="font-size:.68rem;font-weight:600;color:var(--muted);letter-spacing:.07em;text-transform:uppercase;margin-bottom:.3rem">General notes</div>
-      <textarea id="apm-notes-edit" class="arch-notes-ta" placeholder="General notes about the tea — editable here in the archive…" oninput="updateArchNotes(this)"></textarea>
+      <div style="font-size:.68rem;font-weight:600;color:var(--muted);letter-spacing:.07em;text-transform:uppercase;margin-bottom:.3rem">Notes</div>
+      <textarea id="apm-notes-edit" class="arch-notes-ta" placeholder="Notes about this tea — editable here in the archive…" oninput="updateArchNotes(this)"></textarea>
     </div>
     <div id="apm-logs-wrap">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-bottom:.4rem">
@@ -828,7 +873,7 @@ html.dark .btn-log{background:var(--black);color:var(--w)}
         </div>
         <div id="importBulkMergeOpts" style="display:none;flex-direction:column;gap:.3rem;margin-top:.3rem;padding-top:.3rem;border-top:1px solid var(--light)">
           <div style="display:flex;gap:.3rem;flex-wrap:wrap">
-            <button class="dup-act-btn active" id="bulk-mn-keep" onclick="bulkSetNotesAction('keep-existing')">keep general</button>
+            <button class="dup-act-btn active" id="bulk-mn-keep" onclick="bulkSetNotesAction('keep-existing')">keep current notes</button>
             <button class="dup-act-btn" id="bulk-mn-use" onclick="bulkSetNotesAction('use-import')">from import</button>
             <button class="dup-act-btn" id="bulk-mn-both" onclick="bulkSetNotesAction('merge-both')">combine both</button>
           </div>
@@ -851,6 +896,10 @@ html.dark .btn-log{background:var(--black);color:var(--w)}
     <div id="importSellerSection" style="display:none">
       <p style="font-size:.78rem;color:var(--muted);margin:.4rem 0 .2rem">Seller notes</p>
       <div class="modal-list" id="importSellerList"></div>
+    </div>
+    <div id="importGeneralSection" style="display:none">
+      <p style="font-size:.78rem;color:var(--muted);margin:.4rem 0 .2rem">General notes</p>
+      <div class="modal-list" id="importGeneralList"></div>
     </div>
     <div class="modal-row modal-foot" id="importActions" style="display:none">
       <button class="modal-btn" onclick="closeModal('importModal')">cancel</button>
@@ -1064,14 +1113,32 @@ html.dark .btn-log{background:var(--black);color:var(--w)}
       <div class="pfs-ctrl"><button class="pfs-btn" onclick="changePanelFs('panel-notes',-1)" title="decrease section font">−</button><span class="pfs-val" id="pfs-panel-notes">100%</span><button class="pfs-btn" onclick="changePanelFs('panel-notes',1)" title="increase section font">+</button></div><button class="expand-btn" onclick="toggleExpand('panel-notes')" title="fullscreen"><svg viewBox="0 0 24 24"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg></button>
     </div>
     <div class="notes-tabs">
-      <button class="notes-tab active" onclick="switchTab('general')">General</button>
+      <button class="notes-tab active" onclick="switchTab('notes')" title="notes of the loaded tea — saved with it">Notes</button>
       <button class="notes-tab" onclick="switchTab('log')">Log</button>
+      <button class="notes-tab" onclick="switchTab('general')" title="general notes — one notebook shared by all teas (synced)">General</button>
       <button class="notes-tab" onclick="switchTab('sellers')">Sellers</button>
     </div>
 
-    <!-- General notes -->
-    <div class="notes-pane active" id="pane-general">
-      <textarea id="notes" placeholder="General notes about the tea — color, aroma, taste, next adjustments…" style="flex:1;min-height:160px"></textarea>
+    <!-- Notes of the loaded tea -->
+    <div class="notes-pane active" id="pane-notes">
+      <textarea id="notes" placeholder="Notes about this tea — color, aroma, taste, next adjustments…" style="flex:1;min-height:160px"></textarea>
+    </div>
+
+    <!-- General notes — one markdown notebook for all teas, synced as one record -->
+    <div class="notes-pane" id="pane-general">
+      <div class="md-bar">
+        <button class="btn-io" onmousedown="event.preventDefault()" onclick="mdTool('gen','b')" title="bold (Ctrl+B)"><b>B</b></button>
+        <button class="btn-io" onmousedown="event.preventDefault()" onclick="mdTool('gen','i')" title="italic (Ctrl+I)"><i>I</i></button>
+        <button class="btn-io" onmousedown="event.preventDefault()" onclick="mdTool('gen','h')" title="heading: # → ## → plain (Ctrl+H)">H</button>
+        <button class="btn-io" onmousedown="event.preventDefault()" onclick="mdTool('gen','l')" title="checklist item on / off for the line (Ctrl+L) · Ctrl+Enter ticks it off">☐</button>
+        <span class="md-bar-gap"></span>
+        <button class="btn-io" id="mdSrcBtn-gen" onmousedown="event.preventDefault()" onclick="mdTool('gen','src')" title="keep the markdown source open (on) / show the formatted text (off)">⟨⟩</button>
+        <button class="btn-io" onclick="openMdHelp()" title="formatting help">?</button>
+      </div>
+      <div class="md-scroll" id="mdScroll-gen">
+        <div id="mdView-gen" class="md-view md" onclick="mdViewClick(event,'gen')"></div>
+        <textarea id="mdSrc-gen" class="md-src" data-md="gen" style="display:none" placeholder="general notes — brewing technique, water, teaware, what to buy or try next… (one notebook for all teas)" oninput="mdInput('gen')" onkeydown="mdKey(event,'gen')" onblur="mdBlur('gen')"></textarea>
+      </div>
     </div>
 
     <!-- Session log -->
@@ -1107,11 +1174,13 @@ html.dark .btn-log{background:var(--black);color:var(--w)}
 // 3: the archive is merged LWW instead of union (favourites/notes/name edits on archived teas now propagate);
 //    an older build would keep its stale copy and push it back, undoing the newer edit
 // 4: sellers collection added to the payload (older builds rebuild the payload from scratch and would strip it)
-const APP_SCHEMA=4;
+// 5: general notes (general = {text, mt}) added to the payload (same — an older build would strip it on push)
+const APP_SCHEMA=5;
 const SESSION_KEY='cajovy-v3-session';
 const LIBRARY_KEY='cajovy-v3-library';
 const ARCHIVE_KEY='cajovy-v3-archive';
 const SELLERS_KEY='cajovy-v3-sellers';
+const GENERAL_KEY='cajovy-v3-general';
 let steeps=[],timers={},nextId=1;
 let warmDone=false,measureDone=false;
 let rinseTimer=null,rinseState={remaining:15,state:'idle'};
@@ -1485,6 +1554,29 @@ function normSeller(s){return{...s,id:s.id,name:String(s.name||''),url:String(s.
 function loadSellers(){try{sellers=(JSON.parse(localStorage.getItem(SELLERS_KEY)||'[]')||[]).map(normSeller);}catch(e){sellers=[];}}
 function saveSellers(){try{localStorage.setItem(SELLERS_KEY,JSON.stringify(sellers));}catch(e){}}
 
+// General notes — one notebook shared by all teas: {text, mt}. Synced as ONE record — whole-object LWW by mt;
+// an emptied note is just text '' with a newer mt, no tombstone needed.
+let general={text:'',mt:0};
+let generalT=null;
+function generalTextOf(g){return(g&&typeof g==='object'&&typeof g.text==='string')?g.text:'';}
+function normGeneral(g){return(g&&typeof g==='object')?{...g,text:generalTextOf(g),mt:+g.mt||0}:{text:'',mt:0};}   // spread → unknown/newer fields survive
+function loadGeneral(){let g=null;try{g=JSON.parse(localStorage.getItem(GENERAL_KEY)||'null');}catch(e){}general=normGeneral(g);}
+function saveGeneral(){try{localStorage.setItem(GENERAL_KEY,JSON.stringify(general));}catch(e){}}
+// typing: the text + mt (only on a real change) right away, the save (→ sync push) debounced
+function setGeneralText(v){
+  if(v===general.text)return;
+  general.text=v;general.mt=Date.now();
+  clearTimeout(generalT);
+  generalT=setTimeout(flushGeneral,400);
+}
+function flushGeneral(){
+  if(generalT==null)return;
+  clearTimeout(generalT);generalT=null;
+  saveGeneral();
+}
+// show the stored text again (after load, sync merge, import) — mdRender keeps the caret when the source is open
+function renderGeneral(){mdRender('gen');}
+
 function entryData(){
   const d=getSessionData();
   const activeEntry=library.find(e=>e.id===activeLibId);
@@ -1683,7 +1775,7 @@ function openArchPreview(id){
   el('apm-seller-edit').value=entry.data?.seller||'';
   el('apm-location-edit').value=entry.data?.location||'';
   el('apm-setup').textContent=buildArchSetupText(entry.data);
-  // General notes — editable directly in the archive (always shown so notes can be added, not just read)
+  // Tea notes — editable directly in the archive (always shown so notes can be added, not just read)
   const notesTa=el('apm-notes-edit');
   notesTa.value=entry.data?.notes||'';
   renderArchLogs(entry);
@@ -1735,7 +1827,7 @@ function updateArchField(key,val){
   saveArchive();
   renderArchive();   // live-update the list name + filter options (focus stays in the modal, the list re-render doesn't touch it)
 }
-// edit the general notes of an archived tea in place (mt is stamped → the LWW merge carries the edit to the other devices)
+// edit the notes of an archived tea in place (mt is stamped → the LWW merge carries the edit to the other devices)
 function updateArchNotes(ta){
   const entry=archive.find(e=>e.id===archPreviewId);if(!entry)return;
   if(!entry.data)entry.data={};
@@ -2565,7 +2657,7 @@ function clearStorage(){
 }
 
 function toggleAllClear(){
-  const boxes=['clr-session','clr-library','clr-templates','clr-archive','clr-sellers','clr-appearance'].map(id=>el(id));
+  const boxes=['clr-session','clr-library','clr-templates','clr-archive','clr-sellers','clr-general','clr-appearance'].map(id=>el(id));
   const anyUnchecked=boxes.some(b=>!b.checked);
   boxes.forEach(b=>b.checked=anyUnchecked);
 }
@@ -2577,6 +2669,7 @@ async function doSelectiveClear(){
   if(el('clr-templates').checked) toDelete.push('cajovy-v3-templates');
   if(el('clr-archive').checked) toDelete.push('cajovy-v3-archive');
   if(el('clr-sellers').checked) toDelete.push('cajovy-v3-sellers');
+  if(el('clr-general').checked) toDelete.push('cajovy-v3-general');   // no tombstone needed — a cleared note has mt 0, so the cloud copy comes back
   if(el('clr-appearance').checked) toDelete.push('cajovy-fs','cajovy-dark','cajovy-panel-fs','cajovy-filter-seller','cajovy-filter-location','cajovy-filter-arch-cat','cajovy-filter-arch-seller','cajovy-filter-arch-location','cajovy-lib-group-cat');
   if(!toDelete.length){closeModal('clearStorageModal');return;}
   // If a synced collection is cleared, also reset the autosync baseline + tombstones — otherwise a local
@@ -2716,7 +2809,7 @@ function initDark(){
 function closeModal(id){el(id).classList.remove('open');}
 document.addEventListener('click',e=>{
   closeNewMenu();
-  ['exportModal','importModal','exportCopyModal','tplNameModal','tplApplyModal','tplRenameModal','logExportModal','multiLogModal','mergePreviewModal','libPickModal','clearStorageModal','jsonbinModal','gistHistoryModal'].forEach(id=>{
+  ['exportModal','importModal','exportCopyModal','tplNameModal','tplApplyModal','tplRenameModal','logExportModal','multiLogModal','mdHelpModal','mergePreviewModal','libPickModal','clearStorageModal','jsonbinModal','gistHistoryModal'].forEach(id=>{
     const m=el(id);if(m&&m.classList.contains('open')&&e.target===m)m.classList.remove('open');
   });
   // confirmModal needs special handling: must resolve promise on outside click
@@ -2793,7 +2886,7 @@ function doExport(){
   const tpls=templates.filter(t=>exportTplSelected.has(t.id));
   const archItems=archive.filter(e=>exportArchSelected.has(e.id));
   if(!items.length&&!tpls.length&&!archItems.length){customAlert('Nothing is selected.');return;}
-  const json=JSON.stringify({v:1,schema:APP_SCHEMA,teas:items,templates:tpls,archive:archItems,coolProfiles:coolProfiles,sellers:sellers},null,2);
+  const json=JSON.stringify({v:1,schema:APP_SCHEMA,teas:items,templates:tpls,archive:archItems,coolProfiles:coolProfiles,sellers:sellers,general:general},null,2);
   const rawName=(el('exportFilename').value.trim()||'export');
   const fname=rawName.endsWith('.json')?rawName:rawName+'.json';
 
@@ -2840,6 +2933,8 @@ let importForceRestore=false;
 let importSelected=new Set(),importTplSelected=new Set(),importArchSelected=new Set();
 // seller notes are keyed by the normalized name (like the autosync merge) → addressed by their index in importSellerData
 let importSellerData=[],importSellerSelected=new Set();
+// general notes are ONE text: listed only when the file's text differs from ours; importing it replaces ours
+let importGeneral=null,importGeneralSelected=false;
 let importNameActions={}; // tea_id -> 'add'|'rename'|'merge'|'merge-pick'
 let importMergeConfig={}; // tea_id -> {logIds:Set, applySettings:bool, targetLibId?}
 let currentMergeTeaId=null;
@@ -2848,15 +2943,16 @@ function openImportModal(){
   importForceRestore=false;
   importData=[];importTplData=[];importArchData=[];importSelected=new Set();importTplSelected=new Set();importArchSelected=new Set();importNameActions={};importMergeConfig={};
   importSellerData=[];importSellerSelected=new Set();
+  importGeneral=null;importGeneralSelected=false;
   el('importModal').classList.remove('from-cloud');
   el('importModal').querySelector('h2').textContent='Import';
   const applyBtn=el('importApplyBtn');if(applyBtn)applyBtn.textContent='import selected';
   el('importFile').value='';el('importPaste').value='';
-  el('importList').innerHTML='';el('importTplList').innerHTML='';el('importArchList').innerHTML='';el('importSellerList').innerHTML='';
+  el('importList').innerHTML='';el('importTplList').innerHTML='';el('importArchList').innerHTML='';el('importSellerList').innerHTML='';el('importGeneralList').innerHTML='';
   el('importTeaSection').style.display='none';
   el('importTplSection').style.display='none';
   el('importArchSection').style.display='none';
-  el('importSellerSection').style.display='none';
+  el('importSellerSection').style.display='none';el('importGeneralSection').style.display='none';
   el('importActions').style.display='none';
   el('importCancel').style.display='flex';
   el('importModal').classList.add('open');
@@ -2919,7 +3015,7 @@ function parseImportJson(text){
           const _nameTag=t._idMatchRenamed?'different name':'same name';
           const _sum=(_diffs.length?_diffs.length+' diff'+(_diffs.length>1?'s':'')+'  in setup':'setup identical')+
                      ' · '+(_newLogs.length?_newLogs.length+' new entries':'entries identical')+
-                     (!_notesMatch?' · general notes differ':'');
+                     (!_notesMatch?' · notes differ':'');
           const _isSel=importSelected.has(t.id);
           return `<div style="border:var(--b);border-radius:var(--r)" data-tea-id="${esc(t.id)}" data-identical="${t._isIdentical}">
             <label class="modal-item${_isSel?' sel':''}" id="ii-${esc(t.id)}" style="border:none;border-radius:var(--r) var(--r) 0 0">
@@ -3002,6 +3098,23 @@ function parseImportJson(text){
           ${esc(x.name)}<span class="dup-name-tag">${stLabel[x._st]}</span>
         </label>`).join('');
     }
+    // General notes — one text, offered when it differs from ours (an empty one only in restore mode, where clearing
+    // may be the point of the rollback). Preselected: when ours is empty or the file's is newer; in restore mode always.
+    importGeneral=null;importGeneralSelected=false;
+    const gIn=parsed.general;
+    if(gIn&&typeof gIn==='object'&&typeof gIn.text==='string'&&gIn.text!==general.text&&(gIn.text.trim()||importForceRestore)){
+      importGeneral=normGeneral(gIn);
+      const st=!general.text.trim()?'new':importGeneral.mt>(+general.mt||0)?'newer':'older';
+      importGeneralSelected=importForceRestore||st!=='older';
+      const stLabel={new:'new',newer:'newer — replaces yours',older:'yours is newer'};
+      const peek=importGeneral.text.trim().replace(/\s+/g,' ');
+      el('importGeneralSection').style.display='block';
+      el('importGeneralList').innerHTML=`
+        <label class="modal-item ${importGeneralSelected?'sel':''}" id="igen">
+          <input type="checkbox" ${importGeneralSelected?'checked':''} onchange="toggleImportGeneralSel(this.checked)" />
+          <span class="imp-gen-peek">${peek?esc(peek.slice(0,80)):'(empty)'}</span><span class="dup-name-tag">${stLabel[st]}</span>
+        </label>`;
+    }
     const _dupCount=importData.filter(t=>t._nameDup&&!t._idMatchRenamed).length;
     el('importBulkControls').style.display=_dupCount>=2?'block':'none';
     if(_dupCount>=2){
@@ -3027,15 +3140,15 @@ function applyImportFilter(){
 function previewImportPaste(){
   const text=el('importPaste').value.trim();
   if(!text)return;
-  el('importTeaSection').style.display='none';el('importTplSection').style.display='none';el('importArchSection').style.display='none';el('importSellerSection').style.display='none';
-  el('importList').innerHTML='';el('importTplList').innerHTML='';el('importArchList').innerHTML='';el('importSellerList').innerHTML='';
+  el('importTeaSection').style.display='none';el('importTplSection').style.display='none';el('importArchSection').style.display='none';el('importSellerSection').style.display='none';el('importGeneralSection').style.display='none';
+  el('importList').innerHTML='';el('importTplList').innerHTML='';el('importArchList').innerHTML='';el('importSellerList').innerHTML='';el('importGeneralList').innerHTML='';
   parseImportJson(text);
 }
 function previewImport(){
   const file=el('importFile').files[0];if(!file)return;
   el('importPaste').value='';
-  el('importTeaSection').style.display='none';el('importTplSection').style.display='none';el('importArchSection').style.display='none';el('importSellerSection').style.display='none';
-  el('importList').innerHTML='';el('importTplList').innerHTML='';el('importArchList').innerHTML='';el('importSellerList').innerHTML='';
+  el('importTeaSection').style.display='none';el('importTplSection').style.display='none';el('importArchSection').style.display='none';el('importSellerSection').style.display='none';el('importGeneralSection').style.display='none';
+  el('importList').innerHTML='';el('importTplList').innerHTML='';el('importArchList').innerHTML='';el('importSellerList').innerHTML='';el('importGeneralList').innerHTML='';
   const r=new FileReader();
   r.onload=ev=>{
     try{
@@ -3074,6 +3187,18 @@ function applyImportSellers(){
   });
   if(n){saveSellers();renderSellers();updateSellerFilter();}
   return n;
+}
+function toggleImportGeneralSel(on){
+  importGeneralSelected=on;
+  el('igen')?.classList.toggle('sel',on);
+}
+// the selected general notes replace ours — stamped mt=now, like the seller notes (an explicit choice beats the local copy)
+function applyImportGeneral(){
+  if(!importGeneral||!importGeneralSelected)return 0;
+  general={...importGeneral,mt:Date.now()};
+  clearTimeout(generalT);generalT=null;
+  saveGeneral();renderGeneral();
+  return 1;
 }
 function setImportAction(id,action){
   importNameActions[id]=action;
@@ -3193,7 +3318,7 @@ function openMergePreview(id){
     const na=cfg.notesAction||'keep-existing';
     const trunc=(s,n)=>s.length>n?s.slice(0,n)+'…':s;
     html+=`<div class="field" style="margin-bottom:.55rem">
-      <div style="font-size:.78rem;color:var(--muted);margin-bottom:.3rem">general notes</div>
+      <div style="font-size:.78rem;color:var(--muted);margin-bottom:.3rem">tea notes</div>
       <div style="font-size:.77rem;padding:.3rem .5rem;background:var(--off);border-radius:var(--r);margin-bottom:.3rem">
         <div><span style="color:var(--muted)">current: </span>${esc(trunc(_exN,120))}</div>
         <div style="margin-top:.18rem"><span style="color:var(--muted)">import: </span>${esc(trunc(_impN,120))}</div>
@@ -3337,6 +3462,7 @@ function doRestoreImport(){
   });
   saveArchive();renderArchive();
   const sel=applyImportSellers();
+  const gen=applyImportGeneral();
   // the active tea may have been overwritten — reload its form state so the next flush doesn't re-save the old version
   if(activeLibId&&libById.has(activeLibId)&&typeof refreshActiveFromLibrary==='function')refreshActiveFromLibrary();
   closeModal('importModal');
@@ -3345,6 +3471,7 @@ function doRestoreImport(){
   if(tpls)parts.push(tpls+' templates');
   if(arc)parts.push(arc+' archive');
   if(sel)parts.push(sel+' seller notes');
+  if(gen)parts.push('general notes');
   showSave('↩ restored: '+(parts.join(', ')||'nothing'));
 }
 function doImport(){
@@ -3399,12 +3526,14 @@ function doImport(){
   });
   saveArchive();renderArchive();
   const sel=applyImportSellers();
+  const gen=applyImportGeneral();
   closeModal('importModal');
   const parts=[];
   if(added)parts.push(added+' teas');
   if(tplsToAdd.length)parts.push(tplsToAdd.length+' templates');
   if(archToAdd.length)parts.push(archToAdd.length+' archive');
   if(sel)parts.push(sel+' seller notes');
+  if(gen)parts.push('general notes');
   if(merged)parts.push(merged+' merged');
   showSave('↓ imported: '+(parts.join(', ')||'nothing'));
 }
@@ -3420,14 +3549,482 @@ function updatePer100(){
 }
 
 
+// ── MARKDOWN NOTES (general tab) — ported from workout-app, keep the two in step ──
+// Same marks as the todo-app description: **bold**, _italic_ / *italic*, `code`, ~~strike~~, "# heading"
+// lines, "- " bullets, "- [ ]" checklist items, links and "| a | b |" tables. Only a RENDERING of the
+// note text — nothing new is stored, so sync, export and older builds keep seeing the plain string.
+// The field shows the formatted text; a tap opens the whole note as its source (caret where the tap
+// was), leaving it formats it again. ⟨⟩ keeps the source open (remembered per field on this device).
+const MD_HEAD_RE   = /^(\s*)(#{1,3})\s+(.*)$/;
+const MD_BULLET_RE = /^(\s*)[-*•]\s+(?=\S)(.*)$/;
+// table: a row of "| a | b |" and, right under the first one, a "|---|:--:|" divider
+const MD_ROW_RE    = /^\s*\|(.+)\|\s*$/;
+const MD_DIV_RE    = /^\s*\|(\s*:?-{1,}:?\s*\|)+\s*$/;
+// Links point only at the web or mail — "javascript:", "data:" and the like stay plain text.
+// [text](address): the address may hold one level of brackets (…/wiki/Foo_(bar)).
+const MD_LINK_RE   = /\[([^\]\n]+)\]\(\s*((?:https?:\/\/|mailto:|www\.)(?:[^\s()]|\([^\s()]*\))+)\s*\)/gi;
+// a bare address — not glued to a word before it (so "foo.www.bar" is not one)
+const MD_URL_RE    = /(^|[^\w@/.-])((?:https?:\/\/|www\.)[^\s<>"`\u0000]+)/gi;
+const MD_URL_OK    = /^(?:https?:\/\/|www\.)[^\s.,;:!?/]/i;
+// checklist item: "- [ ] x", "[] x", "- [x] x" …; a bullet marker needs a space after it, otherwise
+// "**bold**" would read as a "*" bullet
+const CHK_RE    = /^(\s*)(?:[-–—*•]\s*)?\[([ xX✓✔]?)\]\s?(.*)$/;
+const BULLET_RE = /^(\s*)(?:[-–—*•]\s+)?(.*)$/;
+function parseChkLine(line) {
+  const m = CHK_RE.exec(line || '');
+  return m ? { indent: m[1], done: m[2] !== '' && m[2] !== ' ', text: m[3] } : null;
+}
+function chkLine(indent, done, text) { return indent + '- [' + (done ? 'x' : ' ') + '] ' + text; }
+function mdLineStart(lines, idx) { let s = 0; for (let i = 0; i < idx; i++) s += lines[i].length + 1; return s; }
+// A bare address ends where the sentence goes on: punctuation and marks at its end are not part
+// of it, nor is a ")" without its "(" — "(see https://x.cz/a)" vs "https://x.cz/wiki/Foo_(bar)".
+function mdUrlSplit(u) {
+  let end = u.length;
+  while (end) {
+    const ch = u[end - 1];
+    if (ch === ')') {
+      const s = u.slice(0, end);
+      if ((s.match(/\(/g) || []).length >= (s.match(/\)/g) || []).length) break;
+    } else if (!/[.,;:!?*_~'\]}]/.test(ch)) break;
+    end--;
+  }
+  return [u.slice(0, end), u.slice(end)];
+}
+// opens in a new tab: the note stays where it was
+function mdLinkHtml(url, labelHtml) {
+  const href = /^www\./i.test(url) ? 'https://' + url : url;
+  return `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer" title="${esc(href)}">${labelHtml}</a>`;
+}
+// the marks of one already escaped piece of text (a link's label gets them too)
+function mdMarks(h) {
+  h = h.replace(/\*\*(?=\S)([\s\S]*?\S)\*\*/g, '<strong>$1</strong>')
+       .replace(/~~(?=\S)([\s\S]*?\S)~~/g, '<s>$1</s>');
+  // single * / _ only on a word boundary: "* milk" stays a bullet, snake_case stays a name
+  // (the text is escaped already, so a quote next to the mark arrives as &quot; / &#39;)
+  return h.replace(/(^|[\s([{]|&quot;|&#39;)[*_](?=\S)([^*_\n]*\S)[*_](?=$|[\s.,;:!?)\]}]|&quot;|&#39;)/g, '$1<em>$2</em>');
+}
+// Every field that shows this HTML carries class="md".
+function mdInline(s) {
+  const park = [];
+  const keep = html => '\u0000' + (park.push(html) - 1) + '\u0000';
+  // Code first, then links, parked in placeholders before the text is escaped and marked up — nothing
+  // inside a `…` span is markup any more (not even an address), and a "_" or "*" inside an address is
+  // never read as italics. NUL is the placeholder mark — a NUL already in the text would be taken for
+  // one (and could pull a parked link into another link's address, breaking out of the attribute),
+  // so it is dropped first.
+  const h = String(s || '').replace(/\u0000/g, '')
+    .replace(/`([^`\n]+)`/g, (_m, c) => keep('<code>' + esc(c) + '</code>'))
+    .replace(MD_LINK_RE, (_m, label, url) => keep(mdLinkHtml(url, mdMarks(esc(label)))))
+    .replace(MD_URL_RE, (m, pre, raw) => {
+      const [url, tail] = mdUrlSplit(raw);
+      return MD_URL_OK.test(url) ? pre + keep(mdLinkHtml(url, esc(url))) + tail : m;
+    });
+  // a link's label may itself hold a parked `code` span → unpark until nothing is left
+  const unpark = x => x.replace(/\u0000(\d+)\u0000/g, (_m, i) => unpark(park[i]));
+  return unpark(mdMarks(esc(h)));
+}
+// one line: checklist box (a tap on it ticks the item off), heading, bullet — or just inline marks
+function mdLine(ln) {
+  const it = parseChkLine(ln);
+  if (it) return esc(it.indent) + `<span class="md-chk" title="tick off / untick">${it.done ? '☑' : '☐'}</span> `
+    + (it.done ? `<span class="md-done">${mdInline(it.text)}</span>` : mdInline(it.text));
+  const h = MD_HEAD_RE.exec(ln);
+  if (h) return esc(h[1]) + `<span class="md-h${h[2].length}">` + mdInline(h[3]) + '</span>';
+  const b = MD_BULLET_RE.exec(ln);
+  if (b) return esc(b[1]) + '• ' + mdInline(b[2]);
+  return mdInline(ln);
+}
+// rows[0] = header, rows[1] = the divider (which also carries the column alignment). Every <tr> carries
+// the line it came from, so a tap inside the table finds the right source row.
+function mdTable(rows, lineIdx) {
+  const cells = r => r.replace(/^\s*\|/, '').replace(/\|\s*$/, '').split('|').map(c => c.trim());
+  const al = cells(rows[1]).map(c => /^:-+:$/.test(c) ? ' style="text-align:center"'
+                                   : /-+:$/.test(c)   ? ' style="text-align:right"' : '');
+  const cell = (tag, list) => list.map((c, i) => `<${tag}${al[i] || ''}>${mdInline(c)}</${tag}>`).join('');
+  const body = rows.slice(2).map((r, k) => `<tr data-ln="${lineIdx + 2 + k}">${cell('td', cells(r))}</tr>`).join('');
+  return `<div class="md-tbl-wrap" data-ln="${lineIdx}">`
+    + `<table class="md-tbl"><tr data-ln="${lineIdx}">${cell('th', cells(rows[0]))}</tr>${body}</table></div>`;
+}
+// the pieces of a note: one per source line, a table one piece over all of its rows
+function mdParts(s) {
+  const lines = (s || '').split('\n'), parts = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (MD_ROW_RE.test(lines[i]) && MD_DIV_RE.test(lines[i + 1] || '')) {
+      const rows = [lines[i], lines[i + 1]];
+      let j = i + 2;
+      while (j < lines.length && MD_ROW_RE.test(lines[j])) rows.push(lines[j++]);
+      parts.push({ block: true, line: i, html: mdTable(rows, i) });
+      i = j - 1;
+    } else parts.push({ block: false, line: i, html: mdLine(lines[i]) });
+  }
+  return parts;
+}
+// The view is pre-wrap: each line is a span with its line break INSIDE (an empty line has nothing
+// else to hit — this way a tap on it still lands on its [data-ln]). A table is a block: it swallows
+// the breaks around it, so no empty line shows up next to it.
+function mdDisplay(s) {
+  const parts = mdParts(s);
+  return parts.map((p, i) => p.block ? p.html
+    : `<span class="md-ln" data-ln="${p.line}">${p.html}`
+      + (parts[i + 1] && !parts[i + 1].block ? '\n' : '') + '</span>').join('');
+}
+
+// the field: where the text lives and what to say while it is empty (workout-app has a second one, per workout)
+const MD_FIELDS = {
+  gen: { get: () => general.text || '', set: v => setGeneralText(v),
+         empty: 'General notes — one notebook for all teas: brewing technique, water, teaware, what to buy or try next… Tap to write; markdown works (? for help).' },
+};
+const MD_SRC_KEY = 'cajovy-md-src';   // { gen: true } — ⟨⟩ source kept open (view preference, not synced)
+let mdPinned = {};
+const mdEditing = {};                  // opened by a tap → closes again when the field is left
+function mdInit() {
+  try { mdPinned = JSON.parse(localStorage.getItem(MD_SRC_KEY) || '{}') || {}; } catch(e) { mdPinned = {}; }
+  // a narrower / wider panel re-wraps the open source → its height has to follow (width changes only —
+  // the field's own growth must not trigger another round)
+  if (window.ResizeObserver) {
+    const ro = new ResizeObserver(entries => entries.forEach(en => {
+      const w = Math.round(en.contentRect.width);
+      if (en.target._mdW === w) return;
+      en.target._mdW = w;
+      const ta = en.target.querySelector('textarea.md-src'); if (ta) mdGrow(ta);
+    }));
+    document.querySelectorAll('.md-scroll').forEach(sc => ro.observe(sc));
+  }
+  window.addEventListener('pagehide', flushGeneral);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushGeneral(); });
+  mdRender('gen');
+}
+// the source grows with its text — no inner scroller; the scroll positions around it are kept, so
+// shrinking to 'auto' for the measurement doesn't make the page jump while typing at the bottom
+function mdGrow(ta) {
+  if (!ta || ta.offsetParent === null) return;
+  const sc = ta.closest('.md-scroll'), st = sc ? sc.scrollTop : 0, wy = window.scrollY;
+  ta.style.height = 'auto';
+  ta.style.height = (ta.scrollHeight + ta.offsetHeight - ta.clientHeight) + 'px';   // border-box: + the borders
+  if (sc && sc.scrollTop !== st) sc.scrollTop = st;
+  if (window.scrollY !== wy) window.scrollTo(window.scrollX, wy);
+}
+function mdGrowAll() { document.querySelectorAll('textarea.md-src').forEach(mdGrow); }
+function mdRender(f) {
+  const view = el('mdView-' + f), ta = el('mdSrc-' + f), cfg = MD_FIELDS[f];
+  if (!view || !ta || !cfg) return;
+  const text = cfg.get(), src = !!(mdPinned[f] || mdEditing[f]);
+  view.style.display = src ? 'none' : '';
+  ta.style.display = src ? '' : 'none';
+  const btn = el('mdSrcBtn-' + f); if (btn) btn.classList.toggle('on', !!mdPinned[f]);
+  if (src) {
+    if (ta.value !== text) {                     // changed underneath (sync, import) → keep the caret
+      const a = ta.selectionStart, b = ta.selectionEnd;
+      ta.value = text;
+      if (document.activeElement === ta) ta.setSelectionRange(Math.min(a, text.length), Math.min(b, text.length));
+    }
+    mdGrow(ta);
+  } else {
+    view.innerHTML = text.trim() ? mdDisplay(text) : '<span class="md-empty">' + esc(cfg.empty) + '</span>';
+  }
+}
+function mdInput(f) {
+  const ta = el('mdSrc-' + f), cfg = MD_FIELDS[f];
+  if (!ta || !cfg) return;
+  if (ta.value !== cfg.get()) cfg.set(ta.value);
+  mdGrow(ta);
+}
+function mdChanged(ta) { const f = ta && ta.dataset.md; if (f) mdInput(f); }
+// leaving the source formats it again — unless ⟨⟩ keeps it open. Deferred a tick: a press on a tool
+// button keeps the focus (mousedown preventDefault), anything else really leaves the field.
+function mdBlur(f) {
+  if (f === 'gen') flushGeneral();
+  if (mdPinned[f]) return;
+  setTimeout(() => {
+    const ta = el('mdSrc-' + f);
+    if (!ta || document.activeElement === ta) return;   // still in it (the window only lost focus)
+    mdEditing[f] = false; mdRender(f);
+  }, 0);
+}
+// open the source with the caret at pos (null = the end); clientY = where the tap was → the tapped
+// line is scrolled back under the finger (headings / tables take more room formatted than as source)
+function mdEdit(f, pos, clientY) {
+  const ta = el('mdSrc-' + f); if (!ta) return;
+  mdEditing[f] = true; mdRender(f);
+  const p = pos == null ? ta.value.length : Math.max(0, Math.min(pos, ta.value.length));
+  ta.focus({ preventScroll: true });
+  ta.setSelectionRange(p, p);
+  if (clientY != null) mdKeepAt(ta, p, clientY);
+}
+function mdKeepAt(ta, pos, clientY) {
+  const r = ta.getBoundingClientRect(), scale = ta.offsetHeight ? r.height / ta.offsetHeight : 1;   // panel zoom
+  const lh = (parseFloat(getComputedStyle(ta).lineHeight) || 20) * scale;
+  const delta = r.top + taCaretTop(ta, pos) + lh / 2 - clientY;
+  if (Math.abs(delta) < 2) return;
+  const sc = ta.closest('.md-scroll');
+  if (sc && sc.scrollHeight > sc.clientHeight + 1) sc.scrollTop += delta; else window.scrollBy(0, delta);
+}
+// How far down inside the field does a given offset sit (screen px)? Measured on a throwaway copy of the
+// field — same width, font and padding, in the same zoomed panel — with the rest of the text in a marker span.
+function taCaretTop(ta, pos) {
+  const cs = getComputedStyle(ta);
+  const mirror = document.createElement('div');
+  ['fontFamily','fontSize','fontWeight','fontStyle','letterSpacing','wordSpacing','lineHeight',
+   'textIndent','textTransform','wordBreak','overflowWrap','boxSizing',
+   'paddingTop','paddingRight','paddingBottom','paddingLeft',
+   'borderTopWidth','borderRightWidth','borderBottomWidth','borderLeftWidth'
+  ].forEach(p => mirror.style[p] = cs[p]);
+  mirror.style.cssText += ';position:absolute;left:-9999px;top:0;visibility:hidden;white-space:pre-wrap;border-style:solid';
+  mirror.style.width = ta.offsetWidth + 'px';
+  mirror.textContent = ta.value.slice(0, pos);
+  const mark = document.createElement('span');
+  mark.textContent = ta.value.slice(pos) || '.';
+  mirror.appendChild(mark);
+  (ta.parentNode || document.body).appendChild(mirror);   // inside the panel → the same zoom as the field
+  const top = mark.getBoundingClientRect().top - mirror.getBoundingClientRect().top;
+  mirror.remove();
+  return top;
+}
+// A tap in the formatted text → the same spot in the source. caretRangeFromPoint lands in the RENDERED
+// text, where the marks are missing, so: data-ln gives the line, and the rendered prefix of that line is
+// walked character by character forward through the source line — what gets skipped is the markup.
+function mdSrcPos(e, view, text) {
+  const lines = text.split('\n');
+  let node = null, off = 0;
+  if (document.caretRangeFromPoint) {
+    const r = document.caretRangeFromPoint(e.clientX, e.clientY);
+    if (r) { node = r.startContainer; off = r.startOffset; }
+  } else if (document.caretPositionFromPoint) {
+    const p = document.caretPositionFromPoint(e.clientX, e.clientY);
+    if (p) { node = p.offsetNode; off = p.offset; }
+  }
+  const host = node && (node.nodeType === 3 ? node.parentElement : node);
+  const lnEl = (host && host.closest && host.closest('[data-ln]')) || (e.target.closest && e.target.closest('[data-ln]'));
+  if (!lnEl || !view.contains(lnEl)) return null;                       // padding → the end of the note
+  const li = +lnEl.dataset.ln;
+  if (!(li >= 0 && li < lines.length)) return null;
+  let prefix = '';
+  try {
+    if (!node || !lnEl.contains(node)) throw 0;
+    const r = document.createRange();
+    r.selectNodeContents(lnEl);
+    r.setEnd(node, off);
+    prefix = r.toString();
+  } catch (_) { return mdLineStart(lines, li) + lines[li].length; }    // beside the line → its end
+  const src = lines[li];
+  let si = 0;
+  for (const ch of prefix) {
+    const k = src.indexOf(ch, si);
+    if (k >= 0) si = k + ch.length;                                     // no counterpart (☐, •) → skip it
+  }
+  return mdLineStart(lines, li) + si;
+}
+function mdViewClick(e, f) {
+  if (e.target.closest && e.target.closest('a[href]')) return;         // a link opens, the note stays as it is
+  const box = e.target.closest && e.target.closest('.md-chk');
+  if (box) { const ln = box.closest('[data-ln]'); if (ln) mdToggleItem(f, +ln.dataset.ln); return; }
+  const sel = window.getSelection && window.getSelection();
+  if (sel && !sel.isCollapsed && el('mdView-' + f).contains(sel.anchorNode)) return;   // selecting to copy — not an edit
+  const text = MD_FIELDS[f].get();
+  const pos = text.trim() ? mdSrcPos(e, el('mdView-' + f), text) : null;
+  mdEdit(f, pos, pos == null ? null : e.clientY);           // no line hit (empty note, padding) → the end, no scrolling
+}
+function mdToggleItem(f, ln) {
+  const cfg = MD_FIELDS[f], lines = cfg.get().split('\n'), it = parseChkLine(lines[ln]);
+  if (!it) return;
+  lines[ln] = chkLine(it.indent, !it.done, it.text);
+  cfg.set(lines.join('\n'));
+  mdRender(f);
+}
+function mdTool(f, k) {
+  if (k === 'src') {
+    mdPinned[f] = !mdPinned[f];
+    try { localStorage.setItem(MD_SRC_KEY, JSON.stringify(mdPinned)); } catch(e) {}
+    if (mdPinned[f]) mdEdit(f, null); else { mdEditing[f] = false; mdRender(f); }
+    return;
+  }
+  const ta = el('mdSrc-' + f); if (!ta) return;
+  if (ta.style.display === 'none') {
+    // from the formatted text: the tool starts a fresh line at the end of the note
+    const v = ta.value = MD_FIELDS[f].get();
+    mdEdit(f, null);
+    if (v && !v.endsWith('\n')) { taEdit(ta, v.length, v.length, '\n'); mdChanged(ta); }
+  } else if (document.activeElement !== ta) ta.focus();
+  if (k === 'b' || k === 'i') mdWrapSelection(ta, k === 'b' ? '**' : '_');
+  else if (k === 'h') mdCycleHeading(ta);
+  else if (k === 'l') toggleChkOnSelection(ta);
+}
+// an edit through execCommand, so the field's own Ctrl+Z undoes it (setRangeText when that is refused)
+function taEdit(ta, from, to, text) {
+  if (!text && from === to) return;                          // nothing to do — a 'delete' would eat the char before
+  ta.focus();
+  ta.setSelectionRange(from, to);
+  let ok = false;
+  try { ok = document.execCommand(text ? 'insertText' : 'delete', false, text); } catch (_) {}
+  if (!ok) ta.setRangeText(text, from, to, 'end');
+}
+// B / I (Ctrl+B / Ctrl+I) wrap the selection in the mark — the same on an already wrapped selection takes
+// it back off. Without a selection the marks go in and the caret lands between them.
+function mdWrapSelection(ta, mark) {
+  const val = ta.value, a = ta.selectionStart, b = ta.selectionEnd, n = mark.length;
+  const inside = val.slice(a, b);
+  if (inside.length > 2 * n && inside.startsWith(mark) && inside.endsWith(mark)) {
+    taEdit(ta, a, b, inside.slice(n, -n)); ta.setSelectionRange(a, b - 2 * n);     // marks inside the selection
+  } else if (a >= n && val.slice(a - n, a) === mark && val.slice(b, b + n) === mark) {
+    taEdit(ta, a - n, b + n, inside); ta.setSelectionRange(a - n, b - n);         // …or just outside it
+  } else {
+    taEdit(ta, a, b, mark + inside + mark);
+    if (inside) ta.setSelectionRange(a, b + 2 * n); else ta.setSelectionRange(a + n, a + n);
+  }
+  mdChanged(ta);
+}
+// H / Ctrl+H steps the caret's line through the levels: plain → # → ## → plain. A list marker on the line
+// gives way — a heading is not a list item.
+function mdCycleHeading(ta) {
+  const val = ta.value;
+  const from = val.lastIndexOf('\n', ta.selectionStart - 1) + 1;
+  let to = val.indexOf('\n', ta.selectionStart); if (to < 0) to = val.length;
+  const m = /^(\s*)(#{1,3})?\s*(.*)$/.exec(val.slice(from, to));
+  const indent = m[1], cur = m[2] ? m[2].length : 0;
+  let body = m[3];
+  const chk = parseChkLine(body);
+  if (chk) body = chk.text;                                    // "- [ ] x" → "x"
+  else { const bl = BULLET_RE.exec(body); if (bl) body = bl[2]; }   // "- x" → "x"
+  const next = cur === 0 ? 1 : (cur === 1 ? 2 : 0);
+  const out = next ? indent + '#'.repeat(next) + ' ' + body : indent + body;
+  if (out !== val.slice(from, to)) { taEdit(ta, from, to, out); mdChanged(ta); }
+}
+// ☐ / Ctrl+L: the current line (or every selected line) plain text ⇄ checklist item
+function toggleChkOnSelection(ta) {
+  const val = ta.value;
+  const from = val.lastIndexOf('\n', ta.selectionStart - 1) + 1;
+  let to = val.indexOf('\n', Math.max(ta.selectionStart, ta.selectionEnd)); if (to < 0) to = val.length;
+  const seg = val.slice(from, to).split('\n');
+  if (seg.length === 1 && !seg[0].trim()) {                         // empty line → start an item right there
+    taEdit(ta, from, to, chkLine(seg[0], false, '')); mdChanged(ta); return;
+  }
+  const toItems = seg.some(ln => ln.trim() && !parseChkLine(ln));   // any plain line → make items, else strip
+  const out = seg.map(ln => {
+    const it = parseChkLine(ln);
+    if (toItems) {
+      if (it || !ln.trim()) return ln;
+      const m = BULLET_RE.exec(ln);                                 // an existing bullet becomes the marker
+      return chkLine(m[1], false, m[2]);
+    }
+    return it ? it.indent + it.text : ln;
+  }).join('\n');
+  taEdit(ta, from, to, out);
+  mdChanged(ta);
+}
+// Ctrl+Enter: the item(s) under the caret / selection ticked off — any still open → all ticked, else all
+// back. The caret keeps its place in the item's text. false = no checklist line there.
+function taToggleChk(ta) {
+  const v = ta.value, a = ta.selectionStart, b0 = ta.selectionEnd;
+  const b = (b0 > a && v[b0 - 1] === '\n') ? b0 - 1 : b0;       // a selection ending at a line start leaves that line out
+  const from = v.lastIndexOf('\n', a - 1) + 1;
+  let to = v.indexOf('\n', b); if (to < 0) to = v.length;
+  const seg = v.slice(from, to).split('\n'), items = seg.map(parseChkLine);
+  if (!items.some(Boolean)) return false;
+  const done = items.some(it => it && !it.done);
+  const outLines = seg.map((ln, i) => items[i] ? chkLine(items[i].indent, done, items[i].text) : ln);
+  const k = v.slice(from, a).split('\n').length - 1;
+  const lineEnd = from + seg.slice(0, k + 1).join('\n').length, fromEnd = lineEnd - a;
+  const newStart = from + outLines.slice(0, k).reduce((s, l) => s + l.length + 1, 0);
+  const mark = items[k] ? outLines[k].length - items[k].text.length : 0;
+  const caret = Math.max(newStart + mark, newStart + outLines[k].length - fromEnd);
+  taEdit(ta, from, to, outLines.join('\n'));
+  if (a === b0) ta.setSelectionRange(caret, caret);
+  else ta.setSelectionRange(from, from + outLines.join('\n').length);
+  return true;
+}
+// Tab / Shift+Tab: the line (or every selected line) two spaces deeper / back
+function taIndentLines(ta, dir) {
+  const v = ta.value, a = ta.selectionStart, b0 = ta.selectionEnd;
+  const b = (b0 > a && v[b0 - 1] === '\n') ? b0 - 1 : b0;
+  const from = v.lastIndexOf('\n', a - 1) + 1;
+  let to = v.indexOf('\n', b); if (to < 0) to = v.length;
+  const seg = v.slice(from, to).split('\n');
+  const outLines = seg.map(l => dir > 0 ? ((l.trim() || seg.length === 1) ? '  ' + l : l) : l.replace(/^(?: {1,2}|\t)/, ''));
+  const out = outLines.join('\n');
+  if (out === seg.join('\n')) return false;
+  const k = v.slice(from, a).split('\n').length - 1;               // the caret's line in the run
+  const lineStart = from + seg.slice(0, k).reduce((s, l) => s + l.length + 1, 0);
+  const newStart = from + outLines.slice(0, k).reduce((s, l) => s + l.length + 1, 0);
+  const caret = Math.max(newStart, newStart + (a - lineStart) + (outLines[k].length - seg[k].length));
+  taEdit(ta, from, to, out);
+  if (a === b0) ta.setSelectionRange(caret, caret);
+  else ta.setSelectionRange(from, from + out.length);
+  return true;
+}
+// Keys in the source: Ctrl+B / I / H / L format, Ctrl+Enter ticks off, Tab nests, Enter continues a list
+// (an empty item / bullet ends it), Esc formats the text again. Shift is left out on purpose — Ctrl+Shift+B / I
+// belong to the browser.
+function mdKey(e, f) {
+  const ta = e.target;
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.length === 1) {
+    const k = e.key.toLowerCase();
+    if (k === 'b' || k === 'i') { e.preventDefault(); mdWrapSelection(ta, k === 'b' ? '**' : '_'); return; }
+    if (k === 'h')              { e.preventDefault(); mdCycleHeading(ta); return; }
+    if (k === 'l')              { e.preventDefault(); toggleChkOnSelection(ta); return; }
+  }
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key === 'Enter') {
+    e.preventDefault();
+    if (taToggleChk(ta)) mdChanged(ta); else showStatusMsg('not a checklist line — Ctrl+L makes it one', 2200);
+    return;
+  }
+  if (e.key === 'Escape' && !mdPinned[f]) { e.preventDefault(); e.stopPropagation(); ta.blur(); return; }   // the expanded panel stays open
+  if (e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    e.preventDefault();
+    if (taIndentLines(ta, e.shiftKey ? -1 : 1)) mdChanged(ta);
+    return;
+  }
+  if (e.key !== 'Enter' || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
+  const pos = ta.selectionStart;
+  if (pos !== ta.selectionEnd) return;                       // a selection → plain Enter
+  const val = ta.value;
+  const from = val.lastIndexOf('\n', pos - 1) + 1;
+  const nl = val.indexOf('\n', pos);
+  const line = val.slice(from, nl < 0 ? val.length : nl);
+  const it = parseChkLine(line);
+  const bl = !it && /^(\s*)([-*•])(\s+)(.*)$/.exec(line);
+  if (!it && !bl) return;
+  const markLen = it ? line.length - it.text.length : line.length - bl[4].length;
+  if (pos - from < markLen) return;                          // caret in front of / inside the marker → a plain Enter
+  e.preventDefault();
+  const empty = it ? !it.text.trim() : !bl[4].trim();
+  if (empty) taEdit(ta, from, from + line.length, '');       // empty item → drop the marker, end the list
+  else taEdit(ta, pos, pos, '\n' + (it ? it.indent + '- [ ] ' : bl[1] + bl[2] + ' '));
+  mdChanged(ta);
+}
+// "?": the demo is rendered by the same mdDisplay() the fields use, so the help can never drift away
+// from what the app actually does
+const MD_HELP_DEMO = [
+  '# Gongfu basics',
+  'Rinse **every** rolled oolong — _short_ steeps, +5 s each round.',
+  'Water: [hardness guide](https://example.com/water) · www.example.com',
+  '## To buy',
+  '- [x] a 100 ml gaiwan',
+  '- [ ] try a `Dan Cong` from the new shop',
+  '- ~~tea bags for work~~',
+  '',
+  '| tea    | g / 100 ml |',
+  '|--------|-----------:|',
+  '| oolong |        6 g |',
+  '| sheng  |        7 g |',
+].join('\n');
+function openMdHelp() {
+  el('mdHelpSrc').textContent = MD_HELP_DEMO;
+  el('mdHelpOut').innerHTML = mdDisplay(MD_HELP_DEMO);
+  el('mdHelpModal').classList.add('open');
+}
+
 /* ── NOTES TABS ─── */
 function switchTab(tab){
-  document.querySelectorAll('.notes-tab').forEach((t,i)=>t.classList.toggle('active',['general','log','sellers'][i]===tab));
+  // a source opened by a tap closes with its tab (a hidden field may never get its blur) — ⟨⟩ keeps it open
+  Object.keys(mdEditing).forEach(k=>{mdEditing[k]=false;});
+  flushGeneral();
+  document.querySelectorAll('.notes-tab').forEach((t,i)=>t.classList.toggle('active',['notes','log','general','sellers'][i]===tab));
   document.querySelectorAll('.notes-pane').forEach(p=>p.classList.remove('active'));
   el('pane-'+tab).classList.add('active');
   if(tab==='sellers')renderSellers();   // may have gone stale while the pane was hidden (the focus guard skips renders)
   // textareas that were auto-sized while this pane was hidden have a wrong height — recompute now that it's visible
   el('pane-'+tab).querySelectorAll('textarea').forEach(autoResizeTA);
+  if(tab==='general')mdRender('gen');   // the view may have changed while hidden (sync); an open source is measured again
 }
 
 
@@ -3585,15 +4182,15 @@ function renderTemplates(){
 }
 
 /* ── LOG TEXT EXPORT ─── */
-// shared plain-text builder for one tea's log (general notes + entries) — used by single, multi and archive export
+// shared plain-text builder for one tea's log (tea notes + entries) — used by single, multi and archive export
 // sub = optional line under the title (archived teas: "archived <date>")
-function buildLogSection(name,generalNotes,logs,w=40,sub=''){
+function buildLogSection(name,teaNotes,logs,w=40,sub=''){
   const lines=[];
   logs=logs||[];
   lines.push('LOG — '+(name||'tea').toUpperCase());
   if(sub)lines.push(sub);
   lines.push('='.repeat(w));
-  const gn=(generalNotes||'').trim();
+  const gn=(teaNotes||'').trim();
   if(gn){lines.push('');lines.push(gn);if(logs.length)lines.push('-'.repeat(w));}
   logs.forEach((e,i)=>{
     lines.push('');
@@ -3640,7 +4237,7 @@ function downloadLogText(){
 }
 
 /* ── MULTI-TEA TEXT EXPORT (library + archive) ─── */
-// a tea has something to export as text: log entries or general notes
+// a tea has something to export as text: log entries or tea notes
 function teaHasText(e){return !!((e.logs&&e.logs.length)||(e.data?.notes||'').trim());}
 function archSubLine(e){return 'archived'+(e.archivedAt?' '+e.archivedAt:'');}
 let multiLogSelected=new Set(),multiLogArchSelected=new Set();
@@ -3754,7 +4351,7 @@ async function deleteLogEntry(id){
   saveLog();renderLog();renderLibrary();   // renderLibrary → refresh the ✎N log-count flag
 }
 
-function autoResizeTA(ta){if(!ta||ta.offsetParent===null)return;ta.style.height='auto';ta.style.height=ta.scrollHeight+'px';} // hidden (inactive tab) → scrollHeight is wrong; resize when the pane is shown
+function autoResizeTA(ta){if(ta&&ta.classList.contains('md-src')){mdGrow(ta);return;}if(!ta||ta.offsetParent===null)return;ta.style.height='auto';ta.style.height=ta.scrollHeight+'px';} // hidden (inactive tab) → scrollHeight is wrong; resize when the pane is shown
 
 function updateLogText(id,val){
   const logs=getActiveLogs();if(!logs)return;
@@ -4267,6 +4864,7 @@ function init(){
   loadCoolCurves();
   loadTemplates();renderTemplates();
   loadSellers();   // before the first renderLibrary — it renders the sellers pane as well
+  loadGeneral();mdInit();   // mdInit renders the general notes and flushes a pending edit on pagehide / hidden
   loadLibrary();restoreLibFilters();renderLibrary();
   loadArchive();restoreArchFilters();renderArchive();
   initLibLongPress();
@@ -4346,6 +4944,10 @@ document.addEventListener('keydown',e=>{
       <label class="modal-item">
         <input type="checkbox" id="clr-sellers" checked>
         <span>seller notes</span>
+      </label>
+      <label class="modal-item">
+        <input type="checkbox" id="clr-general" checked>
+        <span>general notes</span>
       </label>
       <label class="modal-item">
         <input type="checkbox" id="clr-appearance">
@@ -4455,11 +5057,45 @@ document.addEventListener('keydown',e=>{
   </div>
 </div>
 
+<!-- Markdown help (general tab) -->
+<div class="modal-bg" id="mdHelpModal">
+  <div class="modal" style="max-width:620px">
+    <h2>Formatting notes</h2>
+    <p>A note stays plain text — the marks below only change how it is <b>shown</b>. Tap the formatted text and it turns into its source, with the cursor where you tapped; tap outside it (or Esc) and it is formatted again. A tap on a <b>☐</b> box ticks the item off, a tap on a link opens it. <b>⟨⟩</b> keeps the source open.</p>
+    <div class="md-help-legend">
+      <h3>Inside a line</h3>
+      <table>
+        <tr><td><code>**text**</code></td><td><b>bold</b> — Ctrl+B or <b>B</b></td></tr>
+        <tr><td><code>_text_</code> · <code>*text*</code></td><td><i>italic</i> — Ctrl+I or <i>I</i>. The mark has to sit at a word boundary, so <code>snake_case</code> and <code>2 * 3</code> stay as they are.</td></tr>
+        <tr><td><code>`text`</code></td><td>code / verbatim — marks inside it are not read as marks</td></tr>
+        <tr><td><code>~~text~~</code></td><td>struck through</td></tr>
+        <tr><td><code>https://…</code> · <code>www.…</code></td><td>link — opens in a new tab</td></tr>
+        <tr><td><code>[text](https://…)</code></td><td>link under your own text</td></tr>
+      </table>
+      <h3>Whole lines</h3>
+      <table>
+        <tr><td><code># Heading</code></td><td>heading (<b>H</b> or Ctrl+H steps the line <code>#</code> → <code>##</code> → plain)</td></tr>
+        <tr><td><code>## Heading</code></td><td>sub-heading — a small uppercase label</td></tr>
+        <tr><td><code>- text</code></td><td>bullet — Enter continues the list, Enter on an empty one ends it; Tab / Shift+Tab nests the line deeper / back</td></tr>
+        <tr><td><code>- [ ] text</code></td><td>checklist item (<b>☐</b> or Ctrl+L turns the line or the selected lines into items and back); Ctrl+Enter ticks off the item the cursor is on</td></tr>
+        <tr><td><code>- [x] text</code></td><td>a ticked item</td></tr>
+        <tr><td><code>| a | b |</code></td><td>table — cells between <code>|</code>, and right under the first row a divider <code>|---|--:|</code> (<code>--:</code> right-aligns the column, <code>:-:</code> centres it)</td></tr>
+      </table>
+      <h3>All of it together</h3>
+      <div class="md-help-demo">
+        <pre class="md-help-src" id="mdHelpSrc"></pre>
+        <div id="mdHelpOut" class="md-view md"></div>
+      </div>
+    </div>
+    <div class="modal-row"><button class="modal-btn primary" onclick="closeModal('mdHelpModal')">close</button></div>
+  </div>
+</div>
+
 <!-- Multi-tea log export modal -->
 <div class="modal-bg" id="multiLogModal">
   <div class="modal" style="max-width:480px">
     <h2>Text export — multiple teas</h2>
-    <p style="font-size:.78rem;color:var(--muted)">Select the teas to export — general notes and log entries as plain text.</p>
+    <p style="font-size:.78rem;color:var(--muted)">Select the teas to export — tea notes and log entries as plain text.</p>
     <div class="mlog-group" id="multiLogLibWrap">
       <div class="mlog-hd"><span>Library <span id="multiLogLibCount"></span></span><button class="lib-sort-btn" onclick="toggleMultiLogGroup('lib')" title="select / deselect all library teas">all / none</button></div>
       <div class="modal-list" id="multiLogList"></div>
@@ -4606,13 +5242,14 @@ document.addEventListener('keydown',e=>{
   // collection is LWW now and lwwMerge deletes tombstoned records itself (respecting resurrection)
   function applyTombstones(){return 0;}
   // summary signature of the state (incl. mt and tombstones) to detect a cloud↔local difference
-  function sigOf(teas,tpls,arch,tomb,profs,sell){
+  function sigOf(teas,tpls,arch,tomb,profs,sell,gen){
     const idS=arr=>arr.map(x=>String((x&&x.id)||'')+'@'+((x&&x.mt)||0)).sort().join(',')+':'+arr.length;
     const tS=o=>Object.keys(o||{}).sort().join(',');
-    return [idS(teas),idS(tpls),idS(arch),tS(tomb),idS(profs||[]),idS(sell||[])].join('||');   // archive carries mt too → an edit in the archive is detected as a difference
+    // general notes: only the mt — a payload without them (older build) counts as mt 0, like a never-edited note
+    return [idS(teas),idS(tpls),idS(arch),tS(tomb),idS(profs||[]),idS(sell||[]),'gen@'+((gen&&+gen.mt)||0)].join('||');   // archive carries mt too → an edit in the archive is detected as a difference
   }
-  function localStateSig(){return sigOf(library,templates,archive,tombstones,coolProfiles,sellers);}
-  function cloudStateSig(r){return sigOf(r.teas||r.items||[],r.templates||[],r.archive||[],r.tombstones||{},r.coolProfiles||[],r.sellers||[]);}
+  function localStateSig(){return sigOf(library,templates,archive,tombstones,coolProfiles,sellers,general);}
+  function cloudStateSig(r){return sigOf(r.teas||r.items||[],r.templates||[],r.archive||[],r.tombstones||{},r.coolProfiles||[],r.sellers||[],r.general);}
 
   // the toolbar button is also a status indicator
   function updateAutoSyncBtn(){
@@ -4652,7 +5289,7 @@ document.addEventListener('keydown',e=>{
 
   // autosync uploads the whole state + tombstones (not a selection like doCloudUpload)
   function buildAutoPayload(){
-    return {v:1,schema:APP_SCHEMA,teas:library,templates:templates,archive:archive,coolProfiles:coolProfiles,sellers:sellers,tombstones:tombstones,device:getDeviceName()};
+    return {v:1,schema:APP_SCHEMA,teas:library,templates:templates,archive:archive,coolProfiles:coolProfiles,sellers:sellers,general:general,tombstones:tombstones,device:getDeviceName()};
   }
   function scheduleAutoPush(){
     if(!autosyncEnabled()||!hasToken())return;
@@ -4755,6 +5392,14 @@ document.addEventListener('keydown',e=>{
       // same shop written up on two devices gets two ids — name-keying folds them into one record (newer mt wins)
       const selR=lwwMerge(sellers,(record.sellers||[]),'sel',x=>normTag(x.name)||null,normSeller);
       sellers=selR.arr;added+=selR.added;updated+=selR.updated;removed+=selR.removed;
+      // general notes — whole-object LWW by mt; a payload without them (older build) leaves ours alone
+      const cgn=record.general;
+      const genChanged=!!(cgn&&typeof cgn==='object'&&typeof cgn.text==='string'&&(+cgn.mt||0)>(+general.mt||0));
+      if(genChanged){
+        general=normGeneral(cgn);
+        clearTimeout(generalT);generalT=null;   // nothing of ours is pending any more — the newer text replaced it
+        updated++;
+      }
       // cooling calibration profiles — LWW by id (which profile is ACTIVE stays per-device)
       const cpR=lwwMerge(coolProfiles,okRecs(record.coolProfiles),'cp',x=>x.id,normCoolProfile);
       const cpChanged=(cpR.added+cpR.updated+cpR.removed)>0;
@@ -4774,6 +5419,7 @@ document.addEventListener('keydown',e=>{
 
       if(added||updated||removed){
         saveLibrary();saveTemplates();saveArchive();saveSellers();
+        if(genChanged){saveGeneral();renderGeneral();}
         if(typeof renderLibrary==='function')renderLibrary();
         if(typeof renderTemplates==='function')renderTemplates();
         if(typeof renderArchive==='function')renderArchive();
@@ -5005,8 +5651,8 @@ document.addEventListener('keydown',e=>{
     const tpls=templates.filter(t=>exportTplSelected.has(t.id));
     const archItems=archive.filter(e=>exportArchSelected.has(e.id));
     if(!items.length&&!tpls.length&&!archItems.length){customAlert('Nothing is selected.');return;}
-    // cooling profiles and seller notes always ride along complete — the upload REPLACES the gist file, omitting them would wipe them from the cloud
-    const payload={v:1,schema:APP_SCHEMA,teas:items,templates:tpls,archive:archItems,coolProfiles:coolProfiles,sellers:sellers};
+    // cooling profiles, seller notes and general notes always ride along complete — the upload REPLACES the gist file, omitting them would wipe them from the cloud
+    const payload={v:1,schema:APP_SCHEMA,teas:items,templates:tpls,archive:archItems,coolProfiles:coolProfiles,sellers:sellers,general:general};
     if(gistId&&!await manualUploadOk(gistId,token))return;   // newer / unreadable cloud → ask first (the export modal stays open on "cancel")
     closeModal('exportModal');
     showSyncTooltip('↑ uploading…');
@@ -5157,6 +5803,7 @@ document.addEventListener('keydown',e=>{
     const ar=(rec.archive||[]).length;          if(ar)parts.push(ar+' arch');
     const cp=(rec.coolProfiles||[]).length;     if(cp)parts.push(cp+' cal');
     const se=(rec.sellers||[]).length;           if(se)parts.push(se+' sell');
+    if(generalTextOf(rec.general).trim())parts.push('general');
     return parts.join(' · ');
   }
   function renderGistHistory(){
@@ -5273,7 +5920,7 @@ document.addEventListener('keydown',e=>{
   window.autoSyncOnSave=autoSyncOnSave;   // hook after a synced collection changes (the wrapped save functions call it themselves)
   loadTombstones();loadKnownIds();
   // wrap the persistent save functions so deletions also trigger reconcile (tombstone) + push
-  ['saveLibrary','saveTemplates','saveArchive','saveCoolCurves','saveSellers'].forEach(fn=>{
+  ['saveLibrary','saveTemplates','saveArchive','saveCoolCurves','saveSellers','saveGeneral'].forEach(fn=>{
     const orig=window[fn];
     if(typeof orig==='function')window[fn]=function(){const r=orig.apply(this,arguments);try{autoSyncOnSave();}catch(e){}return r;};
   });
