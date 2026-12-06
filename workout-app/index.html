@@ -2045,7 +2045,7 @@ function renderMain() {
   </div>
   <div class="wk-runbar">
     <button class="btn-sm" id="musicBtn" onclick="openMusicModal()" title="sound &amp; music — music on/off, track selection, end countdown, halfway alert, rep pacer">${musicOn ? '♪' : '♪ off'}</button>
-    <button class="btn-sm" id="musicHoldBtn" onclick="resumeMusic()" title="music on hold — another app or the system paused it (audio focus, media notification, headphones). Tap to play it again"${musicHeld ? '' : ' style="display:none"'}>♪ ▶</button>
+    <button class="btn-sm" id="musicHoldBtn" onclick="resumeMusic()" title="music on hold — another app or the system paused it (audio focus, headphones), or the headset ⏸ hushed it on a step without a countdown. Tap to play it again"${musicHeld || musicHush ? '' : ' style="display:none"'}>♪ ▶</button>
     ${wkHistoryFor().length ? `<button class="btn-sm" onclick="openWkHistory()" title="history of this workout — past sessions, ratings, time &amp; heart rate">⏱ history</button>` : ''}
     ${(wk.exercises || []).length ? `<button class="btn-sm" onclick="toggleAllCollapse()" title="${allCollapsed() ? 'expand' : 'collapse'} all ${wk.type === 'cardio' ? 'segments' : 'rounds'}">${allCollapsed() ? '▸ all' : '▾ all'}</button>` : ''}
     ${wkVolHtml()}
@@ -4617,9 +4617,8 @@ function migrateWkAudio() {
   if (wk && wk.music && (wk.music.work || wk.music.rest) && !wk.snd) wk.snd = { ...sndCfg };
 }
 function applyMusVolNow() {
-  const v = (effSnd().mus || 100) / 100;
-  Object.values(musicTracks).forEach(a => { a.volume = v; });
-  if (musicPrev) musicPrev.a.volume = v;
+  Object.values(musicTracks).forEach(a => { a.volume = musicVol(); });
+  if (musicPrev) musicPrev.a.volume = (effSnd().mus || 100) / 100;   // the preview is never ducked
 }
 function setSndVol(v) {
   effSnd().vol = Math.max(10, Math.min(300, parseInt(v, 10) || 100));
@@ -4707,6 +4706,20 @@ const MUSIC_CACHE = 'workout-music-v1';   // Cache Storage bucket holding the do
 const MUSIC_STALL_MS = 8000;              // a "playing" track whose position hasn't moved this long is reloaded
 const musicSrc = {};      // stem → { st: 'idle'|'loading'|'ready'|'missing'|'failed', url, tries, retryAt }
 let musicHeld = false;    // paused from outside (another app, the system) — no play() until the user resumes
+let musicHush = false;    // the headset ⏸ on an untimed step (no countdown to stop) → the music ducks until ▶
+// A paused workout (and a hushed step) DUCKS the music instead of pausing it: the track keeps
+// playing very quietly. With every track paused, Chrome on Android stopped treating the page
+// as the playing app, so the next headset ▶ never arrived (or started another app) — the
+// pause worked, the resume didn't. Past MUSIC_DUCK_MAX_MS it stops for real (battery, focus).
+const MUSIC_DUCK = 0.05;                 // ducked volume = 5 % of the set music volume (≈ −26 dB)
+const MUSIC_DUCK_MAX_MS = 15 * 60000;
+let musicDuckSince = 0;   // when the current duck began (0 = not ducking)
+let musicDucked = false;  // a track is playing ducked right now
+let musicDuckCapped = false;   // ducked past MUSIC_DUCK_MAX_MS → silent until resumed
+function musicVol() {
+  const v = (effSnd().mus || 100) / 100;
+  return musicDucked ? Math.max(0.005, v * MUSIC_DUCK) : v;   // never 0 — a muted player may not count as playing
+}
 const musicLog = [];      // recent playback events — "copy music log" in the ♪ modal
 const MUSIC_LOG_MAX = 80;
 function mlog(msg) {
@@ -4794,7 +4807,7 @@ function musicAudio(stem) {
     a.addEventListener('play', () => musicPlayedOutside(a));
     a.addEventListener('error', () => mlog(stem + ': error ' + (a.error ? a.error.code + ' ' + (a.error.message || '') : '')));
   }
-  a.volume = (effSnd().mus || 100) / 100;   // refresh each fetch — the effective volume can change (scope toggle, load)
+  a.volume = musicVol();   // refresh each fetch — the effective volume can change (scope toggle, load, duck)
   return a;
 }
 // a pause the app didn't ask for — another app took the audio focus, ⏸ in the media
@@ -4812,18 +4825,18 @@ function musicPlayedOutside(a) {
   musicHeld = false; a._want = true;
   renderMusicHold(); updateMusic();   // a phase may have changed meanwhile → switch to the right track
 }
-function resumeMusic() {
-  musicHeld = false;
+function resumeMusic(quiet) {
+  musicHeld = false; musicHush = false;
   Object.values(musicTracks).forEach(a => { a._recov = 0; a._retryAt = 0; });
   mlog('♪ ▶ resumed by the user');
   renderMusicHold(); updateMusic();
-  showStatusMsg('♪ music resumed');
+  if (!quiet) showStatusMsg('♪ music resumed');
 }
 function renderMusicHold() {
-  const b = el('musicHoldBtn'); if (b) b.style.display = musicHeld ? '' : 'none';
+  const b = el('musicHoldBtn'); if (b) b.style.display = (musicHeld || musicHush) ? '' : 'none';
   const mb = el('musicOnBtn'); if (mb) mb.textContent = musicOnLabel();
 }
-function musicOnLabel() { return !musicOn ? '♪ music: off' : musicHeld ? '♪ music: on hold — tap to resume' : '♪ music: on'; }
+function musicOnLabel() { return !musicOn ? '♪ music: off' : musicHeld ? '♪ music: on hold — tap to resume' : musicHush ? '♪ music: hushed — tap to resume' : '♪ music: on'; }
 // reload a track that errored or got stuck, at the same position. After a few failed tries
 // in a row it stops on its own (every retry grabs the audio focus again) and waits for ♪ ▶
 function musicRecover(a, why) {
@@ -4871,19 +4884,27 @@ document.addEventListener('visibilitychange', () => { if (wk && wk.run && wk.run
 // nothing claims the buttons, so they stay with the other apps.
 // playbackState tells Chrome the WORKOUT's state, not the music's — during a
 // "no music" part the tracks are paused, yet ⏯ must still pause the workout.
+// While paused the music keeps playing ducked (see MUSIC_DUCK), and Chrome decides
+// ⏸ vs ▶ from the audio that actually plays, not from playbackState — so the press
+// that should resume arrives as ⏸ again. ⏸ on an already paused workout therefore
+// resumes it: every press of a single ⏯ button toggles.
 function headsetPause() {
   const r = wk && wk.run;
   if (!r || !r.startedAt || r.phase === 'done') return;
+  if (r.pausedLeft != null || musicHush) { headsetPlay(); return; }   // already paused → the press means "go on"
   mlog('headset ⏸');
-  if (r.pausedLeft == null && r.endTs) { pauseResume(); showStatusMsg('⏸ paused (headset)'); return; }
-  // untimed step — no countdown to stop, so at least silence the music
-  if (!musicHeld) { musicHeld = true; renderMusicHold(); updateMusic(); showStatusMsg('♪ music paused (headset)'); }
+  if (r.endTs) { pauseResume(); showStatusMsg('⏸ paused (headset) — music ducked'); return; }
+  // untimed step — no countdown to stop, so at least duck the music
+  musicHush = true; renderMusicHold(); updateMusic(); showStatusMsg('♪ music ducked (headset)');
 }
 function headsetPlay() {
   const r = wk && wk.run;
   mlog('headset ▶');
-  if (r && r.startedAt && r.pausedLeft != null) { pauseResume(); showStatusMsg('▶ resumed (headset)'); }
-  else if (musicHeld) resumeMusic();
+  if (r && r.startedAt && r.pausedLeft != null) {
+    pauseResume(); showStatusMsg('▶ resumed (headset)');
+    if (musicHeld || musicHush) resumeMusic(true);   // a headset ▶ also lifts a hold from another app
+  }
+  else if (musicHeld || musicHush) resumeMusic();
   else updateMusic();
 }
 function headsetShift(dir) {   // +1 forward (less time left) · −1 back (more time left)
@@ -4909,7 +4930,7 @@ function syncMediaState() {
   if (!('mediaSession' in navigator)) return;
   const r = wk && wk.run;
   const st = !(r && r.startedAt && r.phase && r.phase !== 'done') ? 'none'
-    : (r.pausedLeft != null || musicHeld) ? 'paused' : 'playing';
+    : (r.pausedLeft != null || musicHeld || musicHush) ? 'paused' : 'playing';
   if (st === _msState) return;
   _msState = st;
   try { navigator.mediaSession.playbackState = st; } catch (e) {}
@@ -5053,7 +5074,7 @@ function musicTarget() {
   const r = wk && wk.run;
   if (musicPrev) return null;   // a ♪ modal preview is auditioning — main music yields
   if (musicHeld) return null;   // another app / the system has the audio — wait for ♪ ▶
-  if (!musicOn || !r || !r.startedAt || r.pausedLeft != null) return null;
+  if (!musicOn || !r || !r.startedAt) return null;   // a paused run still names its track — updateMusic ducks it
   let stem = null;
   if (r.phase === 'work' || r.phase === 'manual') {
     const ex = r.ei != null ? wk.exercises[r.ei] : null;
@@ -5067,9 +5088,17 @@ function musicTarget() {
 // Paused tracks keep their position, so switching back resumes where they left off.
 function updateMusic() {
   const r = wk && wk.run;
-  if (musicHeld && !(r && r.startedAt && r.phase && r.phase !== 'done')) { musicHeld = false; renderMusicHold(); }   // run over → the next one starts with music again
+  const live = !!(r && r.startedAt && r.phase && r.phase !== 'done');
+  if ((musicHeld || musicHush) && !live) { musicHeld = false; musicHush = false; renderMusicHold(); }   // run over → the next one starts with music again
   syncMediaState();
-  const want = musicTarget();
+  // paused workout / hushed step → duck (quiet, still playing); past the cap → silence
+  const duck = live && (r.pausedLeft != null || musicHush);
+  if (!duck) musicDuckSince = 0; else if (!musicDuckSince) musicDuckSince = Date.now();
+  const overCap = duck && Date.now() - musicDuckSince > MUSIC_DUCK_MAX_MS;
+  if (duck !== musicDucked) { musicDucked = duck; mlog(duck ? '♪ ducked (paused)' : '♪ full volume'); }
+  if (overCap && !musicDuckCapped) mlog('♪ paused over ' + MUSIC_DUCK_MAX_MS / 60000 + ' min → music stopped');
+  musicDuckCapped = overCap;
+  const want = overCap ? null : musicTarget();
   Object.entries(musicTracks).forEach(([stem, a]) => { if (stem !== want) { a._want = false; if (!a.paused) a.pause(); } });
   if (!want) return;
   const s = musicLoad(want);
@@ -5087,11 +5116,11 @@ function updateMusic() {
   musicWatch(a);
 }
 function toggleMusic() {
-  if (musicOn && musicHeld) { resumeMusic(); return; }   // on hold → the button resumes instead of switching music off
+  if (musicOn && (musicHeld || musicHush)) { resumeMusic(); return; }   // on hold / hushed → the button resumes instead of switching music off
   musicOn = !musicOn;
   try { localStorage.setItem(MUSIC_KEY, musicOn ? '1' : '0'); } catch(e) {}
   if (musicOn) Object.values(musicSrc).forEach(s => { if (s.st === 'missing' || s.st === 'failed') { s.st = 'idle'; s.retryAt = 0; } });   // retry files added since
-  musicHeld = false; renderMusicHold();
+  musicHeld = false; musicHush = false; renderMusicHold();
   const b = el('musicBtn'); if (b) b.textContent = musicOn ? '♪' : '♪ off';
   showStatusMsg(musicOn ? '♪ music on' : '♪ music off');
   updateMusic();

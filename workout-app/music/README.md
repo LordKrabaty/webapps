@@ -24,6 +24,12 @@ played: ⏯ pauses / resumes the whole workout, ⏭ moves the countdown forward
 by the ±step (less time left), ⏮ back (more time left) — a short blip confirms.
 With music off the buttons stay with the other apps.
 
+A paused workout does not stop the music, it **ducks** it (5 % of the music
+volume): with nothing playing, Chrome on Android stopped sending the headphone
+button to the page, so ⏸ worked but ▶ never came back. Each press of ⏯ toggles
+pause ↔ resume. After 15 minutes of pause the music stops for real — from then
+on resume on the screen if the headphone ▶ doesn't get through.
+
 Notes:
 - Keep files reasonably small (a few MB). The app downloads each file whole on
   first use (Cache Storage, `workout-music-v1`) and from then on plays it from
