@@ -340,7 +340,7 @@ textarea::placeholder{color:var(--mid)}
 @media(hover:hover){.notes-tab:hover:not(.active){color:var(--dark)}}
 .notes-pane{display:none;flex-direction:column;flex:1;min-height:0;gap:calc(.55rem/var(--pzc,1))}
 .notes-pane.active{display:flex}
-/* MARKDOWN NOTES (general tab, ported from workout-app) — the note stays plain text, the marks only change how it is
+/* MARKDOWN NOTES (notes + general tabs, archive preview — ported from workout-app) — the note stays plain text, the marks only change how it is
    SHOWN (same rendering as the todo-app description). The formatted view and the source field share box
    and metrics, so the swap on a tap doesn't move anything; both grow with the text (no inner scroller),
    only .md-scroll scrolls — that is what keeps a long note reachable in the expanded panel. */
@@ -508,7 +508,9 @@ html.dark .btn-log{background:var(--black);color:var(--w)}
 .mlog-hd{display:flex;align-items:center;justify-content:space-between;gap:.5rem;font-size:.8rem;color:var(--muted)}
 .mlog-info{margin-left:auto;font-size:.7rem;opacity:.55;white-space:nowrap}
 .imp-gen-peek{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.arch-notes-ta{width:100%;box-sizing:border-box;flex:0 0 auto;min-height:70px;font-family:'DM Sans',sans-serif;font-size:.85rem;line-height:1.65;color:var(--black);background:var(--w);border:var(--b);border-radius:var(--r);padding:.55rem .7rem;outline:none;resize:none;overflow-y:hidden}
+/* the archive preview's notes: a markdown field like the Notes tab, just lower */
+#apm-notes-wrap .md-bar{margin-bottom:calc(.3rem/var(--pzc,1))}
+#apm-notes-wrap .md-view,#apm-notes-wrap textarea.md-src{min-height:70px}
 .arch-log-ta{width:100%;box-sizing:border-box;flex:0 0 auto;min-height:52px;font-family:'DM Sans',sans-serif;font-size:.82rem;line-height:1.65;color:var(--black);background:var(--w);border:none;border-top:var(--b);outline:none;resize:none;overflow-y:hidden;padding:.45rem .65rem}
 /* template name modal */
 #tplNameModal .modal{max-width:340px}
@@ -672,7 +674,7 @@ html.dark .btn-log{background:var(--black);color:var(--w)}
       <div class="lib-section-hd arch-section-hd" onclick="toggleArchiveSection()">
         <span>archive <span id="archiveCount" style="font-weight:400"></span></span>
         <span class="arch-hd-right">
-          <button id="archTextBtn" class="lib-sort-btn" style="display:none" onclick="event.stopPropagation();openMultiLogExport('arch')" title="export archived teas (notes + log) as plain text">↑ text</button>
+          <button id="archTextBtn" class="lib-sort-btn" style="display:none" onclick="event.stopPropagation();openMultiLogExport('arch')" title="export archived teas (notes + log) as markdown text">↑ text</button>
           <span id="archiveToggleIcon" style="font-size:.65rem">▼</span>
         </span>
       </div>
@@ -807,12 +809,24 @@ html.dark .btn-log{background:var(--black);color:var(--w)}
     <div id="apm-setup" style="background:var(--off);border:var(--b);border-radius:var(--r);padding:.65rem .85rem;font-size:.8rem;line-height:1.75;white-space:pre-wrap;font-family:'DM Mono',monospace;color:var(--dark)"></div>
     <div id="apm-notes-wrap">
       <div style="font-size:.68rem;font-weight:600;color:var(--muted);letter-spacing:.07em;text-transform:uppercase;margin-bottom:.3rem">Notes</div>
-      <textarea id="apm-notes-edit" class="arch-notes-ta" placeholder="Notes about this tea — editable here in the archive…" oninput="updateArchNotes(this)"></textarea>
+      <div class="md-bar">
+        <button class="btn-io" onmousedown="event.preventDefault()" onclick="mdTool('arch','b')" title="bold (Ctrl+B)"><b>B</b></button>
+        <button class="btn-io" onmousedown="event.preventDefault()" onclick="mdTool('arch','i')" title="italic (Ctrl+I)"><i>I</i></button>
+        <button class="btn-io" onmousedown="event.preventDefault()" onclick="mdTool('arch','h')" title="heading: # → ## → plain (Ctrl+H)">H</button>
+        <button class="btn-io" onmousedown="event.preventDefault()" onclick="mdTool('arch','l')" title="checklist item on / off for the line (Ctrl+L) · Ctrl+Enter ticks it off">☐</button>
+        <span class="md-bar-gap"></span>
+        <button class="btn-io" id="mdSrcBtn-arch" onmousedown="event.preventDefault()" onclick="mdTool('arch','src')" title="keep the markdown source open (on) / show the formatted text (off)">⟨⟩</button>
+        <button class="btn-io" onclick="openMdHelp()" title="formatting help">?</button>
+      </div>
+      <div class="md-scroll" id="mdScroll-arch">
+        <div id="mdView-arch" class="md-view md" onclick="mdViewClick(event,'arch')"></div>
+        <textarea id="mdSrc-arch" class="md-src" data-md="arch" style="display:none" placeholder="notes about this tea — editable here in the archive…" oninput="mdInput('arch')" onkeydown="mdKey(event,'arch')" onblur="mdBlur('arch')"></textarea>
+      </div>
     </div>
     <div id="apm-logs-wrap">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-bottom:.4rem">
         <span style="font-size:.68rem;font-weight:600;color:var(--muted);letter-spacing:.07em;text-transform:uppercase">Log <span id="apm-log-count"></span></span>
-        <button class="btn-sm" onclick="exportArchLogText()" title="export this tea's log as plain text">↑ export</button>
+        <button class="btn-sm" onclick="exportArchLogText()" title="export this tea's notes and log as markdown">↑ export</button>
       </div>
       <div id="apm-log-list" style="display:flex;flex-direction:column;gap:.4rem"></div>
     </div>
@@ -1121,7 +1135,19 @@ html.dark .btn-log{background:var(--black);color:var(--w)}
 
     <!-- Notes of the loaded tea -->
     <div class="notes-pane active" id="pane-notes">
-      <textarea id="notes" placeholder="Notes about this tea — color, aroma, taste, next adjustments…" style="flex:1;min-height:160px"></textarea>
+      <div class="md-bar">
+        <button class="btn-io" onmousedown="event.preventDefault()" onclick="mdTool('notes','b')" title="bold (Ctrl+B)"><b>B</b></button>
+        <button class="btn-io" onmousedown="event.preventDefault()" onclick="mdTool('notes','i')" title="italic (Ctrl+I)"><i>I</i></button>
+        <button class="btn-io" onmousedown="event.preventDefault()" onclick="mdTool('notes','h')" title="heading: # → ## → plain (Ctrl+H)">H</button>
+        <button class="btn-io" onmousedown="event.preventDefault()" onclick="mdTool('notes','l')" title="checklist item on / off for the line (Ctrl+L) · Ctrl+Enter ticks it off">☐</button>
+        <span class="md-bar-gap"></span>
+        <button class="btn-io" id="mdSrcBtn-notes" onmousedown="event.preventDefault()" onclick="mdTool('notes','src')" title="keep the markdown source open (on) / show the formatted text (off)">⟨⟩</button>
+        <button class="btn-io" onclick="openMdHelp()" title="formatting help">?</button>
+      </div>
+      <div class="md-scroll" id="mdScroll-notes">
+        <div id="mdView-notes" class="md-view md" onclick="mdViewClick(event,'notes')"></div>
+        <textarea id="mdSrc-notes" class="md-src" data-md="notes" style="display:none" placeholder="notes about this tea — color, aroma, taste, next adjustments…" oninput="mdInput('notes')" onkeydown="mdKey(event,'notes')" onblur="mdBlur('notes')"></textarea>
+      </div>
     </div>
 
     <!-- General notes — one markdown notebook for all teas, synced as one record -->
@@ -1146,7 +1172,7 @@ html.dark .btn-log{background:var(--black);color:var(--w)}
       <div class="log-toolbar">
         <button class="btn-log" onclick="logSession()" title="log this session">✎</button>
         <button class="btn-log" onclick="exportLogText()" style="background:var(--w);color:var(--black);border:var(--bh)" title="export this tea log">↑</button>
-        <button class="btn-log" onclick="openMultiLogExport('lib')" style="background:var(--w);color:var(--black);border:var(--bh)" title="export notes &amp; logs of multiple teas (library and archive) as plain text">↑+</button>
+        <button class="btn-log" onclick="openMultiLogExport('lib')" style="background:var(--w);color:var(--black);border:var(--bh)" title="export notes &amp; logs of multiple teas (library and archive) as markdown">↑+</button>
         <span class="log-count" id="logCount"></span>
       </div>
       <div class="log-list" id="logList"></div>
@@ -1505,7 +1531,7 @@ function isDirty(){
 function getSessionData(){
   return{
     teaName:el('teaName').value,teaCategory:el('teaCategory').value,seller:el('teaSeller').value,location:el('teaLocation').value,teaAmount:el('teaAmount').value,teaAmountTsp:el('teaAmountTsp').value,vesselMl:el('vesselMl').value,vesselType:el('vesselType').value,
-    temp:el('tempRange').value,notes:el('notes').value,
+    temp:el('tempRange').value,notes:el('mdSrc-notes').value,
     checks:{
       chkWarm:el('chkWarm').classList.contains('checked'),
       chkRinse:el('chkRinse').classList.contains('checked'),
@@ -1525,7 +1551,8 @@ function applySessionData(st){
   el('teaAmount').value=normDec(st.teaAmount);
   el('teaAmountTsp').value=normDec(st.teaAmountTsp);
   if(st.temp)el('tempRange').value=st.temp;
-  el('notes').value=st.notes||'';
+  const nt=el('mdSrc-notes');if(nt.value!==(st.notes||''))nt.value=st.notes||'';
+  mdRender('notes');
   if(st.checks)Object.entries(st.checks).forEach(([id,on])=>el(id).classList.toggle('checked',!!on));
   if(!(st.checks&&'chkThermometer' in st.checks))el('chkThermometer').classList.add('checked');
   if(st.rinseSec)el('rinseSec').value=st.rinseSec;
@@ -1776,15 +1803,14 @@ function openArchPreview(id){
   el('apm-location-edit').value=entry.data?.location||'';
   el('apm-setup').textContent=buildArchSetupText(entry.data);
   // Tea notes — editable directly in the archive (always shown so notes can be added, not just read)
-  const notesTa=el('apm-notes-edit');
-  notesTa.value=entry.data?.notes||'';
+  mdEditing.arch=false;mdRender('arch');
   renderArchLogs(entry);
   el('apm-dup-btn').onclick=()=>dupArchiveToLibrary(id);
   el('apm-restore-btn').onclick=()=>{closeModal('archPreviewModal');restoreFromArchive(id);};
   el('apm-asnew-btn').onclick=()=>{closeModal('archPreviewModal');useArchiveAsNew(id);};
   el('archPreviewModal').classList.add('open');
-  // grow the textareas once the modal is visible (a hidden textarea reports the wrong scrollHeight)
-  requestAnimationFrame(()=>autoResizeTA(el('apm-notes-edit')));
+  // grow the source once the modal is visible (a hidden textarea reports the wrong scrollHeight)
+  requestAnimationFrame(()=>mdRender('arch'));
 }
 // the archive preview's log list — also re-rendered on its own after an entry's date changes
 function renderArchLogs(entry){
@@ -1828,16 +1854,16 @@ function updateArchField(key,val){
   renderArchive();   // live-update the list name + filter options (focus stays in the modal, the list re-render doesn't touch it)
 }
 // edit the notes of an archived tea in place (mt is stamped → the LWW merge carries the edit to the other devices)
-function updateArchNotes(ta){
+function archNotesOf(id){const entry=archive.find(e=>e.id===id);return(entry&&entry.data&&entry.data.notes)||'';}
+function setArchNotes(v){
   const entry=archive.find(e=>e.id===archPreviewId);if(!entry)return;
   if(!entry.data)entry.data={};
-  if((entry.data.notes||'')===ta.value)return;
-  entry.data.notes=ta.value;entry.mt=Date.now();
+  if((entry.data.notes||'')===v)return;
+  entry.data.notes=v;entry.mt=Date.now();
   saveArchive();
-  autoResizeTA(ta);
-  updateArchNotePreview(entry.id,ta.value);
+  updateArchNotePreview(entry.id,v);
 }
-// export an archived tea's log as plain text — same format as the library log export
+// export an archived tea's log as markdown — same format as the library log export
 function exportArchLogText(){
   const entry=archive.find(e=>e.id===archPreviewId);if(!entry)return;
   const logs=entry.logs||[];
@@ -1845,7 +1871,7 @@ function exportArchLogText(){
   const teaName=entry.name||'tea';
   el('logExportTitle').textContent='Log — '+teaName;
   el('logExportNote').textContent=logs.length+' entries · archived'+(entry.archivedAt?' '+entry.archivedAt:'');
-  el('logExportText').value=buildLogSection(teaName,entry.data?.notes,logs,40,archSubLine(entry));
+  el('logExportText').value=buildLogSection(teaName,entry.data?.notes,logs,archSubLine(entry));
   logExportFname=teaName;
   el('logExportModal').classList.add('open');   // opens on top of the archive preview; closing it returns there
 }
@@ -2627,7 +2653,7 @@ async function newSession(){
   el('teaName').value='';el('teaCategory').value='';el('teaSeller').value='';el('teaLocation').value='';el('teaAmount').value='';el('teaAmountTsp').value='';
   el('vesselMl').value='50';el('vesselType').value='gaiwan';
   el('tempRange').value='80';
-  el('notes').value='';
+  el('mdSrc-notes').value='';mdRender('notes');
   el('rinseSec').value='15';el('rinseTemp').value='';
   ['chkWarm','chkRinse','chkSieve','chkCover','chkThermometer'].forEach(id=>el(id).classList.remove('checked'));
   el('chkThermometer').classList.add('checked');
@@ -3549,7 +3575,7 @@ function updatePer100(){
 }
 
 
-// ── MARKDOWN NOTES (general tab) — ported from workout-app, keep the two in step ──
+// ── MARKDOWN NOTES (notes + general tabs, archive preview) — ported from workout-app, keep the two in step ──
 // Same marks as the todo-app description: **bold**, _italic_ / *italic*, `code`, ~~strike~~, "# heading"
 // lines, "- " bullets, "- [ ]" checklist items, links and "| a | b |" tables. Only a RENDERING of the
 // note text — nothing new is stored, so sync, export and older builds keep seeing the plain string.
@@ -3669,12 +3695,19 @@ function mdDisplay(s) {
       + (parts[i + 1] && !parts[i + 1].block ? '\n' : '') + '</span>').join('');
 }
 
-// the field: where the text lives and what to say while it is empty (workout-app has a second one, per workout)
+// the fields: where the text lives and what to say while it is empty. The Notes tab keeps the textarea
+// itself as the form state (getSessionData reads it) → set() writes it and fires 'input', which runs the
+// form's own save / undo listener; the archive preview edits the archived record directly.
 const MD_FIELDS = {
+  notes: { get: () => el('mdSrc-notes').value,
+           set: v => { const ta = el('mdSrc-notes'); ta.value = v; ta.dispatchEvent(new Event('input')); },
+           empty: 'Notes about this tea — color, aroma, taste, next adjustments… Tap to write; markdown works (? for help).' },
+  arch:  { get: () => archNotesOf(archPreviewId), set: v => setArchNotes(v),
+           empty: 'Notes about this tea — tap to write; markdown works (? for help).' },
   gen: { get: () => general.text || '', set: v => setGeneralText(v),
          empty: 'General notes — one notebook for all teas: brewing technique, water, teaware, what to buy or try next… Tap to write; markdown works (? for help).' },
 };
-const MD_SRC_KEY = 'cajovy-md-src';   // { gen: true } — ⟨⟩ source kept open (view preference, not synced)
+const MD_SRC_KEY = 'cajovy-md-src';   // { notes: true, … } — ⟨⟩ source kept open (view preference, not synced)
 let mdPinned = {};
 const mdEditing = {};                  // opened by a tap → closes again when the field is left
 function mdInit() {
@@ -3692,7 +3725,7 @@ function mdInit() {
   }
   window.addEventListener('pagehide', flushGeneral);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushGeneral(); });
-  mdRender('gen');
+  mdRender('notes'); mdRender('gen');
 }
 // the source grows with its text — no inner scroller; the scroll positions around it are kept, so
 // shrinking to 'auto' for the measurement doesn't make the page jump while typing at the bottom
@@ -3856,7 +3889,7 @@ function taEdit(ta, from, to, text) {
   ta.setSelectionRange(from, to);
   let ok = false;
   try { ok = document.execCommand(text ? 'insertText' : 'delete', false, text); } catch (_) {}
-  if (!ok) ta.setRangeText(text, from, to, 'end');
+  if (!ok) { ta.setRangeText(text, from, to, 'end'); ta.dispatchEvent(new Event('input')); }
 }
 // B / I (Ctrl+B / Ctrl+I) wrap the selection in the mark — the same on an already wrapped selection takes
 // it back off. Without a selection the marks go in and the caret lands between them.
@@ -4024,7 +4057,7 @@ function switchTab(tab){
   if(tab==='sellers')renderSellers();   // may have gone stale while the pane was hidden (the focus guard skips renders)
   // textareas that were auto-sized while this pane was hidden have a wrong height — recompute now that it's visible
   el('pane-'+tab).querySelectorAll('textarea').forEach(autoResizeTA);
-  if(tab==='general')mdRender('gen');   // the view may have changed while hidden (sync); an open source is measured again
+  if(tab==='notes'||tab==='general')mdRender(tab==='notes'?'notes':'gen');   // the view may have changed while hidden (sync); an open source is measured again
 }
 
 
@@ -4182,27 +4215,27 @@ function renderTemplates(){
 }
 
 /* ── LOG TEXT EXPORT ─── */
-// shared plain-text builder for one tea's log (tea notes + entries) — used by single, multi and archive export
+// shared markdown builder for one tea: title, its notes, then the log entries — used by single, multi and
+// archive export. The notes / tasting notes are markdown already and go in as they are; the setup of an entry
+// is line-based text → a fenced block, so its lines survive in renderers that join single line breaks.
 // sub = optional line under the title (archived teas: "archived <date>")
-function buildLogSection(name,teaNotes,logs,w=40,sub=''){
-  const lines=[];
-  logs=logs||[];
-  lines.push('LOG — '+(name||'tea').toUpperCase());
-  if(sub)lines.push(sub);
-  lines.push('='.repeat(w));
+function buildLogSection(name,teaNotes,logs,sub=''){
+  const out=['# '+(String(name||'').trim()||'tea')];
+  if(sub)out.push('','_'+sub+'_');
   const gn=(teaNotes||'').trim();
-  if(gn){lines.push('');lines.push(gn);if(logs.length)lines.push('-'.repeat(w));}
-  logs.forEach((e,i)=>{
-    lines.push('');
-    lines.push('['+e.date+']');
-    lines.push(e.setup||'');
-    if(e.text&&e.text.trim()){
-      lines.push('---');
-      lines.push(e.text.trim());
-    }
-    if(i<logs.length-1)lines.push('-'.repeat(w));
-  });
-  return lines.join('\n');
+  if(gn)out.push('','## Notes','',gn);
+  logs=logs||[];
+  if(logs.length){
+    out.push('','## Log');
+    logs.forEach(e=>{
+      out.push('','### '+(e.date||'—'));
+      const st=(e.setup||'').trim();
+      if(st)out.push('','```',st,'```');
+      const tx=(e.text||'').trim();
+      if(tx)out.push('',tx);
+    });
+  }
+  return out.join('\n');
 }
 let logExportFname='log';   // filename stem for the download button — set by whichever export opened the modal
 function exportLogText(){
@@ -4212,7 +4245,7 @@ function exportLogText(){
   const teaName=el('teaName').value.trim()||'tea';
   el('logExportTitle').textContent='Log — '+teaName;
   el('logExportNote').textContent=logs.length+' entries';
-  el('logExportText').value=buildLogSection(teaName,el('notes').value,logs);
+  el('logExportText').value=buildLogSection(teaName,el('mdSrc-notes').value,logs);
   logExportFname=teaName;
   el('logExportModal').classList.add('open');
 }
@@ -4227,9 +4260,9 @@ function copyLogText(){
 function downloadLogText(){
   const text=el('logExportText').value;
   const stem=(logExportFname.trim()||'log').replace(/[^a-z0-9\s._-]/gi,'_').slice(0,50);
-  const fname=stem+'-log-'+new Date().toISOString().slice(0,10)+'.txt';
+  const fname=stem+'-log-'+new Date().toISOString().slice(0,10)+'.md';
   try{
-    const uri='data:text/plain;charset=utf-8,'+encodeURIComponent(text);
+    const uri='data:text/markdown;charset=utf-8,'+encodeURIComponent(text);
     const a=document.createElement('a');a.href=uri;a.download=fname;
     document.body.appendChild(a);a.click();document.body.removeChild(a);
     showSave('↑ downloaded');
@@ -4301,9 +4334,9 @@ function generateMultiLog(){
   const entries=[...lib,...arc];
   if(!entries.length){customAlert('Nothing is selected.');return;}
   const text=[
-    ...lib.map(tea=>buildLogSection(tea.name,tea.data?.notes,tea.logs,42)),
-    ...arc.map(tea=>buildLogSection(tea.name,tea.data?.notes,tea.logs,42,archSubLine(tea)))
-  ].join('\n\n'+'#'.repeat(42)+'\n\n');
+    ...lib.map(tea=>buildLogSection(tea.name,tea.data?.notes,tea.logs)),
+    ...arc.map(tea=>buildLogSection(tea.name,tea.data?.notes,tea.logs,archSubLine(tea)))
+  ].join('\n\n---\n\n');
   // reuse the single log export modal for display
   closeModal('multiLogModal');
   const title=entries.length===1?'Log — '+entries[0].name:'Log — '+entries.length+' teas';
@@ -4885,7 +4918,7 @@ function init(){
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>document.querySelectorAll('textarea').forEach(autoResizeTA));
   if(restored)showSave('↓ restored');
   let _undoPushT={};
-  ['teaName','notes'].forEach(id=>el(id).addEventListener('input',()=>{clearTimeout(_undoPushT[id]);_undoPushT[id]=setTimeout(()=>{pushUndo();},1500);schedSave();updateHeaderTeaName();renderLibrary();}));
+  ['teaName','mdSrc-notes'].forEach(id=>el(id).addEventListener('input',()=>{clearTimeout(_undoPushT[id]);_undoPushT[id]=setTimeout(()=>{pushUndo();},1500);schedSave();updateHeaderTeaName();renderLibrary();}));
   el('teaCategory').addEventListener('change',()=>{pushUndo();schedSave();renderLibrary();});
   el('teaSeller').addEventListener('input',()=>{clearTimeout(_undoPushT.seller);_undoPushT.seller=setTimeout(()=>pushUndo(),1500);schedSave();renderLibrary();});
   el('teaLocation').addEventListener('input',()=>{clearTimeout(_undoPushT.location);_undoPushT.location=setTimeout(()=>pushUndo(),1500);schedSave();renderLibrary();});
@@ -4989,11 +5022,11 @@ document.addEventListener('keydown',e=>{
 <div class="modal-bg" id="logExportModal">
   <div class="modal" style="max-width:520px">
     <h2 id="logExportTitle">Log</h2>
-    <p style="font-size:.78rem;color:var(--muted)" id="logExportNote">Copy or download the log as plain text.</p>
+    <p style="font-size:.78rem;color:var(--muted)" id="logExportNote">Copy or download the log as markdown.</p>
     <textarea id="logExportText" readonly style="font-family:'DM Sans',sans-serif;font-size:.82rem;line-height:1.65;min-height:200px;background:var(--off);border:var(--b);resize:vertical"></textarea>
     <div class="modal-row">
       <button class="modal-btn primary" onclick="copyLogText()">📋 copy</button>
-      <button class="modal-btn" onclick="downloadLogText()">↓ download .txt</button>
+      <button class="modal-btn" onclick="downloadLogText()">↓ download .md</button>
       <button class="modal-btn" onclick="closeModal('logExportModal')">close</button>
     </div>
   </div>
@@ -5095,7 +5128,7 @@ document.addEventListener('keydown',e=>{
 <div class="modal-bg" id="multiLogModal">
   <div class="modal" style="max-width:480px">
     <h2>Text export — multiple teas</h2>
-    <p style="font-size:.78rem;color:var(--muted)">Select the teas to export — tea notes and log entries as plain text.</p>
+    <p style="font-size:.78rem;color:var(--muted)">Select the teas to export — tea notes and log entries as markdown.</p>
     <div class="mlog-group" id="multiLogLibWrap">
       <div class="mlog-hd"><span>Library <span id="multiLogLibCount"></span></span><button class="lib-sort-btn" onclick="toggleMultiLogGroup('lib')" title="select / deselect all library teas">all / none</button></div>
       <div class="modal-list" id="multiLogList"></div>
