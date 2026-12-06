@@ -491,7 +491,11 @@ html.dark .btn-log{background:var(--black);color:var(--w)}
 .arch-item{cursor:default!important;opacity:.75;flex-direction:column;align-items:stretch;gap:.2rem}
 @media(hover:hover){.arch-item:hover{opacity:1;background:var(--off);border-color:var(--mid)}}
 .arch-item-main{display:flex;align-items:center;gap:.35rem;min-width:0}
-.arch-note-preview{font-size:.72rem;color:var(--muted);line-height:1.35;cursor:pointer;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;word-break:break-word}
+.arch-note-preview{font-size:.72rem;color:var(--muted);line-height:1.35;cursor:pointer;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;word-break:break-word;white-space:pre-wrap}
+/* the preview is markdown too (mdPreview): headings at the size of the text around them, a link only looks like one —
+   a tap anywhere opens the archive preview */
+.arch-note-preview .md-h1,.arch-note-preview .md-h2,.arch-note-preview .md-h3{font-size:1em;color:inherit;border:none;padding:0}
+.arch-note-preview a{pointer-events:none}
 @media(hover:hover){.arch-note-preview:hover{color:var(--dark)}}
 .log-flag{font-size:.62rem;color:var(--muted);font-family:'DM Mono',monospace;flex-shrink:0;white-space:nowrap}
 .lib-item.active .log-flag{color:var(--mid)}
@@ -1749,7 +1753,7 @@ function restoreArchFilters(){
 function updateArchNotePreview(id,notes){
   const box=document.querySelector(`.arch-item[data-id="${id}"] .arch-note-preview`);
   const t=(notes||'').trim();
-  if(box){box.textContent=t;box.style.display=t?'':'none';}
+  if(box){box.innerHTML=mdPreview(t);box.style.display=t?'':'none';}
 }
 // the archived teas the archive filters (category / seller / location) let through
 function archFilteredItems(){
@@ -1782,7 +1786,7 @@ function renderArchive(){
         <span class="arch-date" id="arch-date-${esc(e.id)}" onclick="startArchDateEdit(${jsArg(e.id)})" title="click to change archive date">${esc(e.archivedAt||'—')}</span>
         <button class="lib-item-del" style="opacity:.2" onclick="deleteFromArchive(${jsArg(e.id)})" title="permanently delete"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
       </div>
-      <div class="arch-note-preview" onclick="openArchPreview(${jsArg(e.id)})" title="edit notes"${notes?'':' style="display:none"'}>${esc(notes)}</div>
+      <div class="arch-note-preview md" onclick="openArchPreview(${jsArg(e.id)})" title="edit notes"${notes?'':' style="display:none"'}>${mdPreview(notes)}</div>
     </div>`;}).join('');
 }
 
@@ -3693,6 +3697,12 @@ function mdDisplay(s) {
   return parts.map((p, i) => p.block ? p.html
     : `<span class="md-ln" data-ln="${p.line}">${p.html}`
       + (parts[i + 1] && !parts[i + 1].block ? '\n' : '') + '</span>').join('');
+}
+
+// a short preview (archive list, clamped to 2 lines): the first lines formatted one by one — no blank lines,
+// no table block (a table row stays its text, the |---| divider is left out), so the clamp has plain lines to cut
+function mdPreview(s) {
+  return String(s || '').split('\n').filter(l => l.trim() && !MD_DIV_RE.test(l)).slice(0, 6).map(mdLine).join('\n');
 }
 
 // the fields: where the text lives and what to say while it is empty. The Notes tab keeps the textarea
