@@ -458,6 +458,11 @@ html.dark .btn-log{background:var(--black);color:var(--w)}
 .arch-item .lib-item-name{cursor:pointer}
 @media(hover:hover){.arch-item .lib-item-name:hover{text-decoration:underline}}
 .arch-controls{display:flex;align-items:center;gap:.3rem;flex-wrap:wrap;margin-bottom:.35rem}
+.arch-hd-right{display:flex;align-items:center;gap:.4rem}
+/* multi-tea text export modal — library + archive groups */
+.mlog-group{display:flex;flex-direction:column;gap:calc(.3rem/var(--pzc,1));flex-shrink:0}
+.mlog-hd{display:flex;align-items:center;justify-content:space-between;gap:.5rem;font-size:.8rem;color:var(--muted)}
+.mlog-info{margin-left:auto;font-size:.7rem;opacity:.55;white-space:nowrap}
 .arch-notes-ta{width:100%;box-sizing:border-box;flex:0 0 auto;min-height:70px;font-family:'DM Sans',sans-serif;font-size:.85rem;line-height:1.65;color:var(--black);background:var(--w);border:var(--b);border-radius:var(--r);padding:.55rem .7rem;outline:none;resize:none;overflow-y:hidden}
 .arch-log-ta{width:100%;box-sizing:border-box;flex:0 0 auto;min-height:52px;font-family:'DM Sans',sans-serif;font-size:.82rem;line-height:1.65;color:var(--black);background:var(--w);border:none;border-top:var(--b);outline:none;resize:none;overflow-y:hidden;padding:.45rem .65rem}
 /* template name modal */
@@ -621,7 +626,10 @@ html.dark .btn-log{background:var(--black);color:var(--w)}
     <div class="lib-section">
       <div class="lib-section-hd arch-section-hd" onclick="toggleArchiveSection()">
         <span>archive <span id="archiveCount" style="font-weight:400"></span></span>
-        <span id="archiveToggleIcon" style="font-size:.65rem">▼</span>
+        <span class="arch-hd-right">
+          <button id="archTextBtn" class="lib-sort-btn" style="display:none" onclick="event.stopPropagation();openMultiLogExport('arch')" title="export archived teas (notes + log) as plain text">↑ text</button>
+          <span id="archiveToggleIcon" style="font-size:.65rem">▼</span>
+        </span>
       </div>
       <div id="archiveControls" class="arch-controls" style="display:none">
         <select id="archCatFilter" class="lib-seller-filter" onchange="onArchFilterChange()" title="filter by category"></select>
@@ -1071,7 +1079,7 @@ html.dark .btn-log{background:var(--black);color:var(--w)}
       <div class="log-toolbar">
         <button class="btn-log" onclick="logSession()" title="log this session">✎</button>
         <button class="btn-log" onclick="exportLogText()" style="background:var(--w);color:var(--black);border:var(--bh)" title="export this tea log">↑</button>
-        <button class="btn-log" onclick="openMultiLogExport()" style="background:var(--w);color:var(--black);border:var(--bh)" title="export logs of multiple teas">↑+</button>
+        <button class="btn-log" onclick="openMultiLogExport('lib')" style="background:var(--w);color:var(--black);border:var(--bh)" title="export notes &amp; logs of multiple teas (library and archive) as plain text">↑+</button>
         <span class="log-count" id="logCount"></span>
       </div>
       <div class="log-list" id="logList"></div>
@@ -1624,20 +1632,25 @@ function updateArchNotePreview(id,notes){
   const t=(notes||'').trim();
   if(box){box.textContent=t;box.style.display=t?'':'none';}
 }
+// the archived teas the archive filters (category / seller / location) let through
+function archFilteredItems(){
+  const catFilter=(el('archCatFilter')?.value||'');
+  const sellerFilter=(el('archSellerFilter')?.value||'');
+  const locationFilter=(el('archLocationFilter')?.value||'');
+  return archive.filter(e=>tagMatch(e.data?.teaCategory,catFilter)&&tagMatch(e.data?.seller,sellerFilter)&&tagMatch(e.data?.location,locationFilter));
+}
 function renderArchive(){
   renderFavourites();   // archived teas are listed in the favourites section too — refresh it on every archive change (incl. the empty-archive early return below)
   renderSellers();      // …and they count towards the seller tea lists
   const count=archive.length;
   el('archiveCount').textContent=count?'('+count+')':'';
+  const tb=el('archTextBtn');if(tb)tb.style.display=archive.some(teaHasText)?'':'none';
   const list=el('archiveList');
   const ac=el('archiveControls');
   if(!count){list.innerHTML='<div class="tpl-empty">Archive is empty.</div>';if(ac)ac.style.display='none';return;}
   updateArchiveFilter();
   updateArchControlsVisibility();
-  const catFilter=(el('archCatFilter')?.value||'');
-  const sellerFilter=(el('archSellerFilter')?.value||'');
-  const locationFilter=(el('archLocationFilter')?.value||'');
-  const items=archive.filter(e=>tagMatch(e.data?.teaCategory,catFilter)&&tagMatch(e.data?.seller,sellerFilter)&&tagMatch(e.data?.location,locationFilter));
+  const items=archFilteredItems();
   if(!items.length){list.innerHTML='<div class="tpl-empty">No archived teas match the filter.</div>';return;}
   list.innerHTML=items.map(e=>{
     const notes=(e.data?.notes||'').trim();
@@ -1740,7 +1753,7 @@ function exportArchLogText(){
   const teaName=entry.name||'tea';
   el('logExportTitle').textContent='Log — '+teaName;
   el('logExportNote').textContent=logs.length+' entries · archived'+(entry.archivedAt?' '+entry.archivedAt:'');
-  el('logExportText').value=buildLogSection(teaName,entry.data?.notes,logs);
+  el('logExportText').value=buildLogSection(teaName,entry.data?.notes,logs,40,archSubLine(entry));
   logExportFname=teaName;
   el('logExportModal').classList.add('open');   // opens on top of the archive preview; closing it returns there
 }
@@ -3573,13 +3586,16 @@ function renderTemplates(){
 
 /* ── LOG TEXT EXPORT ─── */
 // shared plain-text builder for one tea's log (general notes + entries) — used by single, multi and archive export
-function buildLogSection(name,generalNotes,logs,w=40){
+// sub = optional line under the title (archived teas: "archived <date>")
+function buildLogSection(name,generalNotes,logs,w=40,sub=''){
   const lines=[];
+  logs=logs||[];
   lines.push('LOG — '+(name||'tea').toUpperCase());
+  if(sub)lines.push(sub);
   lines.push('='.repeat(w));
   const gn=(generalNotes||'').trim();
-  if(gn){lines.push('');lines.push(gn);lines.push('-'.repeat(w));}
-  (logs||[]).forEach((e,i)=>{
+  if(gn){lines.push('');lines.push(gn);if(logs.length)lines.push('-'.repeat(w));}
+  logs.forEach((e,i)=>{
     lines.push('');
     lines.push('['+e.date+']');
     lines.push(e.setup||'');
@@ -3623,46 +3639,74 @@ function downloadLogText(){
   }catch(e){showSave('download error');}
 }
 
-/* ── MULTI-TEA LOG TEXT EXPORT ─── */
-let multiLogSelected=new Set();
-
-function openMultiLogExport(){
-  // Only show teas that have at least one log entry
-  const withLogs=library.filter(e=>e.logs&&e.logs.length>0);
-  if(!withLogs.length){
-    customAlert('No tea has any log entries.');return;
-  }
-  multiLogSelected=new Set(withLogs.map(e=>e.id));
-  el('multiLogNote').textContent=withLogs.length+' teas with entries';
-  el('multiLogList').innerHTML=withLogs.map(e=>`
-    <label class="modal-item sel" id="mli-${esc(e.id)}">
-      <input type="checkbox" checked onchange="toggleMultiLog(${jsArg(e.id)},this.checked)" />
+/* ── MULTI-TEA TEXT EXPORT (library + archive) ─── */
+// a tea has something to export as text: log entries or general notes
+function teaHasText(e){return !!((e.logs&&e.logs.length)||(e.data?.notes||'').trim());}
+function archSubLine(e){return 'archived'+(e.archivedAt?' '+e.archivedAt:'');}
+let multiLogSelected=new Set(),multiLogArchSelected=new Set();
+const mlogSet=kind=>kind==='arch'?multiLogArchSelected:multiLogSelected;
+const mlogPref=kind=>kind==='arch'?'mla-':'mli-';
+const mlogSrc=kind=>(kind==='arch'?archive:library).filter(teaHasText);
+function mlogItemHtml(kind,e,on){
+  const n=(e.logs||[]).length;
+  const info=(n?n+' '+(n===1?'entry':'entries'):'notes only')+(kind==='arch'&&e.archivedAt?' · '+esc(e.archivedAt):'');
+  return `
+    <label class="modal-item${on?' sel':''}" id="${mlogPref(kind)}${esc(e.id)}">
+      <input type="checkbox"${on?' checked':''} onchange="toggleMultiLog(${jsArg(kind)},${jsArg(e.id)},this.checked)" />
       ${esc(e.name)}
-      <span style="font-size:.7rem;opacity:.55;margin-left:.3rem">${e.logs.length} ${e.logs.length===1?'entry':e.logs.length<5?'entries':'entries'}</span>
-    </label>`).join('');
+      <span class="mlog-info">${info}</span>
+    </label>`;
+}
+// scope = where it was opened from: 'lib' (log pane ↑+) preselects the library teas,
+// 'arch' (archive section ↑ text) the archived teas — only those the archive filter shows, when the section is open
+function openMultiLogExport(scope='lib'){
+  const lib=mlogSrc('lib'),arc=mlogSrc('arch');
+  if(!lib.length&&!arc.length){customAlert('No tea has any notes or log entries.');return;}
+  const shown=new Set((archiveOpen?archFilteredItems():archive).map(e=>e.id));
+  multiLogSelected=new Set(scope==='lib'?lib.map(e=>e.id):[]);
+  multiLogArchSelected=new Set(scope==='arch'?arc.filter(e=>shown.has(e.id)).map(e=>e.id):[]);
+  const libW=el('multiLogLibWrap'),arcW=el('multiLogArchWrap');
+  if(scope==='arch')libW.before(arcW);else arcW.before(libW);   // the group it was opened from goes first
+  libW.style.display=lib.length?'':'none';
+  arcW.style.display=arc.length?'':'none';
+  el('multiLogLibCount').textContent='('+lib.length+')';
+  el('multiLogArchCount').textContent='('+arc.length+')';
+  el('multiLogList').innerHTML=lib.map(e=>mlogItemHtml('lib',e,multiLogSelected.has(e.id))).join('');
+  el('multiLogArchList').innerHTML=arc.map(e=>mlogItemHtml('arch',e,multiLogArchSelected.has(e.id))).join('');
   el('multiLogModal').classList.add('open');
 }
 
-function toggleMultiLog(id,on){
-  on?multiLogSelected.add(id):multiLogSelected.delete(id);
-  el('mli-'+id)?.classList.toggle('sel',on);
+function toggleMultiLog(kind,id,on){
+  const s=mlogSet(kind);
+  on?s.add(id):s.delete(id);
+  el(mlogPref(kind)+id)?.classList.toggle('sel',on);
 }
-
-function toggleAllMultiLog(){
-  // anything unchecked → select all, otherwise deselect all
-  const withLogs=library.filter(e=>e.logs&&e.logs.length);
-  const on=withLogs.some(e=>!multiLogSelected.has(e.id));
-  withLogs.forEach(e=>{
-    on?multiLogSelected.add(e.id):multiLogSelected.delete(e.id);
-    const li=el('mli-'+e.id);
+function setMultiLogGroup(kind,on){
+  const s=mlogSet(kind);
+  mlogSrc(kind).forEach(e=>{
+    on?s.add(e.id):s.delete(e.id);
+    const li=el(mlogPref(kind)+e.id);
     if(li){li.classList.toggle('sel',on);const cb=li.querySelector('input');if(cb)cb.checked=on;}
   });
 }
+// anything unchecked → select all, otherwise deselect all
+function toggleMultiLogGroup(kind){
+  setMultiLogGroup(kind,mlogSrc(kind).some(e=>!mlogSet(kind).has(e.id)));
+}
+function toggleAllMultiLog(){
+  const on=['lib','arch'].some(k=>mlogSrc(k).some(e=>!mlogSet(k).has(e.id)));
+  setMultiLogGroup('lib',on);setMultiLogGroup('arch',on);
+}
 
 function generateMultiLog(){
-  const entries=library.filter(e=>multiLogSelected.has(e.id)&&e.logs&&e.logs.length);
+  const lib=mlogSrc('lib').filter(e=>multiLogSelected.has(e.id));
+  const arc=mlogSrc('arch').filter(e=>multiLogArchSelected.has(e.id));
+  const entries=[...lib,...arc];
   if(!entries.length){customAlert('Nothing is selected.');return;}
-  const text=entries.map(tea=>buildLogSection(tea.name,tea.data?.notes,tea.logs,42)).join('\n\n'+'#'.repeat(42)+'\n\n');
+  const text=[
+    ...lib.map(tea=>buildLogSection(tea.name,tea.data?.notes,tea.logs,42)),
+    ...arc.map(tea=>buildLogSection(tea.name,tea.data?.notes,tea.logs,42,archSubLine(tea)))
+  ].join('\n\n'+'#'.repeat(42)+'\n\n');
   // reuse the single log export modal for display
   closeModal('multiLogModal');
   const title=entries.length===1?'Log — '+entries[0].name:'Log — '+entries.length+' teas';
@@ -4414,9 +4458,16 @@ document.addEventListener('keydown',e=>{
 <!-- Multi-tea log export modal -->
 <div class="modal-bg" id="multiLogModal">
   <div class="modal" style="max-width:480px">
-    <h2>Log export — multiple teas</h2>
-    <p style="font-size:.78rem;color:var(--muted)" id="multiLogNote">Select the teas whose log you want to export.</p>
-    <div class="modal-list" id="multiLogList"></div>
+    <h2>Text export — multiple teas</h2>
+    <p style="font-size:.78rem;color:var(--muted)">Select the teas to export — general notes and log entries as plain text.</p>
+    <div class="mlog-group" id="multiLogLibWrap">
+      <div class="mlog-hd"><span>Library <span id="multiLogLibCount"></span></span><button class="lib-sort-btn" onclick="toggleMultiLogGroup('lib')" title="select / deselect all library teas">all / none</button></div>
+      <div class="modal-list" id="multiLogList"></div>
+    </div>
+    <div class="mlog-group" id="multiLogArchWrap">
+      <div class="mlog-hd"><span>Archive <span id="multiLogArchCount"></span></span><button class="lib-sort-btn" onclick="toggleMultiLogGroup('arch')" title="select / deselect all archived teas">all / none</button></div>
+      <div class="modal-list" id="multiLogArchList"></div>
+    </div>
     <div class="modal-row" style="margin-top:.4rem">
       <button class="modal-btn" onclick="toggleAllMultiLog()">select/deselect all</button>
       <button class="modal-btn" onclick="closeModal('multiLogModal')">cancel</button>
