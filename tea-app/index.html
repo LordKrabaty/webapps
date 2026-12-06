@@ -1875,7 +1875,7 @@ function exportArchLogText(){
   const teaName=entry.name||'tea';
   el('logExportTitle').textContent='Log — '+teaName;
   el('logExportNote').textContent=logs.length+' entries · archived'+(entry.archivedAt?' '+entry.archivedAt:'');
-  el('logExportText').value=buildLogSection(teaName,entry.data?.notes,logs,archSubLine(entry));
+  el('logExportText').value=buildLogSection(teaName,entry.data,logs,archSubLine(entry));
   logExportFname=teaName;
   el('logExportModal').classList.add('open');   // opens on top of the archive preview; closing it returns there
 }
@@ -3281,24 +3281,46 @@ function getNewLogsForMerge(existing,imp){
   return(imp.logs||[]).filter(l=>!existingLogIds.has(l.id));
 }
 
+// what a merge with "overwrite tea setup" would change — it spreads the imported data over ours, so a key the
+// import does not carry stays as it is and is left out of the diff
 function buildSettingsDiff(ed,id_data){
   const diffs=[];
+  const has=k=>!!id_data&&typeof id_data==='object'&&k in id_data;
   [{key:'temp',label:'temperature',fmt:v=>v+'°C'},{key:'vesselType',label:'vessel type'},{key:'vesselMl',label:'vessel ml',fmt:v=>v+' ml'},
    {key:'teaAmount',label:'amount',fmt:v=>v+'g'},{key:'teaAmountTsp',label:'tsp'},{key:'teaCategory',label:'category'},
    {key:'seller',label:'seller',eq:tagsEq},{key:'location',label:'location',eq:tagsEq},
    {key:'rinseSec',label:'rinse',fmt:v=>v+'s'},{key:'rinseTemp',label:'rinse temp',fmt:v=>v+'°C'}
   ].forEach(f=>{
+    if(!has(f.key))return;
     const eV=String(ed?.[f.key]||'');const iV=String(id_data?.[f.key]||'');
     const same=f.eq?f.eq(ed?.[f.key],id_data?.[f.key]):eV===iV;
     if(!same){const fmt=f.fmt||(v=>v||'—');diffs.push({label:f.label,oldVal:fmt(ed?.[f.key]),newVal:fmt(id_data?.[f.key])});}
   });
-  const eS=(ed?.steeps||[]).length;const iS=(id_data?.steeps||[]).length;
-  if(eS!==iS)diffs.push({label:'steeps',oldVal:eS+'×',newVal:iS+'×'});
-  const ckLabels={chkWarm:'warm',chkRinse:'rinse',chkSieve:'sieve',chkCover:'cover',chkThermometer:'thermometer'};
-  Object.entries(ckLabels).forEach(([ck,cl])=>{
-    const eV=!!(ed?.checks?.[ck]);const iV=!!(id_data?.checks?.[ck]);
-    if(eV!==iV)diffs.push({label:cl,oldVal:eV?'✓':'✗',newVal:iV?'✓':'✗'});
-  });
+  // steeps one by one (time + temperature): a JSON that only changes the times must not read as "identical"
+  if(has('steeps')&&Array.isArray(id_data.steeps)){
+    const eSt=Array.isArray(ed?.steeps)?ed.steeps:[],iSt=id_data.steeps;
+    const stF=st=>st?String(st.sec??'')+'s'+(st.temp?' / '+st.temp+'°C':''):'—';
+    for(let i=0;i<Math.max(eSt.length,iSt.length);i++){
+      const a=eSt[i],b=iSt[i];
+      const same=!!a&&!!b&&String(a.sec??'')===String(b.sec??'')&&String(a.temp||'')===String(b.temp||'');
+      if(!same)diffs.push({label:'steep '+(i+1),oldVal:stF(a),newVal:stF(b)});
+    }
+  }
+  // cooling stage (number of pours) — used while the thermometer is off
+  if(has('coolPours')){
+    const eC=+(ed?.coolPours||0)||0,iC=+(id_data.coolPours||0)||0;
+    const cF=n=>n>0?coolStageName(n):'—';
+    if(eC!==iC)diffs.push({label:'cooling',oldVal:cF(eC),newVal:cF(iC)});
+  }
+  // checks: the imported object replaces ours as a whole; a missing thermometer key means "on" (applySessionData)
+  if(has('checks')){
+    const ck=(c,k)=>k==='chkThermometer'?(c&&typeof c==='object'&&k in c?!!c[k]:true):!!(c&&c[k]);
+    const ckLabels={chkWarm:'warm',chkRinse:'rinse',chkSieve:'sieve',chkCover:'cover',chkThermometer:'thermometer'};
+    Object.entries(ckLabels).forEach(([k,cl])=>{
+      const eV=ck(ed?.checks,k),iV=ck(id_data.checks,k);
+      if(eV!==iV)diffs.push({label:cl,oldVal:eV?'✓':'✗',newVal:iV?'✓':'✗'});
+    });
+  }
   return diffs;
 }
 
@@ -3514,6 +3536,8 @@ function doImport(){
   const existingIds=new Set(library.map(x=>x.id));
   const toAdd=importData.filter(t=>importSelected.has(t.id));
   let added=0,merged=0;
+  // the tea open in the form before the import — a merge into it has to reach the form (see below)
+  const activeBefore=activeLibId?JSON.stringify((library.find(e=>e.id===activeLibId)||{}).data||null):null;
   toAdd.forEach(t=>{
     const action=importNameActions[t.id]||'add';
     const isMerge=(action==='merge'&&t._nameDup)||(action==='merge-pick'&&!!importMergeConfig[t.id]?.targetLibId);
@@ -3524,14 +3548,17 @@ function doImport(){
         const cfg=importMergeConfig[t.id];
         const allNewLogs=getNewLogsForMerge(existing,t);
         const logsToAdd=cfg?allNewLogs.filter(l=>cfg.logIds.has(l.id)):allNewLogs;
+        // newest first, like everywhere else — imported entries may be newer than ours
         existing.logs=[...(existing.logs||[]),...logsToAdd];
-        const _exNotes=existing.data?.notes||'';
+        if(logsToAdd.length)existing.logs.sort((a,b)=>logSortKey(b).localeCompare(logSortKey(a)));
+        if(!existing.data)existing.data={};
+        const _exNotes=existing.data.notes||'';
         if(cfg?.applySettings&&t.data)existing.data={...existing.data,...t.data};
         const _na=cfg?.notesAction||'keep-existing';
         const _impNotes=t.data?.notes||'';
         if(_na==='use-import')existing.data.notes=_impNotes;
         else if(_na==='merge-both')existing.data.notes=(_exNotes&&_impNotes)?_exNotes+'\n\n---\n\n'+_impNotes:_exNotes||_impNotes;
-        else existing.data.notes=_exNotes;
+        else existing.data.notes=_exNotes||_impNotes;   // keep current — with no notes of ours there is nothing to keep (the choice is not even offered then)
         if(t._idMatchRenamed&&cfg?.renameLib)existing.name=t.name;
         existing.mt=Date.now();
         merged++;
@@ -3546,6 +3573,15 @@ function doImport(){
     }
   });
   saveLibrary();renderLibrary();
+  // a merge into the tea open in the form: its data changed → reload the form from it. Otherwise the next
+  // schedSave() → updateLibraryEntry() writes the old form state (setup, notes) back over the merged data and
+  // stamps it newer, so the old version would win the sync too. Only log entries added → just the log pane
+  // (a reload would also stop a running timer).
+  if(activeLibId){
+    const cur=library.find(e=>e.id===activeLibId);
+    if(cur&&JSON.stringify(cur.data||null)!==activeBefore)refreshActiveFromLibrary();
+    else renderLog();
+  }
   closeModal('mergePreviewModal');closeModal('libPickModal');
   const existingTpls=new Set(templates.map(x=>x.id));
   const tplsToAdd=importTplData.filter(t=>importTplSelected.has(t.id)&&!existingTpls.has(t.id));
@@ -4233,11 +4269,16 @@ function renderTemplates(){
 // shared markdown builder for one tea: title, its notes, then the log entries — used by single, multi and
 // archive export. The notes / tasting notes are markdown already and go in as they are; the setup of an entry
 // is line-based text → a fenced block, so its lines survive in renderers that join single line breaks.
-// sub = optional line under the title (archived teas: "archived <date>")
-function buildLogSection(name,teaNotes,logs,sub=''){
+// d = the tea's data (notes, category, seller, location); sub = optional line under the title (archived teas:
+// "archived <date>"). Category / seller / location go out exactly as stored: whoever writes an import JSON from
+// this text can copy them as they are — a merge with "overwrite tea setup" replaces them as a whole.
+function buildLogSection(name,d,logs,sub=''){
+  d=d||{};
   const out=['# '+(String(name||'').trim()||'tea')];
   if(sub)out.push('','_'+sub+'_');
-  const gn=(teaNotes||'').trim();
+  const meta=[['category',d.teaCategory],['seller',d.seller],['location',d.location]].filter(([,v])=>String(v||'').trim());
+  if(meta.length)out.push('',...meta.map(([k,v])=>'- '+k+': '+String(v).trim()));
+  const gn=(d.notes||'').trim();
   if(gn)out.push('','## Notes','',gn);
   logs=logs||[];
   if(logs.length){
@@ -4260,7 +4301,7 @@ function exportLogText(){
   const teaName=el('teaName').value.trim()||'tea';
   el('logExportTitle').textContent='Log — '+teaName;
   el('logExportNote').textContent=logs.length+' entries';
-  el('logExportText').value=buildLogSection(teaName,el('mdSrc-notes').value,logs);
+  el('logExportText').value=buildLogSection(teaName,getSessionData(),logs);
   logExportFname=teaName;
   el('logExportModal').classList.add('open');
 }
@@ -4349,8 +4390,8 @@ function generateMultiLog(){
   const entries=[...lib,...arc];
   if(!entries.length){customAlert('Nothing is selected.');return;}
   const text=[
-    ...lib.map(tea=>buildLogSection(tea.name,tea.data?.notes,tea.logs)),
-    ...arc.map(tea=>buildLogSection(tea.name,tea.data?.notes,tea.logs,archSubLine(tea)))
+    ...lib.map(tea=>buildLogSection(tea.name,tea.data,tea.logs)),
+    ...arc.map(tea=>buildLogSection(tea.name,tea.data,tea.logs,archSubLine(tea)))
   ].join('\n\n---\n\n');
   // reuse the single log export modal for display
   closeModal('multiLogModal');
