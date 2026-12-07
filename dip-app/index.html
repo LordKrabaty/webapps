@@ -1036,6 +1036,7 @@ function duplicateSolution() {
   const av = activeVar();
   const s = clone(cur);
   s.id = uid(); s.name = (cur.name || 'untitled') + ' copy'; s.mt = Date.now();
+  const today = todayIso(); s.vars.forEach(v => { v.date = today; });   // a copy is dated the day it was made (as a new variant)
   library.push(normSolution(s)); saveLibrary();
   if (av) { activeVarMap[s.id] = av.id; saveActiveVarMap(); }   // variant ids are copied → the same variant stays shown
   loadSolution(s.id, true);

@@ -126,6 +126,7 @@ alt      { id, name, producer, card, status, conc, price, share, fF, fR, vp, not
 
 ## Varianty — pořadí a ★ in use
 
+- **Datum kopie** = den, kdy kopie vznikla (uživatel to chtěl 2026-12-07): nová varianta (`newVariant`) i všechny varianty duplikátu dipu (`duplicateSolution`) dostanou `todayIso()`, ne datum originálu.
 - **Pořadí** = pořadí v `solution.vars` (součást dipu: synchronizuje se, undo). Seznam v záložce Variants i čipy nad recepturou ho ukazují **obráceně** (`varListOrder()`; nová varianta se pushne → nahoře / vlevo). Přeskládání: drag & drop za grip v hlavičce karty (`moveVarTo`) nebo šipky ↑/↓ (`moveVar`).
 - **Sdílený drag & drop seznamů** `initListDnd(box, { grip, item, group?, onDrop(id, refId, after) })` — varianty (`#varsBody`) i dipy v knihovně (`#libList`); položky nesou `data-dnd="<id>"`. Stejný vzor jako složky (dotyk startuje hned z gripu, indikátor čárou, přesun až při puštění podle id, auto-scroll, nejbližší položka); puštění tahu nesmí „kliknout" na položku (capture `click` 400 ms po dropu). `movedCopy(arr, i, j, after)` = kopie s přesunutou položkou, `null` když by zůstala na místě. Složky receptury mají vlastní `initRowDnd` (zóny sekcí).
 
