@@ -363,6 +363,11 @@ html.dark input[type="date"]{color-scheme:dark}
 .rc-dv{font-family:'DM Mono',monospace;font-size:.66rem;color:var(--black);background:var(--w);border:1px solid var(--light);border-radius:3px;padding:0 .1rem;outline:none;cursor:pointer;max-width:8rem;vertical-align:baseline}
 .rc-dv:focus{outline:1.5px solid var(--black);outline-offset:0}
 .rc-open{font-family:'DM Sans',sans-serif;font-size:.66rem;color:var(--black);background:none;border:none;padding:0;cursor:pointer;text-decoration:underline dotted}
+/* "any of 3 alternatives" / "only Encord" — the variant's limit; a set limit reads bold */
+.rc-only{color:var(--muted)}
+.rc-only.on{color:var(--black);font-weight:600}
+.only-txt{display:flex;flex-direction:column;min-width:0}
+.only-meta{font-size:.7rem}
 .rc-act{display:flex;justify-content:flex-end;gap:.1rem}
 .ib{width:1.05rem;height:1.35rem;border:none;background:none;color:var(--muted);cursor:pointer;font-size:.78rem;line-height:1;padding:0;border-radius:3px;flex-shrink:0}
 @media(hover:hover){.ib:not(:disabled):hover{color:var(--black);background:var(--off)}}
@@ -450,6 +455,7 @@ html.dark input[type="date"]{color-scheme:dark}
 .lab-alt.diff{border:1.5px dashed var(--black);border-radius:var(--r);color:var(--black);font-weight:600}
 .lab-altc{font-size:.68rem;font-weight:600;color:var(--black);white-space:nowrap}
 .lab-altc:empty{display:none}
+.lab-only{font-size:.62rem;font-weight:600;color:var(--black);letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}
 /* the lab sheet is the operator's worksheet — its labels can be switched to Czech (EN / CZ in its title) */
 .lab-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
 .lab-lang{display:flex;gap:.2rem;flex-shrink:0}
@@ -780,7 +786,7 @@ html.dark input[type="date"]{color-scheme:dark}
 <div class="modal-bg" id="matModal">
   <div class="modal mat-modal">
     <div class="mat-top"><h2>Materials</h2><span class="head-btns"><span class="mat-count" id="matCount"></span><button class="chip help-btn" onclick="toggleHelp('mat',this)" title="how materials work" aria-expanded="false">?</button></span></div>
-    <p id="help-mat" style="display:none">Raw materials for the recipes. A material can hold several alternatives — approved ones and candidates still in lab or production testing (dashed). ● marks the one mixed in production now; its price and as-delivered concentration are what the recipes use. The Lab tab names it at every component and lets you pick another one for a weighing.</p>
+    <p id="help-mat" style="display:none">Raw materials for the recipes. A material can hold several alternatives — approved ones and candidates still in lab or production testing (dashed). ● marks the one mixed in production now; its price and as-delivered concentration are what the recipes use. The Lab tab names it at every component and lets you pick another one for a weighing. A variant can be limited to some alternatives — “any of N alternatives” under a component in the recipe: it then counts with the allowed one (price, Lab, System), even when production runs another.</p>
     <div class="mat-bar">
       <input type="text" id="matSearch" class="lib-search" placeholder="search…" oninput="renderMaterials()" autocomplete="off">
       <select id="altFilter" class="mat-filter" onchange="setAltFilter(this.value)" title="which alternatives to show — by their approval status (kept on this device)"></select>
@@ -788,6 +794,20 @@ html.dark input[type="date"]{color-scheme:dark}
     </div>
     <div class="mat-list" id="matList"></div>
     <div class="modal-row"><button class="modal-btn primary" onclick="closeModal('matModal')">done</button></div>
+  </div>
+</div>
+
+<!-- Mix only from: the alternatives of a material one variant may be mixed from -->
+<div class="modal-bg" id="onlyModal">
+  <div class="modal" style="max-width:440px">
+    <h2 id="onlyTitle">Mix only from</h2>
+    <p id="onlyText"></p>
+    <div class="modal-list" id="onlyList"></div>
+    <div class="modal-row">
+      <button class="modal-btn" onclick="saveOnly(true)" title="no limit — any alternative of the material, as production runs it">any alternative</button>
+      <button class="modal-btn" onclick="closeModal('onlyModal')">cancel</button>
+      <button class="modal-btn primary" onclick="saveOnly(false)">save</button>
+    </div>
   </div>
 </div>
 
@@ -1658,6 +1678,11 @@ function normRow(r) {
   const out = { ...r, id: numId(r.id), mat: refId(r.mat), nm: String(r.nm ?? ''), role: r.role || 'other', conc: numOrNull(r.conc), m: numOrNull(r.m) };
   if ('dip' in r) out.dip = refId(r.dip);   // nested dip: solution id + its variant id
   if ('dv' in r) out.dv = refId(r.dv);
+  // `only` = ids of the material's alternatives this variant may be mixed from — only when set (see rowOnly)
+  if ('only' in r) {
+    const ids = Array.isArray(r.only) ? [...new Set(r.only.map(refId).filter(x => x != null))] : [];
+    if (ids.length) out.only = ids; else delete out.only;
+  }
   return out;
 }
 function normSection(s) {
@@ -1766,10 +1791,25 @@ function newAltStatus() { return ALT_STATUS_NAME[altFilter] ? altFilter : altFil
 // concentration a material is mixed at (its default %chem in recipes) — with the alternative in production, or a given one
 function altWork(m, a) { if (!m) return null; if (m.role === 'water') return 0; if (m.work != null) return m.work; return a ? a.conc : null; }
 function matWork(m) { return altWork(m, actAlt(m)); }
+// "Mix only from": a variant may be limited to some alternatives of a material (row.only = their ids) — e.g. the product
+// it was approved with, while production (●) runs another one. null = any alternative; [] = limited, but none of the
+// allowed ones is in ⚗ materials any more (● is counted, with a warning).
+function rowOnly(r, m) {
+  if (!r || !m || !Array.isArray(r.only) || !r.only.length) return null;
+  return m.alts.filter(a => r.only.includes(a.id));
+}
+// the alternative a recipe row counts with (price, F / R share of a resin, VP monomer, the default product on the Lab
+// sheet): ● when the variant may use it, else the first allowed one in the material's order
+function rowAlt(r, m) {
+  const act = actAlt(m), ok = rowOnly(r, m);
+  return !ok || !ok.length || ok.includes(act) ? act : ok[0];
+}
+function rowWork(r, m) { return altWork(m, rowAlt(r, m)); }
 function waterPrice() { const a = actAlt(materials.find(m => m.role === 'water')); return a && a.price != null ? a.price : 0; }
-// € per kg of the material at `conc` % — pre-diluted with water from the as-delivered concentration of the active alternative
-function workPrice(m, conc) {
-  const a = actAlt(m); if (!a || a.price == null) return null;
+// € per kg of the material at `conc` % — pre-diluted with water from the as-delivered concentration of the alternative
+// (the one in production unless a recipe row says otherwise)
+function workPrice(m, conc, a = actAlt(m)) {
+  if (!a || a.price == null) return null;
   if (m.role === 'water' || !a.conc || conc == null || conc >= a.conc) return a.price;
   const f = conc / a.conc;
   return a.price * f + waterPrice() * (1 - f);
@@ -1779,7 +1819,7 @@ function rowName(r) {
   if (isDipRow(r)) { const n = nestedOf(r); return n ? (n.sol.name || 'untitled') + ' · ' + (n.v.name || '—') : (r.nm || '—'); }
   const m = matById(r.mat); return m ? (m.name || 'unnamed') : (r.nm || '—');
 }
-function concDiffers(r, m) { if (!m || m.role === 'water') return false; const d = matWork(m); return d != null && r.conc != null && Math.abs(d - r.conc) > 1e-9; }
+function concDiffers(r, m) { if (!m || m.role === 'water') return false; const d = rowWork(r, m); return d != null && r.conc != null && Math.abs(d - r.conc) > 1e-9; }
 
 // ── NESTED DIPS (another dip as a component, e.g. an RFL inside a pre-dip) ─
 // A row with `dip` (solution id) + `dv` (its variant id) instead of `mat`. Its %chem is the solid of that variant
@@ -1861,7 +1901,7 @@ function calcVariant(v, stack) {
   list.forEach(({ s, kind, r, mat, role, m, dry, nc, conc }) => {
     if (kind === 'rf') c.sumRF += m; else if (kind === 'latex') c.sumL += m; else c.sumAdd += m;
     if (role === 'resin') {
-      const a = actAlt(mat), fF = a && a.fF != null ? a.fF : RESIN_F, fR = a && a.fR != null ? a.fR : RESIN_R;
+      const a = rowAlt(r, mat), fF = a && a.fF != null ? a.fF : RESIN_F, fR = a && a.fR != null ? a.fR : RESIN_R;
       c.rfDry += dry; c.nF += dry * fF / 100 / MW.F; c.nR += dry * fR / 100 / MW.R;
     }
     if (role === 'formaldehyde') { c.rfDry += dry; c.nF += dry / MW.F; }
@@ -1880,10 +1920,10 @@ function calcVariant(v, stack) {
       c.epDry += f * nc.epDry; c.ikDry += f * nc.ikDry; c.waxDry += f * nc.waxDry;
       c.lDry += kind === 'latex' ? dry - f * (nc.nh3 + nc.waxDry) : f * nc.lDry;
     } else if (kind === 'latex' && role !== 'ammonia' && role !== 'wax') c.lDry += dry;   // L = rubber: wax is never latex (phr = per hundred rubber)
-    if (role === 'latex-vp') { c.vpDry += dry; const a = actAlt(mat); if (a && a.vp != null) c.vpMon += dry * a.vp / 100; else if (dry > 0) c.vpMonOk = false; }
+    if (role === 'latex-vp') { c.vpDry += dry; const a = rowAlt(r, mat); if (a && a.vp != null) c.vpMon += dry * a.vp / 100; else if (dry > 0) c.vpMonOk = false; }
     if (role === 'latex-sbr') c.sbrDry += dry;
     if (role === 'latex-nr') c.nrDry += dry;
-    const p = role === 'dip' ? (nc ? nc.price : null) : mat ? workPrice(mat, role === 'water' ? null : r.conc) : null;
+    const p = role === 'dip' ? (nc ? nc.price : null) : mat ? workPrice(mat, role === 'water' ? null : r.conc, rowAlt(r, mat)) : null;
     const pr = p == null ? null : (c.total > 0 ? p * m / c.total : 0);
     const sc = c.secs[s.id] || (c.secs[s.id] = { m: 0, dry: 0, price: 0, priceOk: true });
     sc.m += m; sc.dry += dry;
@@ -1953,6 +1993,7 @@ function varDiff(a, b) {
     if (!o) { out.push('+ ' + label(x, B) + ' ' + fmt(+x.r.m || 0, 1) + ' g'); return; }
     const nested = isDipRow(o.r) || isDipRow(x.r);
     if (o.r.mat !== x.r.mat || o.r.dip !== x.r.dip || (nested && o.r.dv !== x.r.dv)) out.push(label(o, A) + ' → ' + label(x, B));
+    if (!nested && o.r.mat === x.r.mat) { const ta = onlyText(o.r), tb = onlyText(x.r); if (ta !== tb) out.push(label(x, B) + ' ' + ta + ' → ' + tb); }
     if (fmt(+o.r.m || 0, 1) !== fmt(+x.r.m || 0, 1)) out.push(label(x, B) + ' ' + fmt(+o.r.m || 0, 1) + ' → ' + fmt(+x.r.m || 0, 1) + ' g');
     // a nested dip's %chem is its live solid — not a stored value to compare
     if (!nested && rowRole(x.r) !== 'water' && fmtNum(o.r.conc) !== fmtNum(x.r.conc)) out.push(label(x, B) + ' ' + (fmtNum(o.r.conc) || '?') + ' → ' + (fmtNum(x.r.conc) || '?') + '%');
@@ -2078,14 +2119,32 @@ function rowSubHtml(s, r) {
   if (isDipRow(r)) return dipSubHtml(s, r);
   const m = matById(r.mat), parts = [];
   if (m) {
-    const a = actAlt(m);
-    if (a && a.name && a.name !== m.name) parts.push(esc(a.name));
-    if (a && !altApproved(a)) parts.push(esc(altStatusName(a)));   // production runs a candidate that is not approved yet
-    if (m.alts.length > 1) parts.push(m.alts.length + ' alternatives');
-    if (concDiffers(r, m)) parts.push('<b>≠ material ' + fmtNum(matWork(m)) + '%</b>');
+    const a = rowAlt(r, m), act = actAlt(m), ok = rowOnly(r, m);
+    // the product the row counts with — a single allowed one is named by the "only" button instead (then it goes first)
+    const one = ok && ok.length === 1, btn = ok || m.alts.length > 1 ? onlyBtnHtml(s, r, m, ok) : '';
+    if (one) parts.push(btn);
+    else if (a && a.name && a.name !== m.name) parts.push(esc(a.name));
+    if (a && !altApproved(a)) parts.push(esc(altStatusName(a)));   // a candidate that is not approved yet (in production, or the allowed one)
+    if (btn && !one) parts.push(btn);
+    if (ok && ok.length && !ok.includes(act)) parts.push('<b>not ● ' + esc(altLabel(act)) + '</b>');
+    if (ok && !ok.length) parts.push('<b>the allowed alternatives were removed — ● counted</b>');
+    if (concDiffers(r, m)) parts.push('<b>≠ material ' + fmtNum(rowWork(r, m)) + '%</b>');
     if (m.role !== 'water' && (!a || a.price == null)) parts.push('no price');
   } else if (r.mat != null) parts.push('material deleted');
   return parts.join(' · ');
+}
+// "any of 3 alternatives" / "only Encord 106" under a component — opens the picker (a click elsewhere on the line opens
+// the material)
+function onlyBtnHtml(s, r, m, ok) {
+  const t = ok ? (ok.length ? 'only ' + ok.map(altLabel).join(', ') : 'only (removed)') : 'any of ' + m.alts.length + ' alternatives';
+  const tip = ok ? 'this variant may be mixed only from ' + (ok.length ? ok.map(altLabel).join(', ') : 'alternatives that are no longer in ⚗ materials') + ' — click to change'
+    : 'this variant may be mixed from any alternative — click to allow only some (e.g. the product it was approved with, even when production runs another one)';
+  return `<button class="rc-open rc-only${ok ? ' on' : ''}" onclick="event.stopPropagation();openOnly(${jsArg(s.id)},${jsArg(r.id)})" title="${esc(tip)}">${esc(t)}</button>`;
+}
+// the limit of a row in words — the variant diff ("Latex VP any alternative → only Encord 106")
+function onlyText(r) {
+  const ok = rowOnly(r, matById(r.mat));
+  return ok ? (ok.length ? 'only ' + ok.map(altLabel).join(', ') : 'only (removed alternatives)') : 'any alternative';
 }
 // % in dip / % in solid / % wet are typeable too — applied on Enter or when the field is left (see onRowPct)
 const PCT_TIP = { dip: '% in dip', solid: '% in solid', wet: '% wet' };
@@ -2095,7 +2154,7 @@ function pctIn(s, r, kind, suf) {
 }
 function rowHtml(s, r, i) {
   const m = matById(r.mat), water = rowRole(r) === 'water', last = i === s.rows.length - 1, nested = isDipRow(r);
-  const def = m ? matWork(m) : null;
+  const def = m ? rowWork(r, m) : null;
   const conc = water ? '<span class="num num-dash">—</span>'
     : nested ? `<span class="num num-link" id="k${esc(r.id)}" title="%chem = the solid of the nested dip (full-strength W100) — computed from its recipe"></span>`
     : `<input class="rc-in ed${concDiffers(r, m) ? ' diff' : ''}" inputmode="decimal" value="${esc(r.conc ?? '')}" oninput="onRowNum(${jsArg(s.id)},${jsArg(r.id)},'conc',this)" title="%chem — concentration as mixed${def != null ? ' (material: ' + fmtNum(def) + ' %)' : ''}" autocomplete="off">`;
@@ -2244,7 +2303,7 @@ const LAB_T = {
     helpTip: 'how the lab sheet works',
     copyTip: 'copy the sheet — for Excel (the sums are formulas) or as text; in the language of the sheet',
     copied: '⧉ lab sheet copied — paste into Excel or as text',
-    hint: 'The recipe (tab Parameters) is the full-strength W100 dip — production runs it and the price is W100. The lab line picks up more, so lab dips are diluted: every component × strength, the first water takes up the rest of the batch. A dip used as a component can go in already diluted (its W next to the name, prefilled from its own lab strength): it weighs more and brings water, so the first water is lower. A finished dip can also just be diluted with water — from W100, or stepwise from one already diluted (W90 → W85): it ends up with the same composition. After a material is the product it is weighed from — the alternative mixed in production now (● in ⚗ materials); another one can be picked for a weighing (dashed and bold = not the one in production; a candidate that is not approved yet says “lab testing” / “production testing”). It only names the product, the masses stay those of the recipe — “40 % ≠ %chem” says that product is mixed at another concentration than the recipe counts with. Name, strengths, batch, maturing, notes of the parts and alternatives changed on this sheet stay on this device only and do not change the recipe; the preparation notes are saved with the variant.',
+    hint: 'The recipe (tab Parameters) is the full-strength W100 dip — production runs it and the price is W100. The lab line picks up more, so lab dips are diluted: every component × strength, the first water takes up the rest of the batch. A dip used as a component can go in already diluted (its W next to the name, prefilled from its own lab strength): it weighs more and brings water, so the first water is lower. A finished dip can also just be diluted with water — from W100, or stepwise from one already diluted (W90 → W85): it ends up with the same composition. After a material is the product it is weighed from — the alternative mixed in production now (● in ⚗ materials); another one can be picked for a weighing (dashed and bold = not the one in production; a candidate that is not approved yet says “lab testing” / “production testing”). When the variant may be mixed only from some alternatives (the recipe: “only …” under the component), the allowed one is preset and “only” stands before it; the others say “not for this variant”. It only names the product, the masses stay those of the recipe — “40 % ≠ %chem” says that product is mixed at another concentration than the recipe counts with. Name, strengths, batch, maturing, notes of the parts and alternatives changed on this sheet stay on this device only and do not change the recipe; the preparation notes are saved with the variant.',
     errNoMass: 'The recipe has no mass yet.',
     errNoWater: 'Diluting needs a water row in the recipe — the first water takes up the dilution.',
     errNestWater: 'A diluted dip brings its own water — the recipe needs a water row to take it up. Or set that dip to W100.',
@@ -2256,6 +2315,9 @@ const LAB_T = {
     altOnly: 'the product this is weighed from — the only alternative of this material. Click to edit the material.',
     altOther: 'NOT the alternative mixed in production now (● {0}) — picked for this weighing only; choose ● to go back.',
     altDef: 'the product this is weighed from — ● = mixed in production now. Another alternative can be picked for this weighing (dashed = changed); one that is not approved yet says so.',
+    onlyTag: 'only', onlyTip: 'this variant may be mixed only from: {0}.', notAllowed: 'not for this variant',
+    onlyGone: 'The alternatives this variant was limited to are no longer in the materials — ● is used.',
+    altOtherLim: 'NOT the product this variant is mixed from ({0}) — picked for this weighing only; choose it to go back.',
     card: 'card ', unnamed: 'unnamed', st_lab: 'lab testing', st_prod: 'production testing'
   },
   cs: {
@@ -2292,7 +2354,7 @@ const LAB_T = {
     helpTip: 'jak list funguje',
     copyTip: 'zkopírovat list — do Excelu (součty jsou vzorce) nebo jako text; v jazyce listu',
     copied: '⧉ list zkopírován — vlož do Excelu nebo jako text',
-    hint: 'Receptura (záložka Parameters) je dip plné síly W100 — tak jede provoz a k němu se počítá cena. Laboratorní linka nanáší víc, proto se laboratorní dipy ředí: každá složka × síla, první voda dorovná zbytek dávky. Dip použitý jako složka může jít do směsi už naředěný (jeho W vedle názvu, předvyplněné z jeho vlastní laboratorní síly): váží se ho víc a přináší vodu, takže první vody je méně. Hotový dip jde také jen naředit vodou — z W100, nebo postupně z už naředěného (W90 → W85): složení vyjde stejné. Za surovinou je produkt, ze kterého se váží — alternativa, která se teď míchá v provozu (● v ⚗ materials); pro navážku jde vybrat jinou (čárkovaně a tučně = není to ta provozní; kandidát, který ještě není schválený, má u sebe „laboratorní test“ / „provozní test“). Jen pojmenovává produkt, hmotnosti zůstávají podle receptury — „40 % ≠ %chem“ znamená, že se ten produkt míchá při jiné koncentraci, než s jakou počítá receptura. Název, síly, dávka, zrání, poznámky částí a alternativy změněné na tomto listu zůstávají jen na tomto zařízení a recepturu nemění; poznámky k přípravě se ukládají s variantou.',
+    hint: 'Receptura (záložka Parameters) je dip plné síly W100 — tak jede provoz a k němu se počítá cena. Laboratorní linka nanáší víc, proto se laboratorní dipy ředí: každá složka × síla, první voda dorovná zbytek dávky. Dip použitý jako složka může jít do směsi už naředěný (jeho W vedle názvu, předvyplněné z jeho vlastní laboratorní síly): váží se ho víc a přináší vodu, takže první vody je méně. Hotový dip jde také jen naředit vodou — z W100, nebo postupně z už naředěného (W90 → W85): složení vyjde stejné. Za surovinou je produkt, ze kterého se váží — alternativa, která se teď míchá v provozu (● v ⚗ materials); pro navážku jde vybrat jinou (čárkovaně a tučně = není to ta provozní; kandidát, který ještě není schválený, má u sebe „laboratorní test“ / „provozní test“). Když se varianta smí míchat jen z některých alternativ (receptura: „only …“ pod složkou), je předvybraná ta povolená a před ní stojí „jen“; ostatní mají u sebe „ne pro tuto variantu“. Jen pojmenovává produkt, hmotnosti zůstávají podle receptury — „40 % ≠ %chem“ znamená, že se ten produkt míchá při jiné koncentraci, než s jakou počítá receptura. Název, síly, dávka, zrání, poznámky částí a alternativy změněné na tomto listu zůstávají jen na tomto zařízení a recepturu nemění; poznámky k přípravě se ukládají s variantou.',
     errNoMass: 'Receptura zatím nemá žádnou hmotnost.',
     errNoWater: 'K ředění je v receptuře potřeba řádek s vodou — ředění bere první voda.',
     errNestWater: 'Naředěný dip přináší vlastní vodu — receptura potřebuje řádek s vodou, který ji vyrovná. Nebo nastav ten dip na W100.',
@@ -2304,6 +2366,9 @@ const LAB_T = {
     altOnly: 'produkt, ze kterého se váží — jediná alternativa této suroviny. Klikem se otevře surovina.',
     altOther: 'NENÍ to alternativa, která se teď míchá v provozu (● {0}) — vybraná jen pro tuto navážku; zpět se vrátíš výběrem ●.',
     altDef: 'produkt, ze kterého se váží — ● = teď se míchá v provozu. Pro tuto navážku jde vybrat jinou alternativu (čárkovaně = změněno); u té, která ještě není schválená, je to napsáno.',
+    onlyTag: 'jen', onlyTip: 'tato varianta se smí míchat jen z: {0}.', notAllowed: 'ne pro tuto variantu',
+    onlyGone: 'Alternativy, na které byla varianta omezená, už v surovinách nejsou — použije se ●.',
+    altOtherLim: 'NENÍ to produkt, ze kterého se tato varianta míchá ({0}) — vybraný jen pro tuto navážku; zpět se vrátíš jeho výběrem.',
     card: 'karta ', unnamed: 'bez názvu', st_lab: 'laboratorní test', st_prod: 'provozní test'
   }
 };
@@ -2422,33 +2487,44 @@ function labAltLabel(a) {
   const s = altStatus(a);
   return labAltName(a) + (s === 'approved' ? '' : ' · ' + (LAB_T.en['st_' + s] ? lt('st_' + s) : altStatusName(a)));
 }
+// A variant limited to some alternatives ("mix only from", rowOnly) is weighed from the one it counts with (rowAlt) —
+// the preset is that one instead of ●, the sheet says "only" before it and the other alternatives "not for this variant".
 function labAltOver(r, m) {
-  const o = labViewOf().alt, id = o ? o[r.id] : null, act = actAlt(m);
-  return id != null && act && id !== act.id ? (m.alts.find(a => a.id === id) || null) : null;
+  const o = labViewOf().alt, id = o ? o[r.id] : null, def = rowAlt(r, m);
+  return id != null && def && id !== def.id ? (m.alts.find(a => a.id === id) || null) : null;
 }
-function labAlt(r, m) { return labAltOver(r, m) || actAlt(m); }
+function labAlt(r, m) { return labAltOver(r, m) || rowAlt(r, m); }
+// the limit, when it leaves something out ([] when the allowed ones were removed — then nothing is limited)
+function labOnly(r, m) { const ok = rowOnly(r, m); return ok && ok.length && m.alts.length > 1 ? ok : null; }
+function labAltText(r, m, x) {   // an alternative on the sheet: its name, status, and whether this variant may use it
+  const ok = labOnly(r, m);
+  return labAltLabel(x) + (ok && !ok.includes(x) ? ' · ' + lt('notAllowed') : '');
+}
 function labAltFlag(r, m) {
   if (!m || m.role === 'water') return '';
   const d = altWork(m, labAlt(r, m));
   return d != null && r.conc != null && Math.abs(d - r.conc) > 1e-9 ? fmtNum(d) + ' % ≠ %chem' : '';
 }
 function labAltTip(r, m) {
-  const a = labAlt(r, m), act = actAlt(m);
+  const a = labAlt(r, m), act = actAlt(m), def = rowAlt(r, m), ok = rowOnly(r, m), lim = labOnly(r, m);
   const info = a ? [a.producer.trim(), a.card.trim() ? lt('card') + a.card.trim() : '', a.note.trim()].filter(Boolean).join(' · ') : '';
-  return (info ? info + ' — ' : '') + (m.alts.length < 2 ? lt('altOnly') : labAltOver(r, m) ? lt('altOther', labAltName(act)) : lt('altDef'));
+  const only = lim ? lt('onlyTip', lim.map(labAltName).join(', ')) + ' ' : ok && !ok.length ? lt('onlyGone') + ' ' : '';
+  return (info ? info + ' — ' : '') + only + (m.alts.length < 2 ? lt('altOnly')
+    : labAltOver(r, m) ? (def === act ? lt('altOther', labAltName(act)) : lt('altOtherLim', labAltName(def))) : lt('altDef'));
 }
 function onLabAlt(rid, sel) {
-  const r = labRowById(rid), m = r && matById(r.mat), act = actAlt(m); if (!act) return;
+  const r = labRowById(rid), m = r && matById(r.mat), def = r && rowAlt(r, m); if (!def) return;
   const id = +sel.value, o = { ...(labViewOf().alt || {}) };
-  if (id !== act.id && m.alts.some(a => a.id === id)) o[rid] = id; else delete o[rid];
+  if (id !== def.id && m.alts.some(a => a.id === id)) o[rid] = id; else delete o[rid];
   setLabView('alt', Object.keys(o).length ? o : null);
   updateCalc();
 }
 function labAltHtml(r, m) {
-  const a = labAlt(r, m), act = actAlt(m);
+  const a = labAlt(r, m), act = actAlt(m), lim = labOnly(r, m);
   if (m.alts.length > 1) {
-    return `<select class="lab-alt${labAltOver(r, m) ? ' diff' : ''}" id="la${esc(r.id)}" data-r="${esc(r.id)}" onchange="onLabAlt(${jsArg(r.id)},this)" title="${esc(labAltTip(r, m))}">`
-      + m.alts.map(x => `<option value="${esc(x.id)}"${x === a ? ' selected' : ''}>${x === act ? '● ' : ''}${esc(labAltLabel(x))}</option>`).join('') + '</select>';
+    return (lim ? `<span class="lab-only" title="${esc(lt('onlyTip', lim.map(labAltName).join(', ')))}">${esc(lt('onlyTag'))}</span>` : '')
+      + `<select class="lab-alt${labAltOver(r, m) ? ' diff' : ''}" id="la${esc(r.id)}" data-r="${esc(r.id)}" onchange="onLabAlt(${jsArg(r.id)},this)" title="${esc(labAltTip(r, m))}">`
+      + m.alts.map(x => `<option value="${esc(x.id)}"${x === a ? ' selected' : ''}>${x === act ? '● ' : ''}${esc(labAltText(r, m, x))}</option>`).join('') + '</select>';
   }
   // the only alternative: just its name, when it says more than the material's — or when it is not approved yet
   const nm = a ? (a.name.trim() || a.producer.trim()) : '', ok = !a || altApproved(a);
@@ -2612,7 +2688,7 @@ function labCopyName(r) {
   const m = matById(r.mat); if (!m) return rowName(r);
   // the product after the name, as the sheet shows it (labAltHtml) + the concentration flag
   const a = labAlt(r, m), ok = !a || altApproved(a), nm = a ? (a.name.trim() || a.producer.trim()) : '';
-  const prod = m.alts.length > 1 ? labAltLabel(a) : (nm && nm !== m.name.trim()) || !ok ? (ok ? nm : labAltLabel(a)) : '';
+  const prod = m.alts.length > 1 ? (labOnly(r, m) ? lt('onlyTag') + ' ' : '') + labAltText(r, m, a) : (nm && nm !== m.name.trim()) || !ok ? (ok ? nm : labAltLabel(a)) : '';
   const flag = labAltFlag(r, m);
   return rowName(r) + (prod ? ' · ' + prod : '') + (flag ? ' (' + flag + ')' : '');
 }
@@ -2784,12 +2860,27 @@ function sysAlt(m) {
   if (s) return { a: s, assumed: false };
   return { a: actAlt(m), assumed: m.alts.length > 1 };
 }
+// the product of one recipe row in the system: ★ — unless the variant may be mixed only from other alternatives
+// ("mix only from", rowOnly): then the only allowed one, or with several the one the row counts with (rowAlt)
+function sysRowAlt(r, m) {
+  const ok = rowOnly(r, m);
+  if (!ok || !ok.length) return sysAlt(m);
+  const s = m.alts.find(a => a.id === m.sys);
+  if (s && ok.includes(s)) return { a: s, assumed: false };
+  if (!s && ok.length > 1 && ok.includes(actAlt(m))) return { a: actAlt(m), assumed: true };   // no ★, ● allowed → ● as usual
+  return { a: ok.length === 1 ? ok[0] : rowAlt(r, m), assumed: false, notStar: !!s, picked: ok.length > 1 };
+}
 function fmtSys(u) { const a = Math.abs(u); return (u < 0 ? '-' : '') + Math.floor(a / SYS_U) + '.' + String(a % SYS_U).padStart(6, '0'); }
 function sysCalc(v) {
   const items = new Map(), notes = new Set(), T = sumMass(v);
-  const item = (key, mat, nm) => {
+  // one item per material and product — a variant limited to another product than ★ ("mix only from") gets its own line
+  const item = (key, mat, nm, sa) => {
+    sa = sa || sysAlt(mat);
     let it = items.get(key);
-    if (!it) { const sa = sysAlt(mat); it = { key, mat, alt: sa.a, assumed: sa.assumed, nm, m: 0, q: 0, line: false, flags: new Set() }; items.set(key, it); }
+    if (!it) { it = { key, mat, alt: sa.a, assumed: false, nm, m: 0, q: 0, line: false, flags: new Set() }; items.set(key, it); }
+    if (sa.assumed) it.assumed = true;
+    if (sa.notStar) it.flags.add('notStar');
+    if (sa.picked) it.flags.add('picked');
     return it;
   };
   if (!(T > 0)) return { err: 'The recipe has no mass yet.', rows: [], notes: [] };
@@ -2812,7 +2903,8 @@ function sysCalc(v) {
     }
     const mat = matById(r.mat);
     if (!mat) { const it = item('n' + (r.nm || ''), null, r.nm || '—'); it.m += m; it.flags.add('gone'); return; }
-    const it = item('m' + mat.id, mat);
+    const sa = sysRowAlt(r, mat), def = sysAlt(mat).a;
+    const it = item('m' + mat.id + (sa.a && sa.a !== def ? 'a' + sa.a.id : ''), mat, undefined, sa);
     if (mat.role === 'water') { it.m += m; return; }
     const ac = it.alt && it.alt.conc > 0 ? it.alt.conc : null, rc = r.conc > 0 ? r.conc : null;
     if (ac == null || rc == null) { it.m += m; it.flags.add('conc'); return; }   // nothing to undilute with → as it is
@@ -2856,6 +2948,8 @@ function sysCalc(v) {
     if (it.flags.has('gone')) warn.push('not in ⚗ materials (deleted)');
     if (it.mat && !card) warn.push('no master card');
     if (it.assumed) warn.push('no ★ system product marked — ● counted');
+    if (it.flags.has('notStar')) warn.push('the variant may not be mixed from the ★ system product — the allowed one is listed');
+    if (it.flags.has('picked')) warn.push('the variant allows several alternatives — the one its recipe counts with is listed');
     if (it.flags.has('conc')) warn.push('%chem or delivered conc. missing — counted as delivered');
     if (it.flags.has('over')) warn.push('%chem higher than delivered conc. ' + fmtNum(it.alt.conc) + ' %');
     if (it.flags.has('noq')) warn.push('line addition without an amount');
@@ -2888,7 +2982,7 @@ function sysHtml(v) {
       <input class="rc-in ed" id="sysq-${esc(x.id)}" inputmode="decimal" value="${x.q != null ? esc(String(x.q)) : ''}" placeholder="0.000125" oninput="onSysLineQ(${jsArg(x.id)},this)" title="amount per 1 unit of the dip, as in the system — e.g. 0.000125 (= 125 g per t); the recipe makes up the rest" autocomplete="off">
       <button class="ib" onclick="delSysLine(${jsArg(x.id)})" title="remove the line addition">✕</button></div>`).join('');
   return `<div class="sub-title lab-head"><span>System recipe</span><span class="head-btns"><button class="chip help-btn" onclick="copySysTable()" title="copy the table for pasting into the company system — master card, material, amount; with the header and the sum (a formula in Excel)">⧉</button>${helpBtnHtml('sys', 'how the system recipe is made')}</span></div>
-    <div class="tool-hint help-top"${helpBoxAttr('sys')}>The recipe as it is entered in the company system — from the basic materials as delivered. Every component counts as the product marked ★ in ⚗ materials (only one alternative = that one; none marked = ● and a warning), at its delivered concentration: mass × %chem ÷ delivered conc. The water it was pre-diluted with goes to the main water (the first water of the recipe). A dip used as a component is broken down into its components (the variant the recipe uses); the same material is summed. Line additions — the defoamer added on the line, in no recipe — are typed as their amount per 1 unit; the recipe makes up the rest. Amounts are per 1 unit of the dip with 6 decimals; the main water takes the rounding, so the sum is exactly 1. The system holds the variant marked ★ in use. ⧉ copies the table for pasting into the system: master card, material and amount, tab-separated, one row per line, with the header and the sum (in Excel a formula adding the amounts up), with the decimal separator of your language (0,554069).</div>
+    <div class="tool-hint help-top"${helpBoxAttr('sys')}>The recipe as it is entered in the company system — from the basic materials as delivered. Every component counts as the product marked ★ in ⚗ materials (only one alternative = that one; none marked = ● and a warning), at its delivered concentration: mass × %chem ÷ delivered conc. The water it was pre-diluted with goes to the main water (the first water of the recipe). A dip used as a component is broken down into its components (the variant the recipe uses); the same material is summed. Line additions — the defoamer added on the line, in no recipe — are typed as their amount per 1 unit; the recipe makes up the rest. Amounts are per 1 unit of the dip with 6 decimals; the main water takes the rounding, so the sum is exactly 1. A variant limited to some alternatives of a material (“only …” under the component on the Parameters tab) lists the allowed product instead — ★ when it is allowed, else the only allowed one (with several, the one the recipe counts with). The system holds the variant marked ★ in use. ⧉ copies the table for pasting into the system: master card, material and amount, tab-separated, one row per line, with the header and the sum (in Excel a formula adding the amounts up), with the decimal separator of your language (0,554069).</div>
     ${note ? `<div class="lab-msg sys-var">${note}</div>` : ''}
     <table class="lab-tbl sys-tbl">
       <thead><tr><th>master card</th><th>material</th><th>qty / 1</th></tr></thead>
@@ -3096,6 +3190,7 @@ function onRowMat(sid, rid, val) {
     if (!d || d === cur || dipUses(d.id, cur.id)) { renderMain(); return; }   // "(deleted)" / circular re-selected
     coalesceUndo();
     const v = defVarOf(d);
+    delete r.only;   // the "mix only from" limit belongs to the material that was there
     r.mat = null; r.dip = d.id; r.dv = v ? v.id : null; r.nm = d.name; r.role = 'dip';
     r.conc = dipSolidSnap(r);
     renderMain(); schedSave();
@@ -3105,6 +3200,7 @@ function onRowMat(sid, rid, val) {
   if (!m && val !== '') return;   // the "(deleted)" entry re-selected — nothing to change
   coalesceUndo();
   delete r.dip; delete r.dv;
+  if (!m || m.id !== r.mat) delete r.only;   // the limit names alternatives of the material that was there
   r.mat = m ? m.id : null; r.nm = m ? m.name : ''; r.role = m ? m.role : 'other';
   r.conc = m ? matWork(m) : null;
   renderMain(); schedSave();
@@ -3116,6 +3212,42 @@ function onRowDv(sid, rid, val) {
   r.dv = +val;
   const k = dipSolidSnap(r); if (k != null) r.conc = k;
   renderMain(); schedSave();
+}
+// "Mix only from" — the alternatives of a component's material this variant may be mixed from (row.only, data of the
+// variant: synced, undo, copied into a new variant). Nothing ticked = any. The row then counts with ● when it is allowed,
+// else with the first allowed one (rowAlt): price, F / R, VP monomer, the product on the Lab sheet and in the System tab.
+let onlyEdit = null;   // { sid, rid, sel: Set of alternative ids } while the picker is open
+function openOnly(sid, rid) {
+  const r = findRow(sid, rid), m = r && matById(r.mat), v = activeVar(); if (!m || !v) return;
+  const ok = rowOnly(r, m);
+  onlyEdit = { sid, rid, sel: new Set(ok ? ok.map(a => a.id) : []) };
+  el('onlyTitle').textContent = 'Mix only from — ' + (m.name || 'unnamed');
+  el('onlyText').textContent = (cur.name || 'untitled') + ' ' + (v.name || '—') + ' may be mixed only from the ticked alternatives — e.g. the product it was approved with, even when production (●) runs another one. Nothing ticked = any alternative. The variant then counts with ● when it is ticked, else with the first ticked one: its price, and the product on the Lab sheet and in the System tab.'
+    + (ok && !ok.length ? ' The alternatives it was limited to are no longer in ⚗ materials.' : '');
+  el('onlyList').innerHTML = m.alts.map(a => {
+    const on = onlyEdit.sel.has(a.id);
+    const meta = [a.id === m.act ? 'mixed in production now' : '', a.id === m.sys && m.alts.length > 1 ? '★ in the system' : '',
+      altApproved(a) ? '' : altStatusName(a), a.producer.trim(), a.card.trim() ? 'card ' + a.card.trim() : ''].filter(Boolean).join(' · ');
+    return `<label class="modal-item${on ? ' sel' : ''}" id="oi-${esc(a.id)}"><input type="checkbox"${on ? ' checked' : ''} onchange="toggleOnlySel(${jsArg(a.id)},this.checked)" />`
+      + `<span class="only-txt"><span>${a.id === m.act ? '● ' : ''}${esc(altLabel(a))}</span>${meta ? `<span class="only-meta">${esc(meta)}</span>` : ''}</span></label>`;
+  }).join('');
+  el('onlyModal').classList.add('open');
+}
+function toggleOnlySel(id, on) {
+  if (!onlyEdit) return;
+  if (on) onlyEdit.sel.add(id); else onlyEdit.sel.delete(id);
+  el('oi-' + id)?.classList.toggle('sel', on);
+}
+function saveOnly(any) {
+  const o = onlyEdit; onlyEdit = null; closeModal('onlyModal');
+  if (!o) return;
+  const r = findRow(o.sid, o.rid), m = r && matById(r.mat); if (!m) return;   // looked up again — a sync may have re-rendered
+  const ids = any ? [] : m.alts.filter(a => o.sel.has(a.id)).map(a => a.id), was = Array.isArray(r.only) ? r.only : [];
+  if (ids.length === was.length && ids.every((x, i) => x === was[i])) return;   // no change → no undo step, no mt
+  pushUndo();
+  if (ids.length) r.only = ids; else delete r.only;
+  renderMain(); renderVariants(); schedSave();
+  showSave(ids.length ? 'only from ' + m.alts.filter(a => ids.includes(a.id)).map(altLabel).join(', ') : 'any alternative of ' + (m.name || 'unnamed'));
 }
 function openNested(id, vid) {
   const d = library.find(x => x.id === id); if (!d) return;
@@ -3835,7 +3967,7 @@ function ratioRecalc(v, kind, raw) {
     if (!(X > 0)) return { err: 'The recipe has no RF resin solid yet.' };
     // the F / R shares of the resin solid, weighted over the resin rows (they scale together)
     let fF = 0, fR = 0;
-    res.forEach(r => { const a = actAlt(matById(r.mat)), d = rowDry(r); fF += d * (a && a.fF != null ? a.fF : RESIN_F) / 100; fR += d * (a && a.fR != null ? a.fR : RESIN_R) / 100; });
+    res.forEach(r => { const a = rowAlt(r, matById(r.mat)), d = rowDry(r); fF += d * (a && a.fF != null ? a.fF : RESIN_F) / 100; fR += d * (a && a.fR != null ? a.fR : RESIN_R) / 100; });
     fF /= X; fR /= X;
     // x·fF/30 + (RF − x)/30 = t·x·fR/110  →  x = (RF/30) / (t·fR/110 + (1 − fF)/30)
     const x = (RF / MW.F) / (t * fR / MW.R + (1 - fF) / MW.F), y = RF - x;
@@ -4022,7 +4154,28 @@ function matInfoHtml(m) {
   parts.push(...matConsHtml(m));
   const u = matUsage(m.id);
   parts.push(esc(u.length ? 'used in: ' + u.join('; ') : 'not used in any recipe'));
+  // variants that may be mixed only from some of its alternatives — and those that may not use ● (switching production)
+  const lim = onlyUsage(m), act = actAlt(m);
+  if (lim.length) parts.push(esc('only from: ' + lim.map(x => x.name + ' → ' + (x.ok.length ? x.ok.map(altLabel).join(', ') : 'removed alternatives')).join('; ')));
+  const notAct = lim.filter(x => x.ok.length && !x.ok.includes(act)).map(x => x.name);
+  if (notAct.length) parts.push('<b>' + esc('● not allowed in ' + notAct.join(', ')) + '</b>');
   return parts.join(' · ');
+}
+// variants limited to some alternatives of material m ("mix only from", row.only) → [{ name: 'R26 V5', ok: [alt…] }];
+// the open dip with its unsaved edits
+function onlyUsage(m) {
+  const out = [];
+  allDips().forEach(s => s.vars.forEach(v => {
+    const seen = new Set();
+    v.secs.forEach(sec => sec.rows.forEach(r => {
+      if (r.mat !== m.id || !Array.isArray(r.only) || !r.only.length) return;
+      const ok = rowOnly(r, m), k = ok.map(a => a.id).join(',');
+      if (seen.has(k)) return;
+      seen.add(k);
+      out.push({ name: (s.name || 'untitled') + ' ' + (v.name || '—'), ok });
+    }));
+  }));
+  return out;
 }
 // the status filter: a material is listed when it has an alternative to show; the open one stays (with a line saying
 // how many of its alternatives the filter hides) until the filter is changed
@@ -4168,7 +4321,10 @@ function addAlt(mid) {
 async function deleteAlt(mid, aid) {
   const m = matById(mid); if (!m || m.alts.length < 2) return;
   const a = m.alts.find(x => x.id === aid); if (!a) return;
-  if (!await customConfirm('Remove alternative “' + (a.name || 'unnamed') + '”?', 'remove')) return;
+  const lim = onlyUsage(m).filter(x => x.ok.includes(a)), last = lim.filter(x => x.ok.length === 1).map(x => x.name);
+  const limTxt = !lim.length ? '' : ' Variants that may be mixed only from it: ' + lim.map(x => x.name).join(', ') + '.'
+    + (last.length ? ' ' + last.join(', ') + ' then ' + (last.length === 1 ? 'has' : 'have') + ' no allowed alternative left — ● is counted until another one is picked.' : '');
+  if (!await customConfirm('Remove alternative “' + (a.name || 'unnamed') + '”?' + limTxt, 'remove')) return;
   const before = JSON.stringify(m);
   m.alts = m.alts.filter(x => x.id !== aid);
   if (m.act === aid) m.act = m.alts[0].id;
