@@ -455,6 +455,7 @@ html.dark input[type="date"]{color-scheme:dark}
 .lab-alt.diff{border:1.5px dashed var(--black);border-radius:var(--r);color:var(--black);font-weight:600}
 .lab-altc{font-size:.68rem;font-weight:600;color:var(--black);white-space:nowrap}
 .lab-altc:empty{display:none}
+.lab-tbl td.lab-rc{font-weight:600}
 .lab-only{font-size:.62rem;font-weight:600;color:var(--black);letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}
 /* the lab sheet is the operator's worksheet — its labels can be switched to Czech (EN / CZ in its title) */
 .lab-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
@@ -2303,15 +2304,19 @@ const LAB_T = {
     helpTip: 'how the lab sheet works',
     copyTip: 'copy the sheet — for Excel (the sums are formulas) or as text; in the language of the sheet',
     copied: '⧉ lab sheet copied — paste into Excel or as text',
-    hint: 'The recipe (tab Parameters) is the full-strength W100 dip — production runs it and the price is W100. The lab line picks up more, so lab dips are diluted: every component × strength, the first water takes up the rest of the batch. A dip used as a component can go in already diluted (its W next to the name, prefilled from its own lab strength): it weighs more and brings water, so the first water is lower. A finished dip can also just be diluted with water — from W100, or stepwise from one already diluted (W90 → W85): it ends up with the same composition. After a material is the product it is weighed from — the alternative mixed in production now (● in ⚗ materials); another one can be picked for a weighing (dashed and bold = not the one in production; a candidate that is not approved yet says “lab testing” / “production testing”). When the variant may be mixed only from some alternatives (the recipe: “only …” under the component), the allowed one is preset and “only” stands before it; the others say “not for this variant”. It only names the product, the masses stay those of the recipe — “40 % ≠ %chem” says that product is mixed at another concentration than the recipe counts with. Name, strengths, batch, maturing, notes of the parts and alternatives changed on this sheet stay on this device only and do not change the recipe; the preparation notes are saved with the variant.',
+    hint: 'The recipe (tab Parameters) is the full-strength W100 dip — production runs it and the price is W100. The lab line picks up more, so lab dips are diluted: every component × strength, the first water takes up the rest of the batch. A dip used as a component can go in already diluted (its W next to the name, prefilled from its own lab strength): it weighs more and brings water, so the first water is lower. A finished dip can also just be diluted with water — from W100, or stepwise from one already diluted (W90 → W85): it ends up with the same composition. After a material is the product it is weighed from — the alternative mixed in production now (● in ⚗ materials); another one can be picked for a weighing (dashed and bold = not the one in production; a candidate that is not approved yet says “lab testing” / “production testing”). When the variant may be mixed only from some alternatives (the recipe: “only …” under the component), the allowed one is preset and “only” stands before it; the others say “not for this variant”. When the product is mixed at another concentration than the recipe’s %chem, its weighing is recalculated to the same dry matter — %chem on the sheet is then that product’s (bold, “recalculated from %chem 40”) and the first water takes up the difference. Name, strengths, batch, maturing, notes of the parts and alternatives changed on this sheet stay on this device only and do not change the recipe; the preparation notes are saved with the variant.',
     errNoMass: 'The recipe has no mass yet.',
     errNoWater: 'Diluting needs a water row in the recipe — the first water takes up the dilution.',
     errNestWater: 'A diluted dip brings its own water — the recipe needs a water row to take it up. Or set that dip to W100.',
     errOver: 'Not possible: at W{0} the other components alone weigh {1} g — more than the batch ({2} g).',
     errOverDil: ' The diluted dips bring their own water — setting them to W100 leaves more room.',
+    errAltWater: 'A product weighed at another concentration than %chem changes the water of the weighing — the recipe needs a water row to take it up.',
+    errOverAlt: ' Products more dilute than the recipe’s %chem weigh more — a more concentrated one leaves more room.',
     errOverMax: ' The most is W{0}.',
     nestTip: 'this dip goes in already diluted to this strength (W85 = 85 parts of it at full strength + 15 parts water) — it weighs more and the first water less. Prefilled from its own lab strength; 100 = full strength. For this weighing only (dashed = changed).',
-    altFlagTip: 'the product is mixed at this concentration, the recipe counts with its own %chem — the masses below are those of the recipe',
+    altFlagTip: 'the product is mixed at another concentration than the recipe counts with — its weighing is recalculated to the same dry matter, the first water takes up the difference',
+    altRecalc: 'recalculated from %chem {0}',
+    chemTip: 'the concentration of the product weighed — the recipe counts with %chem {0}; the weighing is recalculated to the same dry matter and the first water takes up the difference',
     altOnly: 'the product this is weighed from — the only alternative of this material. Click to edit the material.',
     altOther: 'NOT the alternative mixed in production now (● {0}) — picked for this weighing only; choose ● to go back.',
     altDef: 'the product this is weighed from — ● = mixed in production now. Another alternative can be picked for this weighing (dashed = changed); one that is not approved yet says so.',
@@ -2354,15 +2359,19 @@ const LAB_T = {
     helpTip: 'jak list funguje',
     copyTip: 'zkopírovat list — do Excelu (součty jsou vzorce) nebo jako text; v jazyce listu',
     copied: '⧉ list zkopírován — vlož do Excelu nebo jako text',
-    hint: 'Receptura (záložka Parameters) je dip plné síly W100 — tak jede provoz a k němu se počítá cena. Laboratorní linka nanáší víc, proto se laboratorní dipy ředí: každá složka × síla, první voda dorovná zbytek dávky. Dip použitý jako složka může jít do směsi už naředěný (jeho W vedle názvu, předvyplněné z jeho vlastní laboratorní síly): váží se ho víc a přináší vodu, takže první vody je méně. Hotový dip jde také jen naředit vodou — z W100, nebo postupně z už naředěného (W90 → W85): složení vyjde stejné. Za surovinou je produkt, ze kterého se váží — alternativa, která se teď míchá v provozu (● v ⚗ materials); pro navážku jde vybrat jinou (čárkovaně a tučně = není to ta provozní; kandidát, který ještě není schválený, má u sebe „laboratorní test“ / „provozní test“). Když se varianta smí míchat jen z některých alternativ (receptura: „only …“ pod složkou), je předvybraná ta povolená a před ní stojí „jen“; ostatní mají u sebe „ne pro tuto variantu“. Jen pojmenovává produkt, hmotnosti zůstávají podle receptury — „40 % ≠ %chem“ znamená, že se ten produkt míchá při jiné koncentraci, než s jakou počítá receptura. Název, síly, dávka, zrání, poznámky částí a alternativy změněné na tomto listu zůstávají jen na tomto zařízení a recepturu nemění; poznámky k přípravě se ukládají s variantou.',
+    hint: 'Receptura (záložka Parameters) je dip plné síly W100 — tak jede provoz a k němu se počítá cena. Laboratorní linka nanáší víc, proto se laboratorní dipy ředí: každá složka × síla, první voda dorovná zbytek dávky. Dip použitý jako složka může jít do směsi už naředěný (jeho W vedle názvu, předvyplněné z jeho vlastní laboratorní síly): váží se ho víc a přináší vodu, takže první vody je méně. Hotový dip jde také jen naředit vodou — z W100, nebo postupně z už naředěného (W90 → W85): složení vyjde stejné. Za surovinou je produkt, ze kterého se váží — alternativa, která se teď míchá v provozu (● v ⚗ materials); pro navážku jde vybrat jinou (čárkovaně a tučně = není to ta provozní; kandidát, který ještě není schválený, má u sebe „laboratorní test“ / „provozní test“). Když se varianta smí míchat jen z některých alternativ (receptura: „only …“ pod složkou), je předvybraná ta povolená a před ní stojí „jen“; ostatní mají u sebe „ne pro tuto variantu“. Když se produkt míchá při jiné koncentraci, než je %chem receptury, jeho navážka se přepočítá na stejnou sušinu — %chem na listu je pak ten jeho (tučně, „přepočteno z %chem 40“) a první voda dorovná rozdíl. Název, síly, dávka, zrání, poznámky částí a alternativy změněné na tomto listu zůstávají jen na tomto zařízení a recepturu nemění; poznámky k přípravě se ukládají s variantou.',
     errNoMass: 'Receptura zatím nemá žádnou hmotnost.',
     errNoWater: 'K ředění je v receptuře potřeba řádek s vodou — ředění bere první voda.',
     errNestWater: 'Naředěný dip přináší vlastní vodu — receptura potřebuje řádek s vodou, který ji vyrovná. Nebo nastav ten dip na W100.',
     errOver: 'Nejde to: při W{0} váží ostatní složky samy {1} g — víc než dávka ({2} g).',
     errOverDil: ' Naředěné dipy přinášejí vlastní vodu — s W100 u nich zbude víc místa.',
+    errAltWater: 'Produkt vážený v jiné koncentraci než %chem mění vodu v navážce — receptura potřebuje řádek s vodou, který ji vyrovná.',
+    errOverAlt: ' Produkty řidší než %chem receptury váží víc — s koncentrovanějším zbude víc místa.',
     errOverMax: ' Nejvíc jde W{0}.',
     nestTip: 'tento dip jde do směsi už naředěný na tuto sílu (W85 = 85 dílů dipu plné síly + 15 dílů vody) — váží se ho víc a první vody méně. Předvyplněno z jeho vlastní laboratorní síly; 100 = plná síla. Jen pro tuto navážku (čárkovaně = změněno).',
-    altFlagTip: 'produkt se míchá při této koncentraci, receptura počítá se svým %chem — hmotnosti níže jsou podle receptury',
+    altFlagTip: 'produkt se míchá při jiné koncentraci, než s jakou počítá receptura — jeho navážka je přepočtená na stejnou sušinu, první voda dorovná rozdíl',
+    altRecalc: 'přepočteno z %chem {0}',
+    chemTip: 'koncentrace váženého produktu — receptura počítá s %chem {0}; navážka je přepočtená na stejnou sušinu a první voda dorovná rozdíl',
     altOnly: 'produkt, ze kterého se váží — jediná alternativa této suroviny. Klikem se otevře surovina.',
     altOther: 'NENÍ to alternativa, která se teď míchá v provozu (● {0}) — vybraná jen pro tuto navážku; zpět se vrátíš výběrem ●.',
     altDef: 'produkt, ze kterého se váží — ● = teď se míchá v provozu. Pro tuto navážku jde vybrat jinou alternativu (čárkovaně = změněno); u té, která ještě není schválená, je to napsáno.',
@@ -2409,13 +2418,17 @@ function resetLabStr() { setLabView('str', null); labInBlur(); updateCalc(); }
 // the first water takes up the rest of the batch (= k parts of the W100 dip + (1 − k) parts of water)
 // nest(r) = the strength (W) a nested dip goes in with — already diluted (W85) it weighs ÷ 0.85, because 1 g of it
 // is 0.85 g of the full-strength dip + 0.15 g of water; that water comes off the first water
+// A product weighed at another concentration than %chem (labConc) works the same way: 1 g of it holds the dry matter of
+// conc / %chem g of the recipe's component → its mass ÷ that, the first water takes up the difference (more or less).
 function labCalc(v, str, batch, nest) {
   const T = sumMass(v), k = str / 100, w = firstWater(v), m = {};
-  const q = r => (nest && isDipRow(r) ? nest(r) / 100 : 1);
+  const q = r => { if (isDipRow(r)) return nest ? nest(r) / 100 : 1; const c = labConc(r); return c != null ? c / r.conc : 1; };
   if (!(T > 0)) return { err: lt('errNoMass') };
-  const dil = v.secs.some(s => s.rows.some(r => r.m > 0 && q(r) < 1));
+  const some = test => v.secs.some(s => s.rows.some(r => r.m > 0 && test(r, q(r))));
+  const dil = some((r, p) => isDipRow(r) && p < 1), alt = some((r, p) => !isDipRow(r) && Math.abs(p - 1) > 1e-9), altDil = some((r, p) => !isDipRow(r) && p < 1);
   if (!w && Math.abs(k - 1) > 1e-9) return { err: lt('errNoWater') };
   if (!w && dil) return { err: lt('errNestWater') };
+  if (!w && alt) return { err: lt('errAltWater') };
   const B = batch > 0 ? batch : T, f = B / T;
   let others = 0, rest = 0;   // rest = the other components as weighed at W100 (÷ their own strength) — for the most possible W
   v.secs.forEach(s => s.rows.forEach(r => { if (r === w) return; const p = q(r); m[r.id] = roundM((+r.m || 0) * f * k / p); others += m[r.id]; rest += (+r.m || 0) / p; }));
@@ -2423,7 +2436,7 @@ function labCalc(v, str, batch, nest) {
     const x = roundM(B - others);
     if (x < 0) {
       return { err: lt('errOver', fmtNum(str), fmt(others, 1), fmt(B, 1))
-        + (dil ? lt('errOverDil') : '') + (rest > 0 ? lt('errOverMax', fmt(100 * T / rest, 1)) : '') };
+        + (dil ? lt('errOverDil') : '') + (altDil ? lt('errOverAlt') : '') + (rest > 0 ? lt('errOverMax', fmt(100 * T / rest, 1)) : '') };
     }
     m[w.id] = x;
   }
@@ -2479,8 +2492,8 @@ function labNestBlur(rid) { const i = el('ln-' + rid), r = labRowById(rid); if (
 // The product a material is weighed from: the alternative mixed in production now (● in ⚗ materials). Another one —
 // approved or a candidate in testing — can be picked for a weighing (a lab trial…) — local view state like the rest of the
 // sheet: labView[dip].alt = { <row id>: alternative id }, only while it differs from the one in production (dashed +
-// bold on the sheet). It only names the product: the masses stay those of the recipe (its %chem) — a product that is
-// mixed at another concentration than the recipe counts with is flagged ("40 % ≠ %chem"), not recalculated.
+// bold on the sheet). A product that is mixed at another concentration than the recipe's %chem is weighed at the same
+// dry matter (labConc / labCalc): %chem on the sheet = that product's (bold), "recalculated from %chem 40" after the name.
 // name of an alternative on the sheet — a candidate says so ("· lab testing"), in the sheet's language
 function labAltName(a) { return (a && (a.name.trim() || a.producer.trim())) || lt('unnamed'); }
 function labAltLabel(a) {
@@ -2500,11 +2513,17 @@ function labAltText(r, m, x) {   // an alternative on the sheet: its name, statu
   const ok = labOnly(r, m);
   return labAltLabel(x) + (ok && !ok.includes(x) ? ' · ' + lt('notAllowed') : '');
 }
-function labAltFlag(r, m) {
-  if (!m || m.role === 'water') return '';
+// The concentration a component is weighed at, when it is not the recipe's %chem: the product on the sheet (labAlt) as it
+// is mixed (altWork — the working conc. of the material, else the as-delivered conc. of that product). Its weighing is then
+// recalculated to the same dry matter (labCalc: ÷ conc / %chem) and the first water takes up the difference. null =
+// weighed at %chem (also water, a nested dip, a row without %chem, a product without a concentration).
+function labConc(r) {
+  if (!r || isDipRow(r)) return null;
+  const m = matById(r.mat); if (!m || m.role === 'water') return null;
   const d = altWork(m, labAlt(r, m));
-  return d != null && r.conc != null && Math.abs(d - r.conc) > 1e-9 ? fmtNum(d) + ' % ≠ %chem' : '';
+  return d > 0 && r.conc > 0 && Math.abs(d - r.conc) > 1e-9 ? d : null;
 }
+function labAltFlag(r) { return labConc(r) != null ? lt('altRecalc', fmtNum(r.conc)) : ''; }
 function labAltTip(r, m) {
   const a = labAlt(r, m), act = actAlt(m), def = rowAlt(r, m), ok = rowOnly(r, m), lim = labOnly(r, m);
   const info = a ? [a.producer.trim(), a.card.trim() ? lt('card') + a.card.trim() : '', a.note.trim()].filter(Boolean).join(' · ') : '';
@@ -2639,8 +2658,11 @@ function updateLab(v, c, st) {
       setText('lw' + r.id, x != null ? fmt(x, 1) : '—');
       const cr = c.rows[r.id];
       // a nested dip: its solid at the strength it goes in with
-      setText('lc' + r.id, rowRole(r) === 'water' ? '—' : isDipRow(r) ? fmt((cr ? cr.conc : r.conc) * nestStr(r) / 100, 2) : (fmtNum(r.conc) || '?'));
-      if (!isDipRow(r)) setText('lx' + r.id, labAltFlag(r, matById(r.mat)));
+      // a product at another concentration: the sheet shows the one weighed (bold), its mass is recalculated (labConc)
+      const lc = labConc(r), lcEl = el('lc' + r.id);
+      setText('lc' + r.id, rowRole(r) === 'water' ? '—' : isDipRow(r) ? fmt((cr ? cr.conc : r.conc) * nestStr(r) / 100, 2) : (fmtNum(lc != null ? lc : r.conc) || '?'));
+      if (lcEl) { lcEl.classList.toggle('lab-rc', lc != null); lcEl.title = lc != null ? lt('chemTip', fmtNum(r.conc)) : ''; }
+      if (!isDipRow(r)) setText('lx' + r.id, labAltFlag(r));
     });
     total += sum;
     setText('ls' + s.id, ok ? fmt(sum, 1) : '—');
@@ -2689,7 +2711,7 @@ function labCopyName(r) {
   // the product after the name, as the sheet shows it (labAltHtml) + the concentration flag
   const a = labAlt(r, m), ok = !a || altApproved(a), nm = a ? (a.name.trim() || a.producer.trim()) : '';
   const prod = m.alts.length > 1 ? (labOnly(r, m) ? lt('onlyTag') + ' ' : '') + labAltText(r, m, a) : (nm && nm !== m.name.trim()) || !ok ? (ok ? nm : labAltLabel(a)) : '';
-  const flag = labAltFlag(r, m);
+  const flag = labAltFlag(r);
   return rowName(r) + (prod ? ' · ' + prod : '') + (flag ? ' (' + flag + ')' : '');
 }
 function labTable(v) {
@@ -2701,7 +2723,8 @@ function labTable(v) {
   const chem = r => {
     if (rowRole(r) === 'water') return null;
     if (isDipRow(r)) { const cr = c.rows[r.id], x = (cr ? cr.conc : r.conc); return x != null ? N(+(x * nestStr(r) / 100).toFixed(2)) : T('?'); }
-    return r.conc != null ? N(r.conc) : T('?');
+    const lc = labConc(r);   // a product at another concentration — the one weighed (its mass is recalculated)
+    return lc != null ? N(lc) : r.conc != null ? N(r.conc) : T('?');
   };
   const grid = [{ k: 'title', c: [T((labTitle().trim() || lt('titlePh')) + ' W' + fmtNum(st.str)), T([v.name, v.code].filter(Boolean).join(' · ')), null] },
     { k: 'head', c: [T(lt('thComp')), T(lt('thChem')), T(lt('thWeigh'))] }];
