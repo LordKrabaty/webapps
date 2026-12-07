@@ -3222,7 +3222,7 @@ function openOnly(sid, rid) {
   const ok = rowOnly(r, m);
   onlyEdit = { sid, rid, sel: new Set(ok ? ok.map(a => a.id) : []) };
   el('onlyTitle').textContent = 'Mix only from — ' + (m.name || 'unnamed');
-  el('onlyText').textContent = (cur.name || 'untitled') + ' ' + (v.name || '—') + ' may be mixed only from the ticked alternatives — e.g. the product it was approved with, even when production (●) runs another one. Nothing ticked = any alternative. The variant then counts with ● when it is ticked, else with the first ticked one: its price, and the product on the Lab sheet and in the System tab.'
+  el('onlyText').textContent = (cur.name || 'untitled') + ' ' + (v.name || '—') + ' may be mixed only from the ticked alternatives — e.g. the product it was approved with, even when production (●) runs another one. Nothing ticked = any alternative. The variant then counts with ● when it is ticked, else with the first ticked one: its price, its %chem (set to the concentration of that product — its mass is recalculated to the same dry matter and the first water takes up the difference, so the solid stays), and the product on the Lab sheet and in the System tab.'
     + (ok && !ok.length ? ' The alternatives it was limited to are no longer in ⚗ materials.' : '');
   el('onlyList').innerHTML = m.alts.map(a => {
     const on = onlyEdit.sel.has(a.id);
@@ -3238,16 +3238,50 @@ function toggleOnlySel(id, on) {
   if (on) onlyEdit.sel.add(id); else onlyEdit.sel.delete(id);
   el('oi-' + id)?.classList.toggle('sel', on);
 }
-function saveOnly(any) {
+// When the limit changes the product the row counts with (rowAlt) and that one has another concentration, %chem follows
+// it — and the row keeps its DRY matter: mass × old ÷ new %chem, the first water takes up the difference, so the batch
+// and the solid stay (the user wants that, 2026-12-07). No water / the first water would go below zero → it asks
+// (then the masses stay and the solid changes). A changed %chem ends with an alert listing what changed, to check.
+function onlyPlan(o, any) {
+  const v = activeVar(), r = findRow(o.sid, o.rid), m = r && matById(r.mat); if (!v || !m) return null;
+  const ids = any ? [] : m.alts.filter(a => o.sel.has(a.id)).map(a => a.id), was = Array.isArray(r.only) ? r.only : [];
+  if (ids.length === was.length && ids.every((x, i) => x === was[i])) return null;   // no change → no undo step, no mt
+  const nx = { ...r, only: ids }, a1 = rowAlt(nx, m), w = rowWork(nx, m), c0 = r.conc;
+  const chem = a1 !== rowAlt(r, m) && m.role !== 'water' && w != null && (c0 == null || Math.abs(w - c0) > 1e-9) ? w : null;
+  const p = { v, r, m, ids, a1, chem, c0, mass: null, fw: null, wm: null, why: '' };
+  if (chem != null && c0 > 0 && chem > 0 && +r.m > 0) {   // no %chem or no mass yet → no dry matter to keep
+    const fw = firstWater(v), nm = round2(r.m * c0 / chem);
+    if (!fw) p.why = 'the recipe has no water row to take up the difference';
+    else {
+      const wm = round2((+fw.m || 0) - (nm - r.m));
+      if (wm < 0) p.why = 'the product is more dilute — the same dry matter needs ' + fmt(nm - r.m, 1) + ' g more, the first water has only ' + fmt(+fw.m || 0, 1) + ' g';
+      else Object.assign(p, { mass: nm, fw, wm });
+    }
+  }
+  return p;
+}
+async function saveOnly(any) {
   const o = onlyEdit; onlyEdit = null; closeModal('onlyModal');
   if (!o) return;
-  const r = findRow(o.sid, o.rid), m = r && matById(r.mat); if (!m) return;   // looked up again — a sync may have re-rendered
-  const ids = any ? [] : m.alts.filter(a => o.sel.has(a.id)).map(a => a.id), was = Array.isArray(r.only) ? r.only : [];
-  if (ids.length === was.length && ids.every((x, i) => x === was[i])) return;   // no change → no undo step, no mt
+  let p = onlyPlan(o, any); if (!p) return;
+  if (p.why) {
+    const q = rowName(p.r) + ': %chem goes ' + (p.c0 != null ? fmtNum(p.c0) : '?') + ' → ' + fmtNum(p.chem) + ' %, but its dry matter can not be kept — ' + p.why + '.\n\nSave anyway? The masses stay, so the solid and the parameters change.';
+    if (!await customConfirm(q, 'save anyway')) return;
+    p = onlyPlan(o, any); if (!p) return;   // looked up again after the dialog — a sync may have re-rendered
+  }
+  const before = clone(p.v), name = rowName(p.r);
   pushUndo();
-  if (ids.length) r.only = ids; else delete r.only;
+  if (p.ids.length) p.r.only = p.ids; else delete p.r.only;
+  if (p.chem != null) p.r.conc = p.chem;
+  if (p.mass != null) { p.r.m = p.mass; p.fw.m = p.wm; }
   renderMain(); renderVariants(); schedSave();
-  showSave(ids.length ? 'only from ' + m.alts.filter(a => ids.includes(a.id)).map(altLabel).join(', ') : 'any alternative of ' + (m.name || 'unnamed'));
+  const lim = p.ids.length ? 'only from ' + p.m.alts.filter(a => p.ids.includes(a.id)).map(altLabel).join(', ') : 'any alternative of ' + (p.m.name || 'unnamed');
+  if (p.chem == null) { showSave(lim); return; }
+  const how = p.mass != null ? 'Its dry matter stays: the mass and the first water were recalculated, so the batch and the solid stay the same.'
+    : p.why ? 'The masses stayed — the solid and the parameters changed.' : '';
+  const ch = varDiff(before, p.v);
+  customAlert(name + ' now counts with ' + altLabel(p.a1) + ' — %chem ' + (p.c0 != null ? fmtNum(p.c0) : '?') + ' → ' + fmtNum(p.chem) + ' %.'
+    + (how ? '\n' + how : '') + (ch.length ? '\n\nPlease check — what changed:\n' + ch.map(x => '• ' + x).join('\n') : ''));
 }
 function openNested(id, vid) {
   const d = library.find(x => x.id === id); if (!d) return;
