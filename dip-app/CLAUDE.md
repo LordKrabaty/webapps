@@ -24,7 +24,7 @@ Uživatel nechce v appce dlouhé odstavce nápovědy (nepřehledné). Vysvětlen
 
 ## ⚠ Žádná firemní data v repu
 
-Repo je veřejné (GitHub Pages). **Ceny, spotřeby, kódy receptur, DPU ani seznam surovin z `_inbox-webapps/` nikdy nehardcoduj do `index.html`.** Appka startuje jen s vodou (`id: 1`); suroviny a receptury se do ní dostanou importem JSON (⇩) nebo ručně a dál jedou **end-to-end šifrovaně** přes gist (viz „Šifrovaný sync" níže).
+Repo je veřejné (GitHub Pages). **Ceny, spotřeby, kódy receptur, DPU ani seznam surovin z podkladů v `C:\dev\_inbox-webapps\` (mimo repo) nikdy nehardcoduj do `index.html`.** Appka startuje jen s vodou (`id: 1`); suroviny a receptury se do ní dostanou importem JSON (⇩) nebo ručně a dál jedou **end-to-end šifrovaně** přes gist (viz „Šifrovaný sync" níže).
 
 ## Šifrovaný sync (E2E) — data jsou firemní a citlivá
 
