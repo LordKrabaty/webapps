@@ -759,7 +759,10 @@ textarea::placeholder{color:var(--mid)}
 .eval-title{font-size:.65rem;font-weight:500;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .eval-range{font-family:'DM Mono',monospace;font-size:.65rem;color:var(--muted);background:none;border:1px solid var(--light);border-radius:var(--r);padding:.05rem .3rem;cursor:pointer;margin-left:auto;flex-shrink:0;white-space:nowrap}
 .eval-add{font-size:.72rem;padding:.15rem .35rem;opacity:.7}
-.eval-note{margin-top:0}
+/* the text, rendered (markdown) — the week-note look; a tap opens it in the item dialog */
+.eval-text{font-size:.82rem;line-height:1.55;color:var(--black);background:var(--off);border:1px dashed var(--mid);border-radius:var(--r);padding:.4rem .55rem;white-space:pre-wrap;word-break:break-word;min-height:2rem;cursor:pointer}
+.eval-ph{color:var(--mid)}
+@media(hover:hover){.eval-text:hover{border-color:var(--black)}}
 /* evaluation ratings — optional 1–5 per metric: ● up to the value, ○ above it (shape, not colour → e-ink) */
 .eval-rates{display:grid;grid-template-columns:repeat(auto-fill,minmax(11.5rem,1fr));column-gap:calc(.9rem/var(--pzc,1));margin:calc(.05rem/var(--pzc,1)) 0 calc(.15rem/var(--pzc,1))}
 .eval-rate{display:flex;align-items:center;gap:.25rem;min-width:0}
@@ -3076,9 +3079,11 @@ function openItemEdit(ctx, idx) {
   _ieOnClose = null;
   _itemEditCtx = ctx; _itemEditItem = item;
   _noteUndo = [];                            // deleted / moved lines belong to the note they came from
-  const type = ctx.kind === 'upkeep' ? 'upkeep' : item.isSubtask ? 'task' : (item.isEvent ? 'event' : ((item.blockType && item.blockType !== 'TASK') ? 'block' : 'item'));
+  const type = ctx.standIn ? (ctx.tag || ctx.kind) : item.isSubtask ? 'task' : (item.isEvent ? 'event' : ((item.blockType && item.blockType !== 'TASK') ? 'block' : 'item'));
   el('itemEditTitle').textContent = type;   // small tag at the end of the tab strip
   el('itemEditName').value = ieNameValue(item);
+  el('itemEditName').closest('.field').style.display = ctx.noName ? 'none' : '';   // an evaluation has no name
+  el('itemEditNote').placeholder = ctx.notePh || NOTE_PH;
   _ieLink = linksTasks(ctx, item) ? openBlockLink(ctx, item) : null;   // a block lists its tasks in the note
   el('itemEditNote').value = _ieLink ? _ieLink.base : (item.note || '');
   noteHistReset();                           // undo / redo start from the text the dialog opened with
@@ -3087,7 +3092,7 @@ function openItemEdit(ctx, idx) {
   const foreign = ctx.kind === 'foreign';
   el('itemEditWinRow').style.display = foreign ? '' : 'none';
   if (foreign) el('ieWinBtn').textContent = '↗ open in ' + (windowName(ctx.win) || 'its window');
-  el('ieDelBtn').style.display = (foreign || ctx.kind === 'upkeep') ? 'none' : '';   // an upkeep item is deleted in its own editor
+  el('ieDelBtn').style.display = (foreign || ctx.standIn) ? 'none' : '';   // an upkeep item / evaluation is deleted where it lives
   el('itemEditRecurRow').style.display = (!foreign && item.recurId != null) ? '' : 'none';   // recurrence actions only for occurrences linked to a rule
   // a whole block (header + its tasks) can become a block type — only on cards that HAVE blocks
   // (day, Done record, template preview); Inbox and Later are flat single-line lists
@@ -3106,7 +3111,11 @@ function openItemEdit(ctx, idx) {
   setNoteMode(!!view.src);
   if (tab) switchItemEditTab(tab, true);     // the "2/6" badge asks for the checklist
   else switchItemEditTab(view.tab === 'list' || view.tab === 'text' ? view.tab : (noteHasChkItems() ? 'list' : 'text'));
-  nameEl.focus(); nameEl.select();
+  if (!ctx.noName) { nameEl.focus(); nameEl.select(); }
+  else if (!(item.note || '').trim() && el('iePaneText').classList.contains('active')) {
+    // nothing written yet → straight to typing (an existing text opens to be read, a tap edits a line)
+    if (_noteEditing) el('itemEditNote').focus(); else startLineEdit(0, 0);
+  }
 }
 // the next openItemEdit goes to this tab — for row elements that mean a particular one (the "2/6" badge)
 let _ieNextTab = null;
@@ -3498,7 +3507,7 @@ function renderNoteView() {
   if (!view || !ta) return;
   _lineEdit = null;                        // whatever was open lives in the DOM about to be replaced
   // the placeholder carries data-ln too, so tapping an empty description starts line 0
-  const rows = ta.value.trim() ? noteRows(ta.value, noteFoldInfo(noteLinesOf(ta.value))) : [{ start: 0, html: NOTE_EMPTY_ROW }];
+  const rows = ta.value.trim() ? noteRows(ta.value, noteFoldInfo(noteLinesOf(ta.value))) : [{ start: 0, html: noteEmptyRow(_itemEditCtx && _itemEditCtx.notePh) }];
   // the last deleted line leaves a "↶ restore" strip where it was
   const gone = noteLastGone();
   if (gone) {
@@ -4963,8 +4972,10 @@ const NOTE_ROW_CTL = '<span class="note-row-ctl note-ctl">'
   + '<button class="note-down" onmousedown="event.preventDefault()" onclick="noteMoveOpen(1)" title="move the line down, with what belongs under it (Alt+↓)">▼</button></span>'
   + '<button class="note-del" onmousedown="event.preventDefault()" onclick="noteDelOpenPart()" title="delete the line (Shift+Backspace) — ↶ restore or Ctrl+Z brings it back">'
   + '<svg viewBox="0 0 8 8"><line x1="1" y1="1" x2="7" y2="7"/><line x1="7" y1="1" x2="1" y2="7"/></svg></button></span>';
-const NOTE_EMPTY_ROW = '<div class="note-row empty" data-idx="0" data-end="0">' + NOTE_GRIP
-  + '<div class="md-ln" data-ln="0"><span class="note-view-empty">More text — description, notes, subtasks…</span></div>'
+const NOTE_PH = 'More text — description, notes, subtasks…';
+// ph = the placeholder of a stand-in (an evaluation), else NOTE_PH
+const noteEmptyRow = ph => '<div class="note-row empty" data-idx="0" data-end="0">' + NOTE_GRIP
+  + `<div class="md-ln" data-ln="0"><span class="note-view-empty">${esc(ph || NOTE_PH)}</span></div>`
   + NOTE_ROW_CTL + '</div>';
 // fold = noteFoldInfo(): the lines under a collapsed heading are left out; a heading row gets its ▾/▸,
 // and a collapsed one its ticked-off count plus data-fold-end (a drop "below" it lands after its section)
@@ -5374,7 +5385,7 @@ function openFxInWindow() {
 // "save"; a template draft has no pin. "all" = the scope toggle, only once pinned and with 2+ windows.
 function syncItemPinUi() {
   const ctx = _itemEditCtx, item = _itemEditItem;
-  const show = !!ctx && !!item && ctx.kind !== 'preview' && ctx.kind !== 'upkeep' && !item.isGhost;   // the pin bar knows days, Later, Inbox
+  const show = !!ctx && !!item && ctx.kind !== 'preview' && !ctx.standIn && !item.isGhost;   // the pin bar knows days, Later, Inbox
   const on = show && !!item.pin, all = on && !!item.pin.all, multi = dayWindows.length > 1;
   document.querySelectorAll('#itemEditModal .ie-pin').forEach(b => {
     b.style.display = show ? '' : 'none';
@@ -9629,10 +9640,14 @@ function upLogDel(i) { upEditLog.splice(i, 1); upRenderLog(); }
 //  · the note on the list → the item itself: a save is one ↩ step and a new stamp, only on a real change
 //  · ✎ in the editor → the editor's draft: the editor steps aside while the dialog is open and comes
 //    back when it closes (save, cancel or Esc) — the note is then saved with the editor, or not at all
-function UPCTX(src, onSave) {
+function UPCTX(src, onSave) { return standInCtx('upkeep', src, onSave); }
+// A ctx for something that is not a list item but borrows the item dialog for its text (upkeep note,
+// evaluation). standIn → no delete / pin / block rows. Optional, set by the caller: tag (the small
+// label on the tab strip, else the kind), noName (hide the name field), notePh (empty-text placeholder).
+function standInCtx(kind, src, onSave) {
   const one = { id: src.id, text: src.text, note: src.note };
   return {
-    kind: 'upkeep', h: {}, rowsEl() { return null; }, input: 'quickInput',
+    kind, standIn: true, h: {}, rowsEl() { return null; }, input: 'quickInput',
     list: [one],
     winStart() { return '8:00'; },
     undo() {},
@@ -10849,33 +10864,41 @@ function renderEvalCard(ev, isNew) {
       <button class="item-del eval-del" onclick="deleteEvalCard(this)" title="delete evaluation"${isNew ? ' style="display:none"' : ''}>✕</button>
     </div>
     ${renderEvalRates(ev)}
-    <textarea class="week-note eval-note" placeholder="how did the period go…" oninput="onEvalInput(this)" onfocus="autoGrowTextarea(this)">${esc(ev.text || '')}</textarea>
+    <div class="eval-text md" onclick="mdLinkTapped(event)||openEvalNote(this)" title="tap to open — markdown like a task's description (? in the dialog)">${String(ev.text || '').trim() ? noteDisplay(String(ev.text)) : '<span class="eval-ph">how did the period go… — tap to write</span>'}</div>
   </div>`;
 }
 
-// Typing: model first, persist (+sync) debounced, never re-render — the caret stays put.
-// mt is stamped only on a real text change (LWW). An emptied evaluation is dropped, like the old week note.
-let _evalTimer = null;
-function onEvalInput(ta) {
-  const card = ta.closest('.eval-card'); if (!card) return;
-  autoGrowTextarea(ta);
-  let ev = findEval(card.dataset.evalId);
-  if (!ev) {                                   // draft (or a record emptied a moment ago) → materialize
-    if (!ta.value.trim()) return;
-    ev = newEval(card.dataset.evalDay, ta.value);
-    evals.push(ev);
-    card.dataset.evalId = String(ev.id);
-    card.classList.remove('is-draft');
-    const del = card.querySelector('.eval-del'); if (del) del.style.display = '';
-  } else {
-    if (ev.text === ta.value) return;
-    ev.text = ta.value; ev.mt = Date.now();
-  }
-  clearTimeout(_evalTimer);
-  _evalTimer = setTimeout(() => {
-    evals = evals.filter(evalHasContent);   // emptied (no text, no rating) → save-hook tombstones it
-    saveEvals();
-  }, 500);
+// ── EVALUATION TEXT ───────────────────────────────────────────────────────────
+// The card shows the text rendered (markdown, like a task's description) and a tap opens it in the
+// item dialog (#itemEditModal) — live markdown, checklist, contents, the lot — through a stand-in ctx,
+// like the upkeep note. The dialog has no name field here (an evaluation has none); "save" hands the
+// text back. mt is stamped only on a real text change (LWW); a record left with no text and no rating
+// is dropped (→ the save-hook tombstones it).
+function openEvalNote(node) {
+  const card = node.closest('.eval-card'); if (!card) return;
+  const ev = findEval(card.dataset.evalId);
+  openEvalDialog(ev, ev ? ev.day : card.dataset.evalDay);
+}
+function openEvalDialog(ev, day) {
+  const id = ev ? ev.id : null, win = activeWin;
+  const ctx = standInCtx('eval', { id: id != null ? 'ev:' + id : null, text: '', note: ev ? String(ev.text || '') : '' }, (_name, note) => {
+    if (activeWin !== win) { showStatusMsg('another window is open now — evaluation not saved', 2600); return; }
+    let cur = id != null ? findEval(id) : null;
+    if (!cur) {                                 // a draft card (or a record deleted meanwhile — writing brings it back)
+      if (!note.trim()) return;
+      cur = newEval(day, note);
+      evals.push(cur);
+    } else {
+      if (cur.text === note) return;
+      cur.text = note; cur.mt = Date.now();
+    }
+    evals = evals.filter(evalHasContent);
+    saveEvals(); renderWeekTab();
+  });
+  ctx.tag = 'evaluation · ' + evalDayLabel(day);
+  ctx.noName = true;
+  ctx.notePh = 'How did the period go…';
+  openItemEdit(ctx, 0);
 }
 
 // One row per metric: label, (productivity: the real count of ticked-off tasks), 5 dots.
@@ -10902,8 +10925,7 @@ function rateEval(btn) {
   const key = btn.dataset.k, n = +btn.dataset.n;
   let ev = findEval(card.dataset.evalId);
   if (!ev) {
-    const ta = card.querySelector('.eval-note');
-    ev = newEval(card.dataset.evalDay, ta ? ta.value : '');
+    ev = newEval(card.dataset.evalDay, '');   // a draft has no text — writing one makes it a record
     evals.push(ev);
     card.dataset.evalId = String(ev.id);
   }
@@ -10937,13 +10959,13 @@ function moveEvalToDay(id, day) {
   showSave('✓ evaluation → ' + evalDayLabel(day));
 }
 
-// "✎+" on a Done day row — a second (or first) evaluation ending on that day
+// "✎+" on a Done day row — a second (or first) evaluation ending on that day; its card stays even when
+// the dialog is cancelled (it can still be rated, or tapped to write later)
 function addEvalForDay(iso) {
   const ev = newEval(iso, '');
   evals.push(ev);
   saveEvals(); renderWeekTab();
-  const ta = document.querySelector(`.eval-card[data-eval-id="${CSS.escape(String(ev.id))}"] .eval-note`);
-  if (ta) { ta.focus(); autoGrowTextarea(ta); }
+  openEvalDialog(ev, iso);
 }
 
 // ── RANGE MODAL (evaluation day + covered period) ────────────────────────────
