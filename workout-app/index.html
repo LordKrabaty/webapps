@@ -1868,6 +1868,8 @@ function init() {
   loadLibrary(); loadArchive(); loadBody(); loadBodyFields(); loadEquip(); loadWeekNotes(); loadHrZones(); loadGeneral();
   seedLibrary();
   const restored = loadSession();
+  if (restored) restoreLive();   // a reload mid-workout: sensor stats, traces, reconnect
+  liveReady = true;
   if (activeLibId) markSaved();
   mdInit();
   renderLibrary(); renderMain(); renderNotes(); renderLog(); renderBody();
@@ -3530,7 +3532,7 @@ function toggleSetDone(ei, si) {
 function pauseResume() {
   const r = ensureRun();
   if (r.phase !== 'work' && r.phase !== 'rest' && r.phase !== 'prep' && r.phase !== 'srest') return;
-  if (r.pausedLeft != null) { r.endTs = Date.now() + r.pausedLeft; r.pausedLeft = null; }
+  if (r.pausedLeft != null) { r.endTs = Date.now() + r.pausedLeft; r.pausedLeft = null; musicRebuild('workout resumed'); }
   else if (r.endTs) { r.pausedLeft = Math.max(0, r.endTs - Date.now()); r.endTs = null; }
   schedSave(); tick();
 }
@@ -4058,6 +4060,73 @@ function bikeRetryAttempt() {
   }, 2000);
 }
 
+// ── RELOAD MID-WORKOUT ──────────────────────────────────────────────────────
+// The run itself (phase, countdown end time) lives in the session already. What lived only
+// in memory — the heart-rate / bike stats and traces of the running workout, and which
+// sensors were on the line — is kept here too, so a reload (or Android killing the tab)
+// doesn't cut the logged session short. Device-local, not synced; keyed by the run's
+// startedAt, so another run never picks it up.
+const LIVE_KEY = 'workout-live';
+const LIVE_SAVE_MS = 15000;
+let liveSavedAt = 0;
+let liveReady = false;   // start-up renders already tick — nothing is written before restoreLive() read it
+function saveLive() {
+  if (!liveReady) return;
+  liveSavedAt = Date.now();
+  const r = wk && wk.run;
+  try {
+    if (!r || !r.startedAt) { localStorage.removeItem(LIVE_KEY); return; }
+    const on = st => st === 'connected' || st === 'connecting';
+    localStorage.setItem(LIVE_KEY, JSON.stringify({
+      at: r.startedAt,
+      hr: hrStatsFor === r.startedAt ? { s: hrStats, h: hrHistory.map(p => [p.t, p.v]) } : null,
+      bike: bikeStatsFor === r.startedAt ? { s: bikeStats, h: bikeHistory.map(p => [p.t, p.w, p.rpm]) } : null,
+      dev: { hr: on(hrState) && bleDevice ? bleDevice.id : null, bike: on(bikeState) && bikeDevice ? bikeDevice.id : null }
+    }));
+  } catch (e) {}   // quota full — the run still goes on, only a reload would lose the traces
+}
+// at start-up, after loadSession(): stats + traces back, then the sensors reconnect
+function restoreLive() {
+  const r = wk && wk.run;
+  let d = null;
+  try { d = JSON.parse(localStorage.getItem(LIVE_KEY) || 'null'); } catch (e) {}
+  if (!r || !r.startedAt || !d || d.at !== r.startedAt) { try { localStorage.removeItem(LIVE_KEY); } catch (e) {} return; }
+  const nums = (o, keys) => { const x = {}; keys.forEach(k => { x[k] = +(o && o[k]) || 0; }); return x; };
+  if (d.hr && Array.isArray(d.hr.h)) {
+    hrStats = nums(d.hr.s, ['sum', 'count', 'max']);
+    hrHistory = d.hr.h.filter(Array.isArray).map(p => ({ t: +p[0], v: +p[1] }));
+    hrStatsFor = r.startedAt;
+  }
+  if (d.bike && Array.isArray(d.bike.h)) {
+    bikeStats = nums(d.bike.s, Object.keys(bikeFreshStats()));
+    bikeHistory = d.bike.h.filter(Array.isArray).map(p => ({ t: +p[0], w: +p[1], rpm: +p[2] }));
+    bikeStatsFor = r.startedAt;
+  }
+  syncWakeLock();
+  if (d.dev && (d.dev.hr || d.dev.bike)) liveReconnect(d.dev);
+}
+// Chrome remembers the sensors the user picked → getDevices() hands them back without the
+// chooser (not every Chrome has it); otherwise the user taps "Connect" again
+async function liveReconnect(dev) {
+  const bt = navigator.bluetooth;
+  let list = [];
+  if (bt && bt.getDevices) { try { list = await bt.getDevices(); } catch (e) {} }
+  const hr = dev.hr && list.find(x => x.id === dev.hr);
+  const bike = dev.bike && list.find(x => x.id === dev.bike);
+  if (hr && hrState === 'disconnected') {
+    bleDevice = hr; hr.addEventListener('gattserverdisconnected', onHrDropped);
+    hrManualStop = false; hrAttempts = 0; hrRetryAttempt();   // up to 5 tries, 2 s apart
+  }
+  if (bike && bikeState === 'disconnected') {
+    bikeDevice = bike; bike.addEventListener('gattserverdisconnected', onBikeDropped);
+    bikeManualStop = false; bikeAttempts = 0; bikeRetryAttempt();
+  }
+  const miss = [dev.hr && !hr ? 'heart-rate sensor' : '', dev.bike && !bike ? 'bike' : ''].filter(Boolean);
+  if (miss.length) showStatusMsg('↻ workout restored — connect the ' + miss.join(' and ') + ' again', 8000);
+}
+window.addEventListener('pagehide', () => { saveSession(); saveLive(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { saveSession(); saveLive(); } });
+
 function bikeStepLvl(d) {
   const cur = bikeLvl ?? (d > 0 ? 0 : 2);   // unknown level → + goes to 1, − stays at 1
   bikeSetLvl(Math.max(1, Math.min(BIKE_MAX_LVL, cur + d)));
@@ -4337,6 +4406,7 @@ function tick() {
   updateNowBar();
   phaseAlerts();
   updateMusic();
+  if (Date.now() - liveSavedAt > LIVE_SAVE_MS) saveLive();
 }
 // "10 reps @ 20 kg · 2:00" for a step — what the user needs to grab/do. Both numbers carry
 // their unit, so reps and weight can't be mixed up at a glance; free text ("BW", "AMRAP",
@@ -4561,7 +4631,11 @@ function updateNowBar() {
 function tone(freq, at, dur, vol) {
   try {
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
-    const ctx = window._actx || (window._actx = new C());
+    let ctx = window._actx;
+    if (!ctx) {
+      ctx = window._actx = new C();
+      ctx.onstatechange = () => { if (window._actx === ctx) mlog('alert tones: ' + ctx.state); };
+    }
     if (ctx.state === 'suspended') ctx.resume();
     const o = ctx.createOscillator(), g = ctx.createGain();
     o.connect(g); g.connect(ctx.destination);
@@ -4571,6 +4645,12 @@ function tone(freq, at, dur, vol) {
     g.gain.exponentialRampToValueAtTime(.001, ctx.currentTime + at + dur);
     o.start(ctx.currentTime + at); o.stop(ctx.currentTime + at + dur + .05);
   } catch(e) {}
+}
+// a new context for the alert tones (with the new music players) — the old one may be tied to a dead output
+function toneReset() {
+  const ctx = window._actx; if (!ctx) return;
+  window._actx = null;
+  try { ctx.close(); } catch (e) {}
 }
 // each alert has its own voice so they can't be mistaken for one another
 function beep()     { tone(880, 0, .25, .4); tone(880, .35, .25, .4); }     // phase end — two mid pulses
@@ -4689,6 +4769,12 @@ function phaseAlerts() {
 //    media notification, headphones unplugged) is RESPECTED: the music holds
 //    until ♪ ▶. Calling play() again on the next tick grabbed the focus straight
 //    back, so music from another app kept stopping until the workout ended.
+//  • every resume the USER asks for (♪ ▶, ▶ of a paused workout, ▶ on the headset)
+//    and every change of audio devices while music plays builds NEW players at the
+//    same positions (+ a new alert-tone context). After a Bluetooth headset dropout
+//    Chrome on Android sometimes kept the old element "playing" (time running, no
+//    error) into an output that no longer existed — silent until the page reloaded,
+//    and pause / play on the same element didn't help.
 const MUSIC_KEY = 'workout-music';
 const MUSIC_SEL_KEY = 'workout-music-sel';
 let musicOn = true; try { musicOn = localStorage.getItem(MUSIC_KEY) !== '0'; } catch(e) {}
@@ -4708,11 +4794,25 @@ const MUSIC_STALL_MS = 8000;              // a "playing" track whose position ha
 const musicSrc = {};      // stem → { st: 'idle'|'loading'|'ready'|'missing'|'failed', url, tries, retryAt }
 let musicHeld = false;    // paused from outside (another app, the system) — no play() until the user resumes
 const musicLog = [];      // recent playback events — "copy music log" in the ♪ modal
-const MUSIC_LOG_MAX = 80;
+const MUSIC_LOG_MAX = 500;   // a whole session incl. every track switch and the 2-min heartbeat
+// kept in localStorage (debounced) — a reload mid-workout doesn't wipe what led up to it
+const MUSIC_LOG_KEY = 'workout-music-log';
+let musicLogTimer = null;
+function saveMusicLog() {
+  if (musicLogTimer) { clearTimeout(musicLogTimer); musicLogTimer = null; }
+  try { localStorage.setItem(MUSIC_LOG_KEY, JSON.stringify({ at: Date.now(), lines: musicLog })); } catch (e) {}
+}
 function mlog(msg) {
   musicLog.push(new Date().toTimeString().slice(0, 8) + ' ' + msg);
   if (musicLog.length > MUSIC_LOG_MAX) musicLog.shift();
+  if (!musicLogTimer) musicLogTimer = setTimeout(saveMusicLog, 1000);
 }
+try {   // the previous page's lines (last 12 h) come first
+  const d = JSON.parse(localStorage.getItem(MUSIC_LOG_KEY) || 'null');
+  if (d && Array.isArray(d.lines) && Date.now() - d.at < 12 * 3600000) d.lines.slice(-MUSIC_LOG_MAX).forEach(l => musicLog.push(String(l)));
+} catch (e) {}
+if (musicLog.length) mlog('— page loaded —');
+window.addEventListener('pagehide', saveMusicLog);
 function musicFileUrl(stem) { return 'music/' + stem + '.mp3'; }
 // "no music" choice for a track slot (work / rest / one exercise) — silence instead of a file.
 // An older build reads it as a missing none.mp3 → also silent, so no schema bump.
@@ -4785,17 +4885,50 @@ function musicAudio(stem) {
     a = musicTracks[stem] = new Audio();
     a.loop = true; a.preload = 'auto';
     a._stem = stem; a._want = false;   // _want = the app asked this element to play
+    a._resumeAt = musicPos[stem] || 0; delete musicPos[stem];   // a rebuilt player continues where the old one was
     a.addEventListener('loadedmetadata', () => {   // after a reload: back to where the track was
       if (a._resumeAt > 0 && a.duration > 0 && isFinite(a.duration)) { try { a.currentTime = a._resumeAt % a.duration; } catch (e) {} }
       a._resumeAt = 0; a._reloading = false;
     });
-    a.addEventListener('playing', () => { a._progAt = Date.now(); a._nagged = false; });
-    a.addEventListener('pause', () => musicPausedOutside(a));
-    a.addEventListener('play', () => musicPlayedOutside(a));
-    a.addEventListener('error', () => mlog(stem + ': error ' + (a.error ? a.error.code + ' ' + (a.error.message || '') : '')));
+    a.addEventListener('playing', () => {
+      if (a._dead) return;
+      a._progAt = Date.now(); a._nagged = false;
+      mlog(stem + ': playing at ' + a.currentTime.toFixed(1) + ' s');
+    });
+    a.addEventListener('waiting', () => { if (!a._dead && !a._reloading && a.currentTime > 0) mlog(stem + ': waiting for data at ' + a.currentTime.toFixed(1) + ' s'); });
+    a.addEventListener('pause', () => { if (!a._dead) musicPausedOutside(a); });
+    a.addEventListener('play', () => { if (!a._dead) musicPlayedOutside(a); });
+    a.addEventListener('error', () => { if (!a._dead) mlog(stem + ': error ' + (a.error ? a.error.code + ' ' + (a.error.message || '') : '')); });
   }
   a.volume = (effSnd().mus || 100) / 100;   // refresh each fetch — the effective volume can change (scope toggle, load)
   return a;
+}
+// ── fresh players ──
+// throw the elements away (keeping their positions in musicPos) — the next
+// updateMusic() creates new ones from the same cached blobs
+const musicPos = {};   // stem → where a disposed player was, picked up by its replacement
+function musicDispose(a) {
+  a._want = false; a._dead = true;
+  musicPos[a._stem] = a._reloading && a._resumeAt > 0 ? a._resumeAt : (a.currentTime || 0);
+  try { a.pause(); a.removeAttribute('src'); a.load(); } catch (e) {}
+  if (musicTracks[a._stem] === a) delete musicTracks[a._stem];
+}
+function musicRebuild(why) {
+  const list = Object.values(musicTracks);
+  if (list.length) mlog('new players (' + why + '): ' + list.map(a => a._stem + ' @ ' + (a.currentTime || 0).toFixed(1) + ' s').join(', '));
+  list.forEach(musicDispose);
+  toneReset();
+}
+// audio devices changed (Bluetooth headset connected / dropped…) → log it; music that
+// plays right now moves to new players, so it follows the current output
+if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
+  navigator.mediaDevices.addEventListener('devicechange', () => {
+    const playing = Object.values(musicTracks).filter(a => a._want && !a.paused);
+    mlog('audio devices changed' + (playing.length ? '' : ' (no music playing)'));
+    if (!playing.length) return;
+    musicRebuild('devices changed');
+    updateMusic();
+  });
 }
 // a pause the app didn't ask for — another app took the audio focus, ⏸ in the media
 // notification, headphones unplugged… → hold the music, so the other app can play
@@ -4814,8 +4947,8 @@ function musicPlayedOutside(a) {
 }
 function resumeMusic() {
   musicHeld = false;
-  Object.values(musicTracks).forEach(a => { a._recov = 0; a._retryAt = 0; });
   mlog('♪ ▶ resumed by the user');
+  musicRebuild('resume');   // the old element may be tied to a dead output — new ones start clean
   renderMusicHold(); updateMusic();
   showStatusMsg('♪ music resumed');
 }
@@ -4849,8 +4982,13 @@ function musicRecover(a, why) {
   a._progAt = now;
 }
 // a "playing" track must keep moving — no progress for a while = stuck (lost audio output…)
+const MUSIC_BEAT_MS = 120000;   // "still playing" line in the log — shows the position really moved
 function musicWatch(a) {
   const now = Date.now(), ct = a.currentTime;
+  if (now - (a._beatAt || 0) >= MUSIC_BEAT_MS) {
+    if (a._beatAt) mlog(a._stem + ': playing at ' + ct.toFixed(1) + ' s · vol ' + Math.round(a.volume * 100) + ' %');
+    a._beatAt = now;
+  }
   if (ct !== a._ct) { a._ct = ct; a._progAt = now; if (a._recov && now - a._recovAt > 30000) a._recov = 0; return; }
   if (now - (a._progAt || now) > MUSIC_STALL_MS) musicRecover(a, 'stuck at ' + ct.toFixed(1) + ' s');
 }
@@ -4918,7 +5056,8 @@ function copyMusicLog() {
   const files = Object.entries(musicSrc).map(([k, s]) => k + ' ' + s.st).join(' · ') || '–';
   const tracks = Object.entries(musicTracks).map(([k, a]) =>
     `${k}: ${a.paused ? 'paused' : 'playing'} at ${(a.currentTime || 0).toFixed(1)} s · ready ${a.readyState}${a.error ? ' · error ' + a.error.code : ''}`).join('\n');
-  copyText(`music ${musicOn ? 'on' : 'off'}${musicHeld ? ' (on hold)' : ''} · files: ${files}\n${tracks}\n${musicLog.join('\n')}`, '✓ music log copied');
+  const tones = window._actx ? window._actx.state : '–';
+  copyText(`music ${musicOn ? 'on' : 'off'}${musicHeld ? ' (on hold)' : ''} · files: ${files}\nalert tones: ${tones} · page ${document.visibilityState}\n${tracks}\n${musicLog.join('\n')}`, '✓ music log copied');
 }
 // writes to whichever scope is active: per-workout override (wk.music, syncs) or
 // the general device default (musicSelDev, localStorage)
@@ -4968,7 +5107,9 @@ function previewMusic(kind) {
     if (musicPrev && musicPrev.a === a) { showStatusMsg('⚠ music/' + stem + '.mp3 not found', 4000); stopMusicPreview(); }
   });
   musicPrev = { a, kind, stem };
-  a.play().catch(() => {});
+  mlog('preview ' + stem);
+  a.addEventListener('playing', () => mlog('preview ' + stem + ': playing'));
+  a.play().catch(e => mlog('preview ' + stem + ': play() refused — ' + ((e && e.name) || e)));
   updateMusic();
   updatePreviewBtns();
 }
@@ -5065,11 +5206,37 @@ function musicTarget() {
 // idempotent — safe to call from every tick; play() rejection (autoplay policy
 // before the first user gesture) is ignored, the next tap-driven call succeeds.
 // Paused tracks keep their position, so switching back resumes where they left off.
+// Chrome lets a page play sound only after a tap on it — a page reloaded mid-workout
+// hasn't had one yet. The first tap anywhere starts the music (and the alert tones).
+let musicTapHooked = false;
+function musicNeedTap() {
+  if (musicTapHooked) return;
+  musicTapHooked = true;
+  showStatusMsg('♪ tap anywhere to start the music', 8000);
+  document.addEventListener('pointerdown', () => {
+    musicTapHooked = false;
+    const ctx = window._actx; if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+    Object.values(musicTracks).forEach(a => { a._nagged = false; });
+    updateMusic();
+  }, { once: true, capture: true });
+}
+let musicLastWant;   // the last target logged — each change goes to the music log
+function musicSilenceWhy() {
+  const r = wk && wk.run;
+  if (musicPrev) return 'preview';
+  if (musicHeld) return 'on hold';
+  if (!musicOn) return 'music off';
+  if (!r || !r.startedAt) return 'not running';
+  if (r.phase === 'done') return 'done';
+  if (r.pausedLeft != null) return 'workout paused';
+  return 'no music for this part';
+}
 function updateMusic() {
   const r = wk && wk.run;
   if (musicHeld && !(r && r.startedAt && r.phase && r.phase !== 'done')) { musicHeld = false; renderMusicHold(); }   // run over → the next one starts with music again
   syncMediaState();
   const want = musicTarget();
+  if (want !== musicLastWant) { mlog('♪ ' + (want || 'silence (' + musicSilenceWhy() + ')')); musicLastWant = want; }
   Object.entries(musicTracks).forEach(([stem, a]) => { if (stem !== want) { a._want = false; if (!a.paused) a.pause(); } });
   if (!want) return;
   const s = musicLoad(want);
@@ -5081,7 +5248,11 @@ function updateMusic() {
   a._want = true;   // also when it already plays (resumed by Chrome) — its next outside pause must hold the music
   if (a.paused) {
     a._progAt = Date.now(); a._ct = a.currentTime;
-    a.play().catch(e => { if (e && e.name !== 'AbortError' && !a._nagged) { a._nagged = true; mlog(want + ': play() refused — ' + e.name); } });
+    a.play().catch(e => {
+      if (!e || e.name === 'AbortError') return;
+      if (!a._nagged) { a._nagged = true; mlog(want + ': play() refused — ' + e.name); }
+      if (e.name === 'NotAllowedError') musicNeedTap();
+    });
     return;
   }
   musicWatch(a);
@@ -5131,6 +5302,7 @@ function discardWorkout() {
   closeModal('finishModal');
   pushUndo();
   wk.run = null; wk.note = '';
+  saveLive();   // run over → its stored sensor traces go
   wk.exercises.forEach(ex => { ex.snote = ''; ex.tech = null; ex.rir = null; ex.sets.forEach(s => { s.done = false; s.dn = 0; s.snote = ''; delete s.ivm; }); });
   schedSave(); renderMain(); renderNotes(); updateMusic();
   showSave('✕ workout discarded (not logged) — undo ↩ restores it');
@@ -5185,6 +5357,7 @@ function confirmFinish() {
   };
   archive.push(entry); saveArchive();
   wk.run = null; wk.note = '';
+  saveLive();   // run over → its stored sensor traces go
   // planned times (durSec) stay for next time; a set that WAS trained drops its planned-change
   // mark (the log now carries that value) — a skipped one keeps it, it is still pending
   wk.exercises.forEach(ex => {
