@@ -737,9 +737,6 @@ textarea::placeholder{color:var(--mid)}
 /* Done groups weeks under Later's year/month headers — the month gets weight so it reads above the (muted) week headers */
 #week-list .later-month-hdr{color:var(--black);font-weight:600}
 .week-section-sel{font-size:.68rem;font-weight:400;text-transform:none;letter-spacing:0;color:var(--muted);cursor:pointer;margin-left:auto}
-.week-note{font-family:'DM Sans',sans-serif;font-size:.82rem;line-height:1.55;color:var(--black);background:var(--off);border:1px dashed var(--mid);border-radius:var(--r);padding:.4rem .55rem;outline:none;resize:vertical;width:100%;min-height:2rem;margin-top:.1rem}
-.week-note:focus{outline:2px solid var(--black);outline-offset:1px;background:var(--w)}
-.week-note::placeholder{color:var(--mid)}
 /* per-day note — same look as the week note; lives in the day record, so it follows the day into Done and the export */
 .day-note{flex:0 0 auto;margin-top:calc(.35rem/var(--pzc,1))}
 .day-note-flag{font-size:.72rem;color:var(--muted);flex-shrink:0}
@@ -759,10 +756,10 @@ textarea::placeholder{color:var(--mid)}
 .eval-title{font-size:.65rem;font-weight:500;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .eval-range{font-family:'DM Mono',monospace;font-size:.65rem;color:var(--muted);background:none;border:1px solid var(--light);border-radius:var(--r);padding:.05rem .3rem;cursor:pointer;margin-left:auto;flex-shrink:0;white-space:nowrap}
 .eval-add{font-size:.72rem;padding:.15rem .35rem;opacity:.7}
-/* the text, rendered (markdown) — the week-note look; a tap opens it in the item dialog */
-.eval-text{font-size:.82rem;line-height:1.55;color:var(--black);background:var(--off);border:1px dashed var(--mid);border-radius:var(--r);padding:.4rem .55rem;white-space:pre-wrap;word-break:break-word;min-height:2rem;cursor:pointer}
+/* the text, rendered (markdown); a tap opens it in the item dialog — evaluation and day note alike */
+.eval-text,.day-note-view{font-size:.82rem;line-height:1.55;color:var(--black);background:var(--off);border:1px dashed var(--mid);border-radius:var(--r);padding:.4rem .55rem;white-space:pre-wrap;word-break:break-word;min-height:2rem;cursor:pointer}
 .eval-ph{color:var(--mid)}
-@media(hover:hover){.eval-text:hover{border-color:var(--black)}}
+@media(hover:hover){.eval-text:hover,.day-note-view:hover{border-color:var(--black)}}
 /* evaluation ratings — optional 1–5 per metric: ● up to the value, ○ above it (shape, not colour → e-ink) */
 .eval-rates{display:grid;grid-template-columns:repeat(auto-fill,minmax(11.5rem,1fr));column-gap:calc(.9rem/var(--pzc,1));margin:calc(.05rem/var(--pzc,1)) 0 calc(.15rem/var(--pzc,1))}
 .eval-rate{display:flex;align-items:center;gap:.25rem;min-width:0}
@@ -1004,7 +1001,8 @@ textarea::placeholder{color:var(--mid)}
       <!-- list + day note scroll together, so the note sits right under the last task instead of being pinned to the bottom -->
       <div id="day-scroll" style="display:flex;flex-direction:column;overflow-y:auto;flex:1;min-height:0">
         <div id="item-list" style="display:flex;flex-direction:column;gap:.1rem;margin-top:.2rem"></div>
-        <textarea id="dayNoteTa" class="week-note day-note" placeholder="note for this day…" oninput="onDayNoteInput(this)" onfocus="autoGrowTextarea(this)"></textarea>
+        <!-- rendered markdown; a tap opens it in the item dialog (checklist, headings … — see DAY NOTE) -->
+        <div id="dayNoteView" class="day-note-view md day-note" onclick="mdLinkTapped(event)||openDayNote()" title="tap to open — markdown like a task's description (? in the dialog)"></div>
       </div>
     </div>
     <div id="pane-hotovo" class="notes-pane">
@@ -5907,22 +5905,40 @@ function applySessionData(d) {
   syncDayNoteUi();               // the from–to chip in the Timeline title is filled by renderTimeline()
 }
 
-// Pushes dayNote into the field (day switch, undo, sync merge, tab switch). Never while the user
-// is typing in it — that would move the caret; the model is already up to date from oninput.
+// Renders dayNote under the list (day switch, undo, sync merge, tab switch, after the dialog saves).
 function syncDayNoteUi() {
-  const ta = el('dayNoteTa'); if (!ta) return;
-  if (document.activeElement !== ta) ta.value = dayNote;
-  autoGrowTextarea(ta);          // no-op while the Week/Next pane is hidden (offsetParent === null)
+  const v = el('dayNoteView'); if (!v) return;
+  v.innerHTML = dayNoteHtml(dayNote);
+}
+// the rendered note, or the placeholder that invites a tap (shared by the day pane and the Done preview)
+function dayNoteHtml(note) {
+  return String(note || '').trim() ? noteDisplay(String(note)) : '<span class="eval-ph">note for this day… — tap to write</span>';
 }
 
-// Typing in the day note: update the model + grow, persist debounced (schedSave → autoSavePlanDay
-// stamps mt only on a real change, so LWW sync picks it up). No pushUndo per keystroke.
-function onDayNoteInput(ta) {
-  const had = !!dayNote.trim();
-  dayNote = ta.value;
-  autoGrowTextarea(ta);
-  if (had !== !!dayNote.trim()) renderDayButtons();   // the ✎ marker on the day button appears / disappears
-  schedSave();
+// ── DAY NOTE ─────────────────────────────────────────────────────────────────
+// Like the upkeep note and the evaluation: the list shows the note rendered, a tap opens it in the item
+// dialog (#itemEditModal) through a stand-in ctx — live markdown, checklist, contents, the lot. No name
+// field (a day has none); "save" hands the text back. The day's mt is stamped by autoSavePlanDay() only
+// on a real change (LWW). The view memory (source / Checklist tab …) is per date: 'dn:<date>'.
+function dayNoteCtx(date, note, onSave) {
+  const ctx = standInCtx('daynote', { id: 'dn:' + (date || 'session'), text: '', note: String(note || '') }, onSave);
+  ctx.tag = date ? 'note · ' + evalDayLabel(date) : 'note';
+  ctx.noName = true;
+  ctx.notePh = 'Note for this day…';
+  return ctx;
+}
+function openDayNote() {
+  const win = activeWin, date = activePlanDate;
+  openItemEdit(dayNoteCtx(date, dayNote, (_name, note) => {
+    if (activeWin !== win || activePlanDate !== date) { showStatusMsg('another day is open now — note not saved', 2600); return; }
+    if (note === dayNote) return;
+    pushUndo();
+    const had = !!dayNote.trim();
+    dayNote = note;
+    syncDayNoteUi();
+    if (had !== !!dayNote.trim()) renderDayButtons();   // the ✎ marker on the day button appears / disappears
+    schedSave();
+  }), 0);
 }
 function sessionSnap() { return JSON.stringify(getSessionData()); }
 function saveSession() {
@@ -10746,7 +10762,6 @@ function switchNotesTab(name) {
     renderLater();
   }
   renderTimeline();  // central panel follows the tab: Later → day-overview calendar, otherwise the hour timeline
-  syncDayNoteUi();   // the field was hidden until now → autoGrow measured 0, re-grow it
   updateAbbrevHint();
   updatePlanAheadNote();
   updateUndoBtn();   // ↩/↪ reflects the active card stack (Later has its own)
@@ -11208,8 +11223,6 @@ function renderWeekTab() {
   });
   const prevScroll = list.scrollTop;   // rebuilding innerHTML resets scroll → restore it (an open inline preview may be scrolled deep in the list)
   list.innerHTML = html;
-  // size multi-line notes to fit (visible sections only — collapsed ones have no layout height)
-  list.querySelectorAll('.week-note').forEach(ta => { if (ta.value && ta.offsetParent) autoGrowTextarea(ta); });
   list.scrollTop = prevScroll;
   // an open inline preview lost its dnd binding when innerHTML was rebuilt above → rewire it
   if (inlinePreviewKey) {
@@ -11257,27 +11270,23 @@ function refreshInlineWrap(type, id) {
   if (!wrap || !rec) return;
   wrap.outerHTML = type === 'weekDay' ? renderDayRow(rec) : renderPlanRow(rec);
   initInlinePreviewDnd(type, id);
-  autoGrowTextarea(el('inlNote-' + type + '-' + id));   // rebuilt markup → size the note to its text again
 }
 
-// Day note edited inside the Done preview: model first, persist (+sync) debounced — no re-render,
-// so the caret stays put. If the record IS the active day, the live buffer must follow, otherwise
-// the next autoSavePlanDay() flush would write the stale note back over it.
-let _inlNoteTimer = null;
-function inlineNoteInput(type, id, ta) {
+// Day note of a Done record: opens in the item dialog like the live day's (see DAY NOTE). The record is
+// looked up again on save (sync may have replaced it meanwhile). If it IS the active day, the live
+// buffer must follow, otherwise the next autoSavePlanDay() flush would write the stale note back over it.
+function openInlineNote(type, id) {
   const rec = getInlinePreviewRecord(type, id); if (!rec) return;
-  autoGrowTextarea(ta);
-  if ((rec.note || '') === ta.value) return;
-  rec.note = ta.value;
-  rec.mt = Date.now();
-  if (type === 'weekDay' && rec.date === activePlanDate) { dayNote = ta.value; syncDayNoteUi(); }
-  clearTimeout(_inlNoteTimer);
-  _inlNoteTimer = setTimeout(() => {
-    if (type !== 'weekDay') { saveWeekPlans(); return; }   // both save functions are sync-wrapped
-    saveWeek();
-    renderDayButtons();                                    // the ✎ marker on the day button follows
-    if (rec.date === activePlanDate) saveSession();        // active day → keep the session copy in step
-  }, 500);
+  const win = activeWin;
+  openItemEdit(dayNoteCtx(rec.date, rec.note, (_name, note) => {
+    if (activeWin !== win) { showStatusMsg('another window is open now — note not saved', 2600); return; }
+    const cur = getInlinePreviewRecord(type, id);
+    if (!cur) { showStatusMsg('the day was deleted meanwhile — note not saved', 2600); return; }
+    if ((cur.note || '') === note) return;
+    cur.note = note;
+    if (type === 'weekDay' && cur.date === activePlanDate) { dayNote = note; syncDayNoteUi(); saveSession(); }
+    commitInlineChange(type, id);   // stamps mt, saves (sync-wrapped), the ✎ marker on the day button follows
+  }), 0);
 }
 
 function initInlinePreviewDnd(type, id) {
@@ -11349,8 +11358,7 @@ function renderInlinePreviewBody(type, id) {
       <span>window</span>
       <button type="button" class="tl-win-chip" onclick="inlineOpenWindowPicker(this,${jsArg(String(type))},${jsArg(id)})" title="from / to — click to change">${esc(rec.windowStart || '6:00')}–${esc(rec.windowEnd || '14:00')}</button>
     </div>${tl}<div class="preview-item-list" id="inlItems-${esc(type)}-${esc(id)}" style="display:flex;flex-direction:column;gap:.1rem">${itemsHtml}</div>
-    <textarea id="inlNote-${esc(type)}-${esc(id)}" class="week-note day-note" placeholder="note for this day…"
-      oninput="inlineNoteInput(${jsArg(String(type))},${jsArg(id)},this)" onfocus="autoGrowTextarea(this)">${esc(rec.note || '')}</textarea>
+    <div class="day-note-view md day-note" onclick="mdLinkTapped(event)||openInlineNote(${jsArg(String(type))},${jsArg(id)})" title="tap to open — markdown like a task's description (? in the dialog)">${dayNoteHtml(rec.note)}</div>
     <div class="notes-add" style="margin-top:.4rem">
       <textarea id="inlAddText" autocapitalize="none" placeholder="${esc(quickAddPlaceholder())}" rows="2"
         onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();inlineAddQuick();}"></textarea>
