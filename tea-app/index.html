@@ -408,6 +408,19 @@ html.dark .btn-log{background:var(--black);color:var(--w)}
 .log-entry textarea::placeholder{color:var(--mid)}
 .log-entry textarea:focus{background:var(--off)}
 .log-empty{font-size:.82rem;color:var(--muted);font-style:italic;padding:.2rem 0}
+/* per-pour notes of a log entry (rinse / steep N) — a collapsible list under the entry's main note */
+.pour-wrap{border-top:var(--b)}
+.pour-tog{display:flex;align-items:center;gap:.4rem;width:100%;font-family:'DM Sans',sans-serif;font-size:.72rem;color:var(--muted);background:var(--off);border:none;padding:.28rem .7rem;cursor:pointer;text-align:left}
+@media(hover:hover){.pour-tog:hover{color:var(--black)}}
+.pour-cnt{font-family:'DM Mono',monospace;font-size:.68rem}
+.pour-list{display:none;flex-direction:column}
+.pour-wrap.open .pour-list{display:flex}
+.pour-row{display:flex;align-items:flex-start;gap:calc(.5rem/var(--pzc,1));padding:calc(.15rem/var(--pzc,1)) calc(.7rem/var(--pzc,1));border-top:var(--b)}
+.pour-lbl{font-family:'DM Mono',monospace;font-size:.68rem;color:var(--muted);flex:0 0 auto;min-width:5.6rem;padding-top:.32rem;white-space:nowrap}
+.pour-lbl b{color:var(--dark);font-weight:500}
+.pour-wrap .pour-ta{flex:1 1 auto;width:auto;min-width:0;min-height:0;height:auto;font-family:'DM Sans',sans-serif;font-size:.8rem;line-height:1.5;color:var(--black);background:var(--w);border:none;border-radius:0;outline:none;resize:none;overflow-y:hidden;padding:.25rem .3rem}
+.pour-wrap .pour-ta:focus{background:var(--off)}
+.pour-wrap .pour-ta::placeholder{color:var(--mid)}
 
 /* SELLERS */
 .seller-add-input{flex:1;min-width:0;font-family:'DM Sans',sans-serif;font-size:.8rem;color:var(--black);background:var(--w);border:var(--bh);border-radius:var(--r);padding:.4rem .6rem;outline:none}
@@ -1827,7 +1840,7 @@ function renderArchLogs(entry){
         <span class="log-date-edit" style="font-family:'DM Mono',monospace;font-size:.7rem;color:var(--muted);flex-shrink:0" onclick="openLogDate('arch',${jsArg(entry.id)},${jsArg(l.id)})" title="change date &amp; time">${esc(l.date||'—')}</span>
         <span style="font-size:.72rem;color:var(--dark);white-space:pre-wrap;word-break:break-word">${esc(l.setup||'')}</span>
       </div>
-      <textarea class="arch-log-ta" data-log-id="${esc(l.id)}" placeholder="tasting notes for this session…" oninput="updateArchLogText(${jsArg(l.id)},this)">${esc(l.text||'')}</textarea></div>`).join('');
+      <textarea class="arch-log-ta" data-log-id="${esc(l.id)}" placeholder="tasting notes for this session…" oninput="updateArchLogText(${jsArg(l.id)},this)">${esc(l.text||'')}</textarea>${pourNotesHtml('arch',l)}</div>`).join('');
   requestAnimationFrame(()=>el('apm-log-list').querySelectorAll('.arch-log-ta').forEach(autoResizeTA));
 }
 function toggleArchPreviewFav(){if(archPreviewId)toggleArchFav(archPreviewId);}
@@ -4289,6 +4302,8 @@ function buildLogSection(name,d,logs,sub=''){
       if(st)out.push('','```',st,'```');
       const tx=(e.text||'').trim();
       if(tx)out.push('',tx);
+      const pn=pourRows(e).filter(r=>r.note.trim());
+      if(pn.length)out.push('',...pn.map(r=>'- **'+r.name+':** '+r.note.trim().replace(/\n/g,'\n  ')));
     });
   }
   return out.join('\n');
@@ -4448,6 +4463,66 @@ function updateLogText(id,val){
   if(e){e.text=val;saveLog();}
 }
 
+/* ── POUR NOTES — a note per rinse / steep of a log entry, on top of the entry's main note ── */
+// stored on the log entry (not in its data{}, which is the brewing snapshot copied into templates / the form):
+// l.pours = { r: 'rinse note', '1': 'steep 1 note', … } — keyed by steep number, empty notes dropped.
+// A row is listed for each pour of the entry's brewing (rinse only when it was on), plus any key that has a note
+// although its pour isn't there (rinse switched off / steeps removed later) — a note is never hidden.
+const POUR_OPEN_KEY='cajovy-pour-open';
+let pourOpen=new Set();
+try{(JSON.parse(localStorage.getItem(POUR_OPEN_KEY)||'[]')||[]).forEach(id=>pourOpen.add(String(id)));}catch(e){}
+function pourRows(l){
+  const d=l.data||{},p=(l.pours&&typeof l.pours==='object')?l.pours:{},rows=[];
+  const note=k=>typeof p[k]==='string'?p[k]:'';
+  if(d.checks?.chkRinse||note('r')){
+    rows.push({key:'r',name:'rinse',par:d.checks?.chkRinse?(d.rinseSec||'15')+' s'+(d.rinseTemp?' · '+d.rinseTemp+'°':''):'',note:note('r')});
+  }
+  const steeps=d.steeps||[];
+  const maxKey=Object.keys(p).reduce((m,k)=>{const n=+k;return Number.isInteger(n)&&n>0&&note(k)?Math.max(m,n):m;},0);
+  for(let n=1;n<=Math.max(steeps.length,maxKey);n++){
+    const s=steeps[n-1];
+    if(!s&&!note(n))continue;
+    rows.push({key:String(n),name:'steep '+n,par:s?s.sec+' s'+(s.temp?' · '+s.temp+'°':''):'',note:note(n)});
+  }
+  return rows;
+}
+function pourCntText(rows){const n=rows.filter(r=>r.note.trim()).length;return n?'· '+n:'';}
+function pourNotesHtml(scope,l){
+  const rows=pourRows(l);
+  if(!rows.length)return'';
+  const open=pourOpen.has(String(l.id));
+  return`<div class="pour-wrap${open?' open':''}">
+      <button class="pour-tog" onclick="togglePours(this,${jsArg(l.id)})" title="notes for each pour — rinse and steeps"><span class="pour-arr">${open?'▾':'▸'}</span>pour notes <span class="pour-cnt">${esc(pourCntText(rows))}</span></button>
+      <div class="pour-list">${rows.map(r=>`
+        <div class="pour-row"><span class="pour-lbl"><b>${esc(r.name)}</b>${r.par?' '+esc(r.par):''}</span><textarea class="pour-ta" rows="1" placeholder="${esc(r.name)}…" oninput="updatePourNote(${jsArg(scope)},${jsArg(l.id)},${jsArg(r.key)},this)">${esc(r.note)}</textarea></div>`).join('')}
+      </div>
+    </div>`;
+}
+function togglePours(btn,logId){
+  const w=btn.closest('.pour-wrap');if(!w)return;
+  const open=!w.classList.contains('open');
+  w.classList.toggle('open',open);
+  const a=btn.querySelector('.pour-arr');if(a)a.textContent=open?'▾':'▸';
+  const k=String(logId);
+  pourOpen.delete(k);if(open)pourOpen.add(k);   // re-add → newest last, the cap below drops the oldest
+  try{localStorage.setItem(POUR_OPEN_KEY,JSON.stringify([...pourOpen].slice(-200)));}catch(e){}
+  if(open)w.querySelectorAll('.pour-ta').forEach(autoResizeTA);
+}
+// scope 'lib' = the open tea's log · 'arch' = the archive preview
+function updatePourNote(scope,logId,key,ta){
+  const owner=scope==='arch'?archive.find(e=>e.id===archPreviewId):library.find(e=>e.id===activeLibId);
+  const l=owner&&(owner.logs||[]).find(x=>x.id===logId);if(!l)return;
+  const v=ta.value.trim()?ta.value:'';   // whitespace only = no note
+  const cur=l.pours&&typeof l.pours[key]==='string'?l.pours[key]:'';
+  if(cur===v)return;   // stamp mt only on a real change
+  const p={...(l.pours&&typeof l.pours==='object'?l.pours:{})};   // a new object — a duplicated tea may share the old one
+  if(v)p[key]=v;else delete p[key];
+  if(Object.keys(p).length)l.pours=p;else delete l.pours;
+  if(scope==='arch'){owner.mt=Date.now();saveArchive();}else saveLog();
+  autoResizeTA(ta);
+  const c=ta.closest('.pour-wrap')?.querySelector('.pour-cnt');if(c)c.textContent=pourCntText(pourRows(l));
+}
+
 /* ── LOG ENTRY DATE — change date & time after the fact (session logged later / clock was off) ── */
 // scope 'lib' = a library tea's log · 'arch' = the log in the archive preview. The owner id is kept, not the scope's
 // "current" tea, so the save lands on the record the modal was opened for.
@@ -4508,7 +4583,7 @@ function openLogEdit(logId){
   el('le-chkCover').checked=!!ch.chkCover;
   el('le-chkThermometer').checked='chkThermometer' in ch?!!ch.chkThermometer:true;
   leEditCoolPours=d.coolPours||0;
-  leEditSteeps=(d.steeps||[]).map(s=>({sec:s.sec,temp:s.temp||''}));
+  leEditSteeps=(d.steeps||[]).map((s,i)=>({sec:s.sec,temp:s.temp||'',src:i}));
   renderLeEditSteeps();
   updateLeRinseRow();updateLeCoolRow();
   el('logEditModal').classList.add('open');
@@ -4539,7 +4614,8 @@ function renderLeEditSteeps(){
 }
 
 function leSyncSteepsFromDom(){
-  leEditSteeps=leEditSteeps.map((_,i)=>({
+  leEditSteeps=leEditSteeps.map((s,i)=>({
+    src:s.src,   // the steep's index in the log entry before this edit — its pour note moves with it
     sec:Math.max(5,parseInt(el('les-sec-'+i)?.value)||60),
     temp:el('les-tmp-'+i)?.value||''
   }));
@@ -4552,8 +4628,16 @@ function leAddSteep(){
   renderLeEditSteeps();
 }
 
-function leRemoveSteep(i){
+async function leRemoveSteep(i){
   leSyncSteepsFromDom();
+  const src=leEditSteeps[i]?.src;
+  if(editingLogId!==null&&src!=null){
+    const e=(getActiveLogs()||[]).find(x=>x.id===editingLogId);
+    const note=e&&e.pours?String(e.pours[src+1]||'').trim():'';
+    const short=note.length>60?note.slice(0,60)+'…':note;
+    if(note&&!await customConfirm('Steep '+(i+1)+' has a note: "'+short+'". Remove the steep together with its note? (applies when you save)','remove'))return;
+    leSyncSteepsFromDom();   // the modal stayed open behind the question — pick up anything typed meanwhile
+  }
   leEditSteeps.splice(i,1);
   renderLeEditSteeps();
 }
@@ -4689,6 +4773,15 @@ function saveLogEdit(){
   d.checks={chkWarm:el('le-chkWarm').checked,chkRinse:el('le-chkRinse').checked,chkSieve:el('le-chkSieve').checked,chkCover:el('le-chkCover').checked,chkThermometer:el('le-chkThermometer').checked};
   d.coolPours=el('le-chkThermometer').checked?0:leEditCoolPours;
   d.steeps=leEditSteeps.map(s=>({sec:s.sec,temp:s.temp}));
+  // pour notes are keyed by steep number → follow the steeps' new order; a removed steep takes its note along
+  // (confirmed in leRemoveSteep). Notes past the old steep count (no steep of their own) stay past the new one.
+  if(e.pours){
+    const op=e.pours,oldN=(e.data?.steeps||[]).length,np={};
+    if(op.r)np.r=op.r;
+    leEditSteeps.forEach((s,j)=>{if(s.src!=null&&op[s.src+1])np[j+1]=op[s.src+1];});
+    Object.keys(op).forEach(k=>{const n=+k;if(Number.isInteger(n)&&n>oldN&&op[k])np[leEditSteeps.length+n-oldN]=op[k];});
+    if(Object.keys(np).length)e.pours=np;else delete e.pours;
+  }
   e.data=d;
   const teaName=(e.setup||'').split('\n')[0].split(' · ')[0];
   e.setup=buildSetupFromData(d,teaName);
@@ -4774,6 +4867,7 @@ function renderLog(){
       </div>
       <textarea id="log-text-${esc(e.id)}" placeholder="Taste, color, what to change next time…"
         oninput="autoResizeTA(this);updateLogText(${jsArg(e.id)},this.value)">${esc(e.text)}</textarea>
+      ${pourNotesHtml('lib',e)}
     </div>`}).join('');
   list.querySelectorAll('textarea').forEach(autoResizeTA);
 }
