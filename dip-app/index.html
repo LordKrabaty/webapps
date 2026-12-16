@@ -543,6 +543,13 @@ html.dark input[type="date"]{color-scheme:dark}
 .var-item.active .var-star{color:var(--mid)}
 .var-item.active .var-star.on{color:var(--w)}
 @media(hover:hover){.var-star:hover{color:var(--black)}.var-item.active .var-star:hover{color:var(--w)}}
+/* ⚑ in lab / production testing = dashed frame (like an alternative not approved yet); ★ always first → no grip, an empty slot */
+.var-item.test{border-style:dashed;border-color:var(--dark)}
+.var-item.test.active{border-color:var(--black)}
+.var-test{white-space:nowrap}
+.var-test-t{font-family:'DM Mono',monospace;font-size:.66rem;margin-left:.15rem;vertical-align:middle}
+.var-grip-off{width:18px;margin:0 -.3rem 0 -.25rem;flex-shrink:0;align-self:center}
+.var-ph{visibility:hidden}
 .var-item.dragging{opacity:.45}
 .var-item.drag-over-top{box-shadow:0 -3px 0 var(--black)}
 .var-item.drag-over-bottom{box-shadow:0 3px 0 var(--black)}
@@ -1025,10 +1032,10 @@ function renderLibrary() {
     + list.filter(e => dipType(e) === k).map(libItemHtml).join('')).join('');
 }
 function libItemHtml(e) {
-  const u = usedVarOf(e);
+  const u = usedVarOf(e), tv = varListOrder(e).filter(v => varTest(e, v));   // ⚑ in testing, in list order: "V7 lab, V8 prod"
   return `<div class="lib-item${e.id === activeLibId ? ' active' : ''}" data-dnd="${esc(e.id)}" data-grp="${esc(dipType(e))}" onclick="loadSolution(${jsArg(e.id)})">
       <span class="lib-grip" title="drag to change the order (within its type)">${GRIP_SVG}</span>
-      <span class="lib-item-name"><b>${esc(e.name || 'untitled')}</b>${u ? ` <span class="lib-used" title="the variant in use">★ ${esc(u.name || '—')}</span>` : ''}${e.desc ? ' · ' + esc(e.desc) : ''}</span>
+      <span class="lib-item-name"><b>${esc(e.name || 'untitled')}</b>${u ? ` <span class="lib-used" title="the variant in use">★ ${esc(u.name || '—')}</span>` : ''}${tv.length ? ` <span class="lib-used" title="in testing — lab / production">⚑ ${esc(tv.map(v => (v.name || '—') + ' ' + varTestShort(varTest(e, v))).join(', '))}</span>` : ''}${e.desc ? ' · ' + esc(e.desc) : ''}</span>
       <span class="lib-item-n" title="variants">${e.vars.length}</span>
       <button class="lib-item-del" onclick="event.stopPropagation();deleteSolution(${jsArg(e.id)})" title="delete dip"><svg viewBox="0 0 10 10"><line x1="1" y1="1" x2="9" y2="9"/><line x1="9" y1="1" x2="1" y2="9"/></svg></button>
     </div>`;
@@ -1740,6 +1747,8 @@ function normVariant(v) {
   // `line` = line additions of the system recipe (the defoamer added on the line) — only when there are some
   if (Array.isArray(v.line) && v.line.length) out.line = v.line.map(x => { x = x && typeof x === 'object' ? x : {}; return { ...x, id: numId(x.id), mat: refId(x.mat), q: numOrNull(x.q) }; });
   else delete out.line;
+  // `test` = ⚑ in testing: 'lab' | 'prod' (see VAR_TEST) — only when set; a value a newer build may store is kept as it is
+  if (out.test == null || out.test === false || out.test === '') delete out.test;
   const k = legacyStr(v);
   if (k != null) undiluteVariant(out, k);
   // maturing out of the legacy section notes (a section without the `mature` field). The latex part does not
@@ -2026,6 +2035,15 @@ function varDiff(a, b) {
 // ── ACTIVE SOLUTION / VARIANT ─────────────────────────────────────────────
 // the variant marked ★ in use (solution.used — synced with the dip); null when none or it was deleted
 function usedVarOf(sol) { return sol && sol.used != null ? (sol.vars.find(v => v.id === sol.used) || null) : null; }
+// ⚑ a variant still in testing — in the lab or in production, not running normally yet (variant.test, only when set;
+// data of the variant: synced, undo). Any number per dip, never the ★ one (that one runs normally). It only marks — the
+// order stays the user's. A status from a newer build is kept and shown as it is.
+const VAR_TEST = [['lab', 'lab testing', 'lab'], ['prod', 'production testing', 'prod']];   // key, name, short
+const VAR_TEST_NAME = Object.fromEntries(VAR_TEST.map(x => [x[0], x[1]]));
+const VAR_TEST_SHORT = Object.fromEntries(VAR_TEST.map(x => [x[0], x[2]]));
+function varTest(sol, v) { return !v || v.test == null || v.test === false || v.test === '' || v === usedVarOf(sol) ? null : String(v.test); }
+function varTestName(k) { return VAR_TEST_NAME[k] || k; }
+function varTestShort(k) { return VAR_TEST_SHORT[k] || k; }
 // the default variant of a dip: the one in use, else the top of the list (= the last in the array, new variants go there)
 function defVarOf(sol) { return sol && sol.vars.length ? (usedVarOf(sol) || sol.vars[sol.vars.length - 1]) : null; }
 function activeVar() {
@@ -2088,7 +2106,10 @@ function switchMainTab(t) {
 function chipsHtml(av) {
   const used = usedVarOf(cur);
   return '<div class="var-chips"><span class="var-chips-label">variants</span>'
-    + varListOrder().map(v => `<button class="chip${v === av ? ' on' : ''}" onclick="selectVariant(${jsArg(v.id)})"${v === used ? ' title="★ the variant in use"' : ''}>${v === used ? '★ ' : ''}<span id="chip-${esc(v.id)}">${esc(v.name || '—')}</span></button>`).join('')
+    + varListOrder().map(v => {
+      const t = varTest(cur, v), mk = v === used ? '★' : t ? '⚑' : '';   // ★ in use · ⚑ in lab / production testing
+      return `<button class="chip${v === av ? ' on' : ''}" onclick="selectVariant(${jsArg(v.id)})"${mk ? ` title="${esc(mk === '★' ? '★ the variant in use' : '⚑ ' + varTestName(t))}"` : ''}>${mk ? mk + ' ' : ''}<span id="chip-${esc(v.id)}">${esc(v.name || '—')}</span></button>`;
+    }).join('')
     + '<button class="chip" onclick="newVariant()" title="new variant — a copy of the active one">+</button></div>';
 }
 function headHtml(v) {
@@ -2127,8 +2148,8 @@ function dipSubHtml(s, r) {
   if (!n) return '<b>dip deleted</b> · calculated with its last solid ' + (r.conc != null ? fmtNum(r.conc) + ' %' : '?') + ', no price';
   if (n.sol === cur || dipUses(n.sol.id, cur.id)) return '<b>circular — ' + esc(n.sol.name || 'untitled') + ' contains this dip</b> · calculated with the stored solid, no price';
   const used = usedVarOf(n.sol), nc = nestedCalc(r), parts = [];
-  parts.push(`<select class="rc-dv ed" onchange="onRowDv(${jsArg(s.id)},${jsArg(r.id)},this.value)" title="the variant of ${esc(n.sol.name || 'untitled')} used here — the solid and price come from its recipe (★ = the variant marked in use there)">`
-    + n.sol.vars.slice().reverse().map(x => `<option value="${esc(x.id)}"${x === n.v ? ' selected' : ''}>${x === used ? '★ ' : ''}${esc(x.name || '—')}</option>`).join('') + '</select>');
+  parts.push(`<select class="rc-dv ed" onchange="onRowDv(${jsArg(s.id)},${jsArg(r.id)},this.value)" title="the variant of ${esc(n.sol.name || 'untitled')} used here — the solid and price come from its recipe (★ = the variant marked in use there, ⚑ = in lab / production testing)">`
+    + varListOrder(n.sol).map(x => { const t = varTest(n.sol, x); return `<option value="${esc(x.id)}"${x === n.v ? ' selected' : ''}>${x === used ? '★ ' : t ? '⚑ ' : ''}${esc(x.name || '—')}${t ? ' · ' + esc(varTestName(t)) : ''}</option>`; }).join('') + '</select>');
   if (!n.exact && r.dv != null) parts.push('<b>variant deleted — ' + (n.v === used ? 'the one in use' : 'the top one') + ' is used</b>');
   parts.push(esc(DIP_TYPE_NAME[dipType(n.sol)]));
   if (nc && !(nc.total > 0)) parts.push('<b>no mass yet</b>');
@@ -3130,24 +3151,29 @@ function updateVarMeta() {
 function renderVariants() {
   const box = el('varsBody'); if (!box) return;
   if (!cur) { box.innerHTML = '<div class="lib-empty">No dip open.</div>'; return; }
-  const av = activeVar(), used = usedVarOf(cur), list = varListOrder(), n = list.length;
+  const av = activeVar(), used = usedVarOf(cur), list = varListOrder(), n = list.length, top = used ? 1 : 0;
   box.innerHTML = `<div class="var-tools"><button class="btn-sm" onclick="newVariant()" title="a copy of the active variant — change it and note what and why">+ new variant</button><span class="var-count">${n} variant${n === 1 ? '' : 's'}</span></div>`
-    + '<div class="var-list">' + list.map((v, i) => `
-      <div class="var-item${v === av ? ' active' : ''}" data-dnd="${esc(v.id)}">
+    + '<div class="var-list">' + list.map((v, i) => {
+      const u = v === used, t = varTest(cur, v);   // ★ is always first and does not move; ⚑ only on the others
+      const tNext = t == null ? 'lab' : t === 'lab' ? 'prod' : null;   // a click: none → lab → production → none
+      return `
+      <div class="var-item${v === av ? ' active' : ''}${t ? ' test' : ''}" data-dnd="${esc(v.id)}" data-grp="${u ? 'used' : 'rest'}">
         <div class="var-head" onclick="selectVariant(${jsArg(v.id)})" title="show this variant">
-          <span class="var-grip" title="drag to change the order">${GRIP_SVG}</span>
-          <button class="var-star${v === used ? ' on' : ''}" onclick="event.stopPropagation();toggleUsedVar(${jsArg(v.id)})" title="${v === used ? '★ the variant in use — click to unmark' : 'mark as the variant in use (one per dip)'}">${v === used ? '★' : '☆'}</button>
+          ${u ? '<span class="var-grip-off" title="★ the variant in use is always first"></span>' : `<span class="var-grip" title="drag to change the order">${GRIP_SVG}</span>`}
+          <button class="var-star${u ? ' on' : ''}" onclick="event.stopPropagation();toggleUsedVar(${jsArg(v.id)})" title="${u ? '★ the variant in use (runs in production) — always first; click to unmark' : 'mark as the variant in use (one per dip) — it then goes first' + (t ? '; the ⚑ ' + esc(varTestName(t)) + ' mark goes' : '')}">${u ? '★' : '☆'}</button>
+          ${u ? '<span class="var-star var-ph" aria-hidden="true">⚐</span>' : `<button class="var-star var-test${t ? ' on' : ''}" onclick="event.stopPropagation();cycleTestVar(${jsArg(v.id)})" title="${esc((t ? '⚑ ' + varTestName(t) + ' — not running normally yet' : 'in testing? — mark a variant tried in the lab or in production, not running normally yet') + ' · click: ' + (tNext ? varTestName(tNext) : 'not in testing') + ' (none → lab → production → none)')}">${t ? '⚑' : '⚐'}${t ? `<span class="var-test-t">${esc(varTestShort(t))}</span>` : ''}</button>`}
           <span class="var-name" id="vn-${esc(v.id)}">${esc(v.name || '—')}</span>
           <span class="var-code" id="vc-${esc(v.id)}">${esc(v.code)}</span>
           <span class="var-date" id="vt-${esc(v.id)}">${esc(v.date)}</span>
-          <span class="var-btns"><button class="ib" onclick="event.stopPropagation();moveVar(${jsArg(v.id)},-1)"${i === 0 ? ' disabled' : ''} title="move up">↑</button><button class="ib" onclick="event.stopPropagation();moveVar(${jsArg(v.id)},1)"${i === n - 1 ? ' disabled' : ''} title="move down">↓</button><button class="ib" onclick="event.stopPropagation();copyVariantText(${jsArg(v.id)})" title="copy as text — the recipe as a table; pasted into Excel it keeps its formulas (sums, shares, solid and price recalculate)">⧉</button><button class="ib" onclick="event.stopPropagation();newVariant(${jsArg(v.id)})" title="new variant from this one (a copy)">+</button><button class="ib" onclick="event.stopPropagation();deleteVariant(${jsArg(v.id)})" title="delete variant">✕</button></span>
+          <span class="var-btns"><button class="ib" onclick="event.stopPropagation();moveVar(${jsArg(v.id)},-1)"${u || i === top ? ' disabled' : ''} title="${u ? '★ is always first' : 'move up'}">↑</button><button class="ib" onclick="event.stopPropagation();moveVar(${jsArg(v.id)},1)"${u || i === n - 1 ? ' disabled' : ''} title="${u ? '★ is always first' : 'move down'}">↓</button><button class="ib" onclick="event.stopPropagation();copyVariantText(${jsArg(v.id)})" title="copy as text — the recipe as a table; pasted into Excel it keeps its formulas (sums, shares, solid and price recalculate)">⧉</button><button class="ib" onclick="event.stopPropagation();newVariant(${jsArg(v.id)})" title="new variant from this one (a copy)">+</button><button class="ib" onclick="event.stopPropagation();deleteVariant(${jsArg(v.id)})" title="delete variant">✕</button></span>
         </div>
         <div class="var-body">
           <div class="var-stats" id="vs-${esc(v.id)}"></div>
           <div class="var-diff" id="vd-${esc(v.id)}"></div>
           <textarea class="var-note ed" placeholder="What changed and why — observations, test results…" oninput="onVarNote(${jsArg(v.id)},this)">${esc(v.note)}</textarea>
         </div>
-      </div>`).join('') + '</div>';
+      </div>`;
+    }).join('') + '</div>';
   updateVarMeta();
   growAll();
 }
@@ -3734,6 +3760,7 @@ function newVariant(fromId) {
   pushUndo();
   const v = clone(src);   // row ids stay → the diff against the parent matches rows by id
   v.id = uid(); v.name = nextVarName(); v.date = todayIso(); v.from = src.id; v.note = ''; v.meas = {};
+  delete v.test;   // a new variant is not in testing (yet) — the user marks it
   cur.vars.push(v);
   activeVarMap[cur.id] = v.id; saveActiveVarMap();
   renderMain(); renderVariants(); schedSave();
@@ -3751,35 +3778,58 @@ async function deleteVariant(vid) {
   if (activeVarMap[cur.id] === vid) { delete activeVarMap[cur.id]; saveActiveVarMap(); }
   renderMain(); renderVariants(); schedSave();
 }
-// ★ the variant in use — one per dip, data of the dip (synced, undo); a click on the marked one unmarks it
+// ★ the variant in use — one per dip, data of the dip (synced, undo); a click on the marked one unmarks it.
+// A variant in ⚑ testing marked ★ runs normally now → its ⚑ goes.
 function toggleUsedVar(vid) {
-  if (!cur || !cur.vars.some(v => v.id === vid)) return;
+  const v = cur && cur.vars.find(x => x.id === vid); if (!v) return;
   pushUndo();
-  if (cur.used === vid) delete cur.used; else cur.used = vid;
+  const was = cur.used !== vid ? varTest(cur, v) : null;
+  if (cur.used === vid) delete cur.used; else { cur.used = vid; delete v.test; }
   renderMain(); renderVariants(); schedSave();
   const u = usedVarOf(cur);
-  showSave(u ? '★ ' + (u.name || '—') + ' in use' : '☆ no variant marked in use');
+  showSave(u ? '★ ' + (u.name || '—') + ' in use' + (was ? ' — no longer in ' + varTestName(was) : '') : '☆ no variant marked in use');
 }
-// The list shows the array reversed (new variants are pushed → on top). The order is part of the dip
-// (synced, undo); moving in the list = moving in that reversed order. The chips in the recipe show the same order.
-function varListOrder() { return cur ? cur.vars.slice().reverse() : []; }
+// ⚑ in testing (VAR_TEST): a click goes none → lab testing → production testing → none (a status of a newer build → none)
+function cycleTestVar(vid) {
+  const v = cur && cur.vars.find(x => x.id === vid); if (!v || cur.used === vid) return;
+  const k = varTest(cur, v), next = k == null ? 'lab' : k === 'lab' ? 'prod' : null;
+  pushUndo();
+  if (next) v.test = next; else delete v.test;
+  renderMain(); renderVariants(); schedSave();
+  showSave(next ? '⚑ ' + (v.name || '—') + ' — ' + varTestName(next) : '⚐ ' + (v.name || '—') + ' — not in testing');
+}
+// The list shows the array reversed (new variants are pushed → on top), except that ★ in use is ALWAYS first (the
+// user wants that, 2026-12-16). The order is part of the dip (synced, undo); moving in the list = moving in that
+// reversed order. ★ itself does not move: it keeps its place in the array, so when it is unmarked it is back where
+// it was. The chips in the recipe and the variant picker of a nested dip show the same order.
+function varListOrder(sol = cur) {
+  if (!sol) return [];
+  const u = usedVarOf(sol), rest = sol.vars.slice().reverse().filter(v => v !== u);
+  return u ? [u].concat(rest) : rest;
+}
+// a new list order of the variants other than ★ → the array (reversed back); ★ stays at its index in the array
+function setVarOrder(rest) {
+  const u = usedVarOf(cur), arr = rest.slice().reverse();
+  if (u) arr.splice(Math.min(cur.vars.indexOf(u), arr.length), 0, u);
+  cur.vars = arr;
+}
 function moveVar(vid, dir) {
   if (!cur) return;
-  const list = varListOrder(), i = list.findIndex(v => v.id === vid), j = i + dir;
-  if (i < 0 || j < 0 || j >= list.length) return;
+  const u = usedVarOf(cur), list = varListOrder().filter(v => v !== u), i = list.findIndex(v => v.id === vid), j = i + dir;
+  if (i < 0 || j < 0 || j >= list.length) return;   // ★ (not in the list) does not move
   pushUndo();
   [list[i], list[j]] = [list[j], list[i]];
-  cur.vars = list.reverse();
+  setVarOrder(list);
   renderMain(); renderVariants(); schedSave();
 }
-// drop of a dragged variant before / after variant `refId` in the list — matched by id
+// drop of a dragged variant before / after variant `refId` in the list — matched by id (★ is no drag source nor target)
 function moveVarTo(vid, refId, after) {
   if (!cur) return;
-  const list = varListOrder();
+  const u = usedVarOf(cur), list = varListOrder().filter(v => v !== u);
   const next = movedCopy(list, list.findIndex(v => v.id === vid), list.findIndex(v => v.id === refId), after);
-  if (!next) return;   // dropped where it already is
+  if (!next) return;   // dropped where it already is (or on ★)
   pushUndo();
-  cur.vars = next.reverse();
+  setVarOrder(next);
   renderMain(); renderVariants(); schedSave();
   const v = cur.vars.find(x => x.id === vid);
   showSave('⇅ ' + ((v && v.name) || '—') + ' moved');
@@ -4548,7 +4598,7 @@ function init() {
   loadLabLang();
   loadFx();
   initRowDnd();
-  initListDnd(el('varsBody'), { grip: '.var-grip', item: '.var-item', onDrop: moveVarTo });
+  initListDnd(el('varsBody'), { grip: '.var-grip', item: '.var-item', group: e => e.dataset.grp, onDrop: moveVarTo });   // ★ (grp "used") is no target
   initListDnd(el('libList'), { grip: '.lib-grip', item: '.lib-item', group: e => e.dataset.grp, onDrop: moveDipTo });
   try { const t = localStorage.getItem(NOTES_TAB_KEY); if (t === 'vars' || t === 'gen') notesTab = t; } catch(e) {}
   try { const t = localStorage.getItem(MAINTAB_KEY); if (MAIN_TABS.some(([k]) => k === t)) mainTab = t; } catch(e) {}
