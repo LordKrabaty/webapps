@@ -368,6 +368,7 @@ html.dark input[type="date"]{color-scheme:dark}
 .rc-only.on{color:var(--black);font-weight:600}
 .only-txt{display:flex;flex-direction:column;min-width:0}
 .only-meta{font-size:.7rem}
+.only-price{margin-left:auto;padding-left:.5rem;font-family:'DM Mono',monospace;font-size:.78rem;white-space:nowrap}
 .rc-act{display:flex;justify-content:flex-end;gap:.1rem}
 .ib{width:1.05rem;height:1.35rem;border:none;background:none;color:var(--muted);cursor:pointer;font-size:.78rem;line-height:1;padding:0;border-radius:3px;flex-shrink:0}
 @media(hover:hover){.ib:not(:disabled):hover{color:var(--black);background:var(--off)}}
@@ -3295,10 +3296,12 @@ function openOnly(sid, rid) {
     + (ok && !ok.length ? ' The alternatives it was limited to are no longer in ⚗ materials.' : '');
   el('onlyList').innerHTML = m.alts.map(a => {
     const on = onlyEdit.sel.has(a.id);
-    const meta = [a.id === m.act ? 'mixed in production now' : '', a.id === m.sys && m.alts.length > 1 ? '★ in the system' : '',
+    const meta = [m.role !== 'water' && a.conc != null ? fmtNum(a.conc) + ' %' : '', a.id === m.act ? 'mixed in production now' : '', a.id === m.sys && m.alts.length > 1 ? '★ in the system' : '',
       altApproved(a) ? '' : altStatusName(a), a.producer.trim(), a.card.trim() ? 'card ' + a.card.trim() : ''].filter(Boolean).join(' · ');
+    // the chem price on the right — per kg as delivered (⚗ materials), in the display currency, as the chem column of ⧉
     return `<label class="modal-item${on ? ' sel' : ''}" id="oi-${esc(a.id)}"><input type="checkbox"${on ? ' checked' : ''} onchange="toggleOnlySel(${jsArg(a.id)},this.checked)" />`
-      + `<span class="only-txt"><span>${a.id === m.act ? '● ' : ''}${esc(altLabel(a))}</span>${meta ? `<span class="only-meta">${esc(meta)}</span>` : ''}</span></label>`;
+      + `<span class="only-txt"><span>${a.id === m.act ? '● ' : ''}${esc(altLabel(a))}</span>${meta ? `<span class="only-meta">${esc(meta)}</span>` : ''}</span>`
+      + `<span class="only-price" title="price per kg as delivered (⚗ materials)">${esc(a.price != null ? money(a.price, true, 3, '/kg') : 'no price')}</span></label>`;
   }).join('');
   el('onlyModal').classList.add('open');
 }
@@ -3891,14 +3894,16 @@ function xlTd(c, bd) {
   return '<td x:num="' + xlNum(c.n) + '"' + fm + ' style="mso-number-format:\'' + c.f + '\';' + st + '">' + body + '</td>';
 }
 // A component's name in the copy + the product it counts with (rowAlt: ●, or the allowed one of a variant limited to
-// some alternatives — "Latex VP · only Encord 106"), the way the lab sheet copy names the product it weighs (labCopyName).
+// some alternatives — "Latex VP · Encord 106", with several allowed "only Encord 106"), the way the lab sheet copy names
+// the product it weighs (labCopyName).
 // One alternative only = no product, unless its name says more than the material's or it is not approved yet.
 function varCopyName(r) {
   const m = isDipRow(r) ? null : matById(r.mat), a = m ? rowAlt(r, m) : null;
   if (!a) return rowName(r);
   const ok = altApproved(a), nm = a.name.trim() || a.producer.trim(), lim = rowOnly(r, m);
   if (m.alts.length < 2 && ok && (!nm || nm === m.name.trim())) return rowName(r);
-  return rowName(r) + ' · ' + (lim && lim.length && m.alts.length > 1 ? 'only ' : '') + altLabel(a) + (ok ? '' : ' · ' + altStatusName(a));
+  // "only" just when several alternatives are allowed — with one ticked the product name says it all (the user, 2026-12-16)
+  return rowName(r) + ' · ' + (lim && lim.length > 1 && m.alts.length > 1 ? 'only ' : '') + altLabel(a) + (ok ? '' : ' · ' + altStatusName(a));
 }
 // { text, html } of a variant's recipe. Cells: text { t, b, fm (formula with a text result) } or number { n, f (format),
 // t (shown text), fm (formula), b }; both may carry k = a key of XS (the look in Excel)
