@@ -2619,6 +2619,8 @@ const LAB_T = {
     lvlTip: 'in {0} after this step: {1} kg of {2} kg', lvlTipNoCap: 'in {0} after this step: {1} kg (no capacity in plant setup)',
     lvlTipMin: ' · mixes well from {0} kg', pAtLeastMix: 'at least {0} kg to mix in {1}',
     pLow: '{0} has only {1} kg when it is mixed — at least {2} kg are recommended to mix it well.',
+    pMoveEmpty: 'Transfer from an empty tank: {0} — nothing is in it at that point (wrong tank?).',
+    pRinseUnused: 'Rinse of a tank not used yet: {0} — nothing was in it before (wrong tank?).',
     pTotal: 'total', pEnd: 'total in {0}',
     pSolid: 'solid {0}', pFits: 'fits up to {0} kg ({1})', pNoFit: '{0} is too small at any batch', pAtLeast: 'at least {0} kg',
     pNoBatch: 'Type the batch (kg).',
@@ -2707,6 +2709,8 @@ const LAB_T = {
     lvlTip: 'v {0} po tomto kroku: {1} kg z {2} kg', lvlTipNoCap: 'v {0} po tomto kroku: {1} kg (objem není zadaný v nastavení provozu)',
     lvlTipMin: ' · dobře se míchá od {0} kg', pAtLeastMix: 'nejméně {0} kg, aby se promíchalo v {1}',
     pLow: '{0} má při míchání jen {1} kg — aby se dobře promíchalo, doporučuje se aspoň {2} kg.',
+    pMoveEmpty: 'Přepuštění z prázdné nádrže: {0} — v tu chvíli v ní nic není (špatná nádrž?).',
+    pRinseUnused: 'Oplach nádrže, která ještě nebyla použita: {0} — předtím v ní nic nebylo (špatná nádrž?).',
     pTotal: 'celkem', pEnd: 'celkem v {0}',
     pSolid: 'sušina {0}', pFits: 'vejde se do {0} kg ({1})', pNoFit: '{0} je malá při jakékoli dávce', pAtLeast: 'nejméně {0} kg',
     pNoBatch: 'Zadej navážku (kg).',
@@ -3525,17 +3529,24 @@ function prodCalc(v, p, B, c, exact) {
     if (st.kg < -1e-9) P.err = lt('pBalNeg', fmt(P.F, 1), st.raw > 0 ? fmtNum(Math.ceil(P.F * B / st.raw)) : '?');
   }
   // what every tank holds after each step (0 = steps without a tank)
-  const lvl = P.lvl, over = new Map(), low = new Map();
+  const lvl = P.lvl, over = new Map(), low = new Map(), used = new Set(), empty = [], unused = [];
   let noTank = 0;
-  const put = (k, kg) => { lvl[k] = (lvl[k] || 0) + kg; return k; };
+  const put = (k, kg) => { lvl[k] = (lvl[k] || 0) + kg; used.add(k); return k; };
+  const route = x => prodVesLabel(p, x.ves) + (x.to != null && x.to !== x.ves ? ' → ' + prodVesLabel(p, x.to) : '');
   p.steps.forEach(x => {
     const st = P.st[x.id] || (P.st[x.id] = {});
     let at;
     if (x.t === 'add') { if (st.gone) return; at = put(x.ves ?? 0, st.kg); P.tot += st.kg; P.dry += st.dry; if (x.ves == null) noTank++; }
-    else if (x.t === 'rinse') { st.kg = x.q > 0 ? x.q : 0; st.fix = true; at = put(x.to ?? x.ves ?? 0, st.kg); P.tot += st.kg; if (x.ves == null && x.to == null) noTank++; }
+    else if (x.t === 'rinse') {
+      // rinsing a tank nothing was in yet = most likely the wrong tank (e.g. a step added in another part and moved up)
+      if (x.ves != null && !used.has(x.ves)) { st.unused = true; unused.push(route(x)); }
+      st.kg = x.q > 0 ? x.q : 0; st.fix = true; at = put(x.to ?? x.ves ?? 0, st.kg); P.tot += st.kg; if (x.ves == null && x.to == null) noTank++;
+    }
     else if (x.t === 'move') {
       const from = x.ves ?? 0; at = x.to ?? 0;
       st.kg = lvl[from] || 0;
+      // transferring from a tank with nothing in it at that point = most likely the wrong tank
+      if (x.ves != null && !(st.kg > 1e-9)) { st.empty = true; empty.push(route(x)); }
       if (from !== at) { lvl[from] = 0; put(at, st.kg); }
       if (x.ves == null || x.to == null) noTank++;
     }
@@ -3552,6 +3563,8 @@ function prodCalc(v, p, B, c, exact) {
   });
   over.forEach((mx, k) => P.warn.push(lt('pOver', prodVesLabel(p, k), fmtNum(plantVes(k).cap), fmt(mx, 1))));
   low.forEach((mn, k) => P.warn.push(lt('pLow', prodVesLabel(p, k), fmt(mn, 1), fmtNum(plantVes(k).min))));
+  if (empty.length) P.warn.push(lt('pMoveEmpty', empty.join(', ')));
+  if (unused.length) P.warn.push(lt('pRinseUnused', unused.join(', ')));
   if (noTank) P.warn.push(lt('pNoTank', String(noTank)));
   const left = Object.keys(lvl).filter(k => lvl[k] > 0.05);
   if (left.length > 1) P.warn.push(lt('pLeft', left.map(k => prodVesLabel(p, +k) + ' ' + fmt(lvl[k], 1) + ' kg').join(', ')));
@@ -3720,7 +3733,7 @@ function updateProd(v, c) {
     setText('pdl-' + x.id, show ? fmt(s.lvl, 1) + (s.cap != null ? ' / ' + fmtNum(s.cap) : '') : '');
     if (l) l.title = !show ? '' : (s.cap != null ? lt('lvlTip', prodVesLabel(p, s.at), fmt(s.lvl, 1), fmtNum(s.cap)) : lt('lvlTipNoCap', prodVesLabel(p, s.at), fmt(s.lvl, 1)))
       + (s.min != null ? lt('lvlTipMin', fmtNum(s.min)) : '');
-    const row = el('pdr-' + x.id); if (row) row.classList.toggle('warn', !!s.over || !!s.low || (add && s.kg < 0));
+    const row = el('pdr-' + x.id); if (row) row.classList.toggle('warn', !!s.over || !!s.low || !!s.empty || !!s.unused || (add && s.kg < 0));
   });
   html(el('pdEnd'), P.end != null ? ltH('pEnd', prodVesHtml(p, P.end)) : esc(lt('pTotal')));
   setText('pdEndK', P.tot > 0 ? fmt(P.tot, 1) : '—');
