@@ -639,14 +639,22 @@ html.dark input[type="date"]{color-scheme:dark}
 }
 /* plant setup (modal): the tanks and mixing cycles of the mixing room */
 .pl-list{display:flex;flex-direction:column;gap:.3rem}
-.pl-grid{display:grid;grid-template-columns:4.6rem minmax(0,1fr) 6rem 3.6rem 1.3rem;gap:.35rem .5rem;align-items:center}
+.pl-grid{display:grid;grid-template-columns:4.6rem minmax(0,1fr) 5.4rem 5.4rem 3.4rem 1.3rem;gap:.35rem .5rem;align-items:center}
 .pl-grid.pl-cyc{grid-template-columns:4.6rem minmax(0,1fr) 1.3rem}
 .pl-h{font-size:.6rem;font-weight:500;color:var(--muted);letter-spacing:.07em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pl-grid input{width:100%;min-width:0;font-family:'DM Sans',sans-serif;font-size:.82rem;color:var(--black);background:var(--w);border:var(--b);border-radius:var(--r);padding:.28rem .45rem;outline:none}
 .pl-grid input[inputmode="decimal"]{font-family:'DM Mono',monospace;text-align:right}
 .pl-grid input:focus{outline:2px solid var(--black);outline-offset:0}
 .pl-empty{font-size:.8rem;color:var(--muted);font-style:italic}
-@media(max-width:480px){.pl-grid{grid-template-columns:3.8rem minmax(0,1fr) 4.6rem 2.8rem 1.3rem;gap:.3rem}}
+/* narrow: code + name on the first line, capacity · min · units · ✕ under the name (explicit columns, sparse auto-flow) */
+@media(max-width:560px){
+  .pl-grid{grid-template-columns:3.6rem repeat(3,minmax(0,1fr)) 1.3rem;gap:.3rem}
+  .pl-grid .pl-nm{grid-column:2 / -1}
+  .pl-grid .pl-cap{grid-column:2}
+  .pl-grid .pl-mn{grid-column:3}
+  .pl-grid .pl-n{grid-column:4}
+  .pl-grid .pl-x{grid-column:5}
+}
 
 /* materials modal */
 .mat-modal{max-width:760px;width:94%;max-height:92vh;overflow-y:auto}
@@ -912,9 +920,9 @@ html.dark input[type="date"]{color-scheme:dark}
 
 <!-- Plant setup: the tanks and mixing cycles of the mixing room (production procedures) — the user's own data, never in the app -->
 <div class="modal-bg" id="plantModal">
-  <div class="modal" style="max-width:560px">
+  <div class="modal" style="max-width:600px">
     <div class="mat-top"><h2>Plant setup</h2><span class="head-btns"><button class="chip help-btn" onclick="toggleHelp('plant',this)" title="how the plant setup works" aria-expanded="false">?</button></span></div>
-    <p id="help-plant" style="display:none">The tanks and mixing cycles of your mixing room, used by the production procedures (tab Production). Code = what a procedure shows (V1, ZN, RF1…). Units = identical tanks sharing the code: ZR1…ZR6 = code ZR with 6 units, each procedure picks the one it uses. Capacity in kg — a procedure warns when its batch would not fit and shows the largest batch that does. Mixing cycles: the number of the program on the mixer and what it does — offered when a mixing step is written. This is your own data: it is stored and synced (end-to-end encrypted) with the dips and travels in the JSON export — nothing of it is part of the app.</p>
+    <p id="help-plant" style="display:none">The tanks and mixing cycles of your mixing room, used by the production procedures (tab Production). Code = what a procedure shows (V1, ZN, RF1…). Units = identical tanks sharing the code: ZR1…ZR6 = code ZR with 6 units, each procedure picks the one it uses. Capacity in kg — a procedure warns when its batch would not fit and shows the largest batch that does. Min. kg = the recommended minimum content for mixing (the agitator must be covered) — a mixing step with less in the tank is flagged, and the procedure shows the smallest batch that mixes. Mixing cycles: the number of the program on the mixer and what it does — offered when a mixing step is written. This is your own data: it is stored and synced (end-to-end encrypted) with the dips and travels in the JSON export — nothing of it is part of the app.</p>
     <p class="jb-note" style="margin-top:.6rem">Tanks</p>
     <div class="pl-list" id="plantVes"></div>
     <div><button class="btn-add-row" onclick="addPlantVes()">+ tank</button></div>
@@ -1989,13 +1997,14 @@ function normProd(p) {
   const bal = refId(p.bal); if (bal == null) delete out.bal; else out.bal = bal;
   return out;
 }
-// the mixing room (plant setup) — { ves:[{ id, code, name, cap (kg), n (identical units sharing the code) }], cyc:[{ id, code, name }], mt }
+// the mixing room (plant setup) — { ves:[{ id, code, name, cap (kg), min (kg — recommended minimum content for mixing), n (identical units
+// sharing the code) }], cyc:[{ id, code, name }], mt }
 function normPlant(o) {
   o = o && typeof o === 'object' && !Array.isArray(o) ? o : {};
   const obj = x => (x && typeof x === 'object' ? x : {});
   const ves = (Array.isArray(o.ves) ? o.ves : []).map(obj).map(x => {
-    const n = Math.round(+x.n), cap = numOrNull(x.cap);
-    return { ...x, id: numId(x.id), code: String(x.code ?? ''), name: String(x.name ?? ''), cap: cap > 0 ? cap : null, n: n >= 1 && n <= 99 ? n : 1 };
+    const n = Math.round(+x.n), cap = numOrNull(x.cap), mn = numOrNull(x.min);
+    return { ...x, id: numId(x.id), code: String(x.code ?? ''), name: String(x.name ?? ''), cap: cap > 0 ? cap : null, min: mn > 0 ? mn : null, n: n >= 1 && n <= 99 ? n : 1 };
   });
   const cyc = (Array.isArray(o.cyc) ? o.cyc : []).map(obj).map(x => ({ ...x, id: numId(x.id), code: String(x.code ?? ''), name: String(x.name ?? '') }));
   return { ...o, ves, cyc, mt: +o.mt || 0 };
@@ -2608,6 +2617,8 @@ const LAB_T = {
     sFixTip: 'fixed — the same at any batch',
     sNoComp: 'component?', sCompGone: 'no longer in the recipe',
     lvlTip: 'in {0} after this step: {1} kg of {2} kg', lvlTipNoCap: 'in {0} after this step: {1} kg (no capacity in plant setup)',
+    lvlTipMin: ' · mixes well from {0} kg', pAtLeastMix: 'at least {0} kg to mix in {1}',
+    pLow: '{0} has only {1} kg when it is mixed — at least {2} kg are recommended to mix it well.',
     pTotal: 'total', pEnd: 'total in {0}',
     pSolid: 'solid {0}', pFits: 'fits up to {0} kg ({1})', pNoFit: '{0} is too small at any batch', pAtLeast: 'at least {0} kg',
     pNoBatch: 'Type the batch (kg).',
@@ -2623,7 +2634,7 @@ const LAB_T = {
     pClear: '↺ clear ✓', pClearTip: 'clear the ticks of this procedure — on your other devices too',
     pClearAsk: 'Clear the {0} ticks of this procedure? They are cleared on your other devices too.', pClearOk: 'clear',
     pChkTip: 'tick it off when done — your other devices see it too (☁ sync)',
-    pHint: 'The procedure for mixing this variant by hand in production — what goes into which tank and in what order, the rinses, transfers and mixing cycles. The kg come from the recipe (tab Parameters) scaled to the batch: a component weighed in parts (e.g. half of it into the reactor) takes its share in % in the step, a step without a share takes the rest. Rinses are fixed — the same kg at any batch — and come out of the recipe water: the balance water step (⚖ — the first water step unless another one is marked) is lowered by all of them, so the batch and the solid stay. Masses are rounded to 0.1 kg; the balance water takes the rounding. “In tank” follows what every tank holds after the step (transfer all = the whole content moves) and is checked against the capacities in plant setup; the line above the steps says the largest batch that fits and the smallest one the rinses allow. The tanks and mixing cycles are your own data (plant setup) — synced with the dips, not part of the app. Click a step to edit it, drag ⠿ to move it. ✓ ticks off what is done — your other devices see it too (☁ sync). ⧉ copies the procedure for Excel (the kg are formulas of the batch) or as text.'
+    pHint: 'The procedure for mixing this variant by hand in production — what goes into which tank and in what order, the rinses, transfers and mixing cycles. The kg come from the recipe (tab Parameters) scaled to the batch: a component weighed in parts (e.g. half of it into the reactor) takes its share in % in the step, a step without a share takes the rest. Rinses are fixed — the same kg at any batch — and come out of the recipe water: the balance water step (⚖ — the first water step unless another one is marked) is lowered by all of them, so the batch and the solid stay. Masses are rounded to 0.1 kg; the balance water takes the rounding. “In tank” follows what every tank holds after the step (transfer all = the whole content moves) and is checked against the capacities in plant setup — and a mixing step against the mixing minimum of its tank; the line above the steps says the largest batch that fits and the smallest one the rinses and the mixing minimums allow. The tanks and mixing cycles are your own data (plant setup) — synced with the dips, not part of the app. Click a step to edit it, drag ⠿ to move it. ✓ ticks off what is done — your other devices see it too (☁ sync). ⧉ copies the procedure for Excel (the kg are formulas of the batch) or as text.'
   },
   cs: {
     title: 'Laboratorní navážka',
@@ -2694,6 +2705,8 @@ const LAB_T = {
     sFixTip: 'pevné — stejné při jakékoli dávce',
     sNoComp: 'složka?', sCompGone: 'už není v receptuře',
     lvlTip: 'v {0} po tomto kroku: {1} kg z {2} kg', lvlTipNoCap: 'v {0} po tomto kroku: {1} kg (objem není zadaný v nastavení provozu)',
+    lvlTipMin: ' · dobře se míchá od {0} kg', pAtLeastMix: 'nejméně {0} kg, aby se promíchalo v {1}',
+    pLow: '{0} má při míchání jen {1} kg — aby se dobře promíchalo, doporučuje se aspoň {2} kg.',
     pTotal: 'celkem', pEnd: 'celkem v {0}',
     pSolid: 'sušina {0}', pFits: 'vejde se do {0} kg ({1})', pNoFit: '{0} je malá při jakékoli dávce', pAtLeast: 'nejméně {0} kg',
     pNoBatch: 'Zadej navážku (kg).',
@@ -2709,7 +2722,7 @@ const LAB_T = {
     pClear: '↺ smazat ✓', pClearTip: 'smazat odškrtnutí tohoto postupu — i na ostatních zařízeních',
     pClearAsk: 'Smazat {0} odškrtnutí tohoto postupu? Smažou se i na ostatních zařízeních.', pClearOk: 'smazat',
     pChkTip: 'odškrtni, až je hotovo — uvidí to i ostatní zařízení (☁ synchronizace)',
-    pHint: 'Postup, jak tuto variantu ručně namíchat v provozu — co jde do které nádrže a v jakém pořadí, oplachy, přepouštění a míchací cykly. Kg vycházejí z receptury (záložka Parameters) přepočtené na navážku: složka vážená po částech (např. půlka do reaktoru) má v kroku svůj podíl v %, krok bez podílu bere zbytek. Oplachy jsou pevné — stejná kg při jakékoli dávce — a berou se z vody receptury: krok s vodou na dorovnání (⚖ — první krok s vodou, pokud není označený jiný) se o ně všechny sníží, takže dávka i sušina sedí. Hmotnosti se zaokrouhlují na 0,1 kg, zaokrouhlení vyrovná voda na dorovnání. „V nádrži“ sleduje, co je v každé nádrži po kroku (přepustit vše = přesune se celý obsah), a kontroluje se proti objemům z nastavení provozu (plant setup); řádek nad kroky říká největší dávku, která se vejde, a nejmenší, kterou oplachy dovolí. Nádrže a míchací cykly jsou tvoje vlastní data — synchronizují se s dipy, v aplikaci nejsou. Klikem na krok ho upravíš, za ⠿ ho přetáhneš. ✓ odškrtává hotové — uvidí to i ostatní zařízení (☁ synchronizace). ⧉ zkopíruje postup do Excelu (kg jsou vzorce z navážky) nebo jako text.'
+    pHint: 'Postup, jak tuto variantu ručně namíchat v provozu — co jde do které nádrže a v jakém pořadí, oplachy, přepouštění a míchací cykly. Kg vycházejí z receptury (záložka Parameters) přepočtené na navážku: složka vážená po částech (např. půlka do reaktoru) má v kroku svůj podíl v %, krok bez podílu bere zbytek. Oplachy jsou pevné — stejná kg při jakékoli dávce — a berou se z vody receptury: krok s vodou na dorovnání (⚖ — první krok s vodou, pokud není označený jiný) se o ně všechny sníží, takže dávka i sušina sedí. Hmotnosti se zaokrouhlují na 0,1 kg, zaokrouhlení vyrovná voda na dorovnání. „V nádrži“ sleduje, co je v každé nádrži po kroku (přepustit vše = přesune se celý obsah), a kontroluje se proti objemům z nastavení provozu (plant setup) — krok míchání i proti minimu nádrže pro míchání; řádek nad kroky říká největší dávku, která se vejde, a nejmenší, kterou dovolí oplachy a minima pro míchání. Nádrže a míchací cykly jsou tvoje vlastní data — synchronizují se s dipy, v aplikaci nejsou. Klikem na krok ho upravíš, za ⠿ ho přetáhneš. ✓ odškrtává hotové — uvidí to i ostatní zařízení (☁ synchronizace). ⧉ zkopíruje postup do Excelu (kg jsou vzorce z navážky) nebo jako text.'
   }
 };
 let labLang = 'en';
@@ -3512,7 +3525,7 @@ function prodCalc(v, p, B, c, exact) {
     if (st.kg < -1e-9) P.err = lt('pBalNeg', fmt(P.F, 1), st.raw > 0 ? fmtNum(Math.ceil(P.F * B / st.raw)) : '?');
   }
   // what every tank holds after each step (0 = steps without a tank)
-  const lvl = P.lvl, over = new Map();
+  const lvl = P.lvl, over = new Map(), low = new Map();
   let noTank = 0;
   const put = (k, kg) => { lvl[k] = (lvl[k] || 0) + kg; return k; };
   p.steps.forEach(x => {
@@ -3533,8 +3546,12 @@ function prodCalc(v, p, B, c, exact) {
     st.cap = t ? t.cap : null;
     st.over = st.cap != null && st.lvl > st.cap + 1e-6;
     if (st.over && !(over.get(at) >= st.lvl)) over.set(at, st.lvl);
+    st.min = x.t === 'mix' && t ? t.min : null;   // mixing needs the agitator covered → only mixing steps are checked
+    st.low = st.min != null && st.lvl < st.min - 1e-6;
+    if (st.low && !(low.get(at) <= st.lvl)) low.set(at, st.lvl);
   });
   over.forEach((mx, k) => P.warn.push(lt('pOver', prodVesLabel(p, k), fmtNum(plantVes(k).cap), fmt(mx, 1))));
+  low.forEach((mn, k) => P.warn.push(lt('pLow', prodVesLabel(p, k), fmt(mn, 1), fmtNum(plantVes(k).min))));
   if (noTank) P.warn.push(lt('pNoTank', String(noTank)));
   const left = Object.keys(lvl).filter(k => lvl[k] > 0.05);
   if (left.length > 1) P.warn.push(lt('pLeft', left.map(k => prodVesLabel(p, +k) + ' ' + fmt(lvl[k], 1) + ' kg').join(', ')));
@@ -3542,21 +3559,26 @@ function prodCalc(v, p, B, c, exact) {
   return P;
 }
 // The batch range the plant allows. A tank's content is linear in the batch (a·B + rinses), so two exact runs give every
-// step's line: the largest batch keeps every tank within its capacity, the smallest keeps the balance water ≥ 0.
+// step's line: the largest batch keeps every tank within its capacity, the smallest keeps the balance water ≥ 0 and
+// (mixMin) puts at least the tank's mixing minimum into every mixing step. A content that does not grow with the batch
+// can not be helped by it — the warning of the current batch (pLow / pOver) says it.
 function prodLimits(v, p, c) {
   if (!(c.total > 0)) return null;
   const A = prodCalc(v, p, 1000, c, true), Z = prodCalc(v, p, 2000, c, true);
-  let max = Infinity, maxAt = null, never = null;
+  let max = Infinity, maxAt = null, never = null, mixMin = 0, mixAt = null;
   p.steps.forEach(x => {
     const a = A.st[x.id], z = Z.st[x.id];
-    if (!a || !z || a.cap == null || a.lvl == null) return;
+    if (!a || !z || a.lvl == null) return;
     const k = (z.lvl - a.lvl) / 1000, base = a.lvl - k * 1000;
-    if (base > a.cap + 1e-6) { if (never == null) never = a.at; }
-    else if (k > 1e-12) { const m = (a.cap - base) / k; if (m < max) { max = m; maxAt = a.at; } }
+    if (a.cap != null) {
+      if (base > a.cap + 1e-6) { if (never == null) never = a.at; }
+      else if (k > 1e-12) { const m = (a.cap - base) / k; if (m < max) { max = m; maxAt = a.at; } }
+    }
+    if (a.min != null && k > 1e-12) { const m = (a.min - base) / k; if (m > mixMin) { mixMin = m; mixAt = a.at; } }
   });
   const bs = A.bal != null ? A.st[A.bal] : null;
   const min = bs && A.F > 0 ? (bs.raw > 0 ? A.F * 1000 / bs.raw : Infinity) : 0;
-  return { max: max < Infinity ? max : null, maxAt, never, min };
+  return { max: max < Infinity ? max : null, maxAt, never, min, mixMin, mixAt };
 }
 // The description of a step in the language of the sheet — HTML for the app (tank badges, the note under it), plain text
 // for the copy (html = false: the tank of a weighing is in its own column there).
@@ -3696,8 +3718,9 @@ function updateProd(v, c) {
     if (k) { k.classList.toggle('pd-fix', !!s.fix); k.title = s.fix ? lt('sFixTip') : add && x.id === P.bal ? lt('sBalTip') : ''; }
     const show = s.lvl != null && prodLvlShown(p.steps, i), l = el('pdl-' + x.id);
     setText('pdl-' + x.id, show ? fmt(s.lvl, 1) + (s.cap != null ? ' / ' + fmtNum(s.cap) : '') : '');
-    if (l) l.title = !show ? '' : s.cap != null ? lt('lvlTip', prodVesLabel(p, s.at), fmt(s.lvl, 1), fmtNum(s.cap)) : lt('lvlTipNoCap', prodVesLabel(p, s.at), fmt(s.lvl, 1));
-    const row = el('pdr-' + x.id); if (row) row.classList.toggle('warn', !!s.over || (add && s.kg < 0));
+    if (l) l.title = !show ? '' : (s.cap != null ? lt('lvlTip', prodVesLabel(p, s.at), fmt(s.lvl, 1), fmtNum(s.cap)) : lt('lvlTipNoCap', prodVesLabel(p, s.at), fmt(s.lvl, 1)))
+      + (s.min != null ? lt('lvlTipMin', fmtNum(s.min)) : '');
+    const row = el('pdr-' + x.id); if (row) row.classList.toggle('warn', !!s.over || !!s.low || (add && s.kg < 0));
   });
   html(el('pdEnd'), P.end != null ? ltH('pEnd', prodVesHtml(p, P.end)) : esc(lt('pTotal')));
   setText('pdEndK', P.tot > 0 ? fmt(P.tot, 1) : '—');
@@ -3709,7 +3732,9 @@ function updateProd(v, c) {
   if (L) {
     if (L.never != null) rec.push(lt('pNoFit', prodVesLabel(p, L.never)));
     else if (L.max != null) rec.push(lt('pFits', fmtNum(Math.floor(L.max)), prodVesLabel(p, L.maxAt)));
-    if (L.min > 0 && L.min < Infinity) rec.push(lt('pAtLeast', fmtNum(Math.ceil(L.min))));
+    // the smallest batch — the stricter of the two: the rinses (balance water ≥ 0) or a mixing minimum
+    if (L.mixMin > 0 && !(L.min > L.mixMin)) rec.push(lt('pAtLeastMix', fmtNum(Math.ceil(L.mixMin)), prodVesLabel(p, L.mixAt)));
+    else if (L.min > 0 && L.min < Infinity) rec.push(lt('pAtLeast', fmtNum(Math.ceil(L.min))));
   }
   setText('prodRec', rec.join(' · '));
 }
@@ -3830,7 +3855,7 @@ async function onProdStepVes(id, key, sel) {
   if (val === '+new') {
     const code = String((await customPrompt('Code of the new tank, as the procedure shows it — e.g. V1, ZN, RF1. Its capacity, name and identical units (ZR1–ZR6 = code ZR, 6 units) go in plant setup.', 'code')) || '').trim();
     if (!code) { renderMain(); return; }   // cancelled → the select shows the old tank again
-    const before = JSON.stringify(plant), t = { id: uid(), code, name: '', cap: null, n: 1 };
+    const before = JSON.stringify(plant), t = { id: uid(), code, name: '', cap: null, min: null, n: 1 };
     plant.ves.push(t); touchPlant(before);
     val = String(t.id);
   }
@@ -4002,11 +4027,14 @@ function touchPlant(before) {
 function openPlant() { renderPlant(); el('plantModal').classList.add('open'); }
 function renderPlant() {
   const vb = el('plantVes'), cb = el('plantCyc'); if (!vb || !cb) return;
-  const inp = (kind, x, key, ph, dec) => `<input${dec ? ' inputmode="decimal"' : ''} value="${esc(x[key] == null ? '' : dec ? fmtNum(x[key]) : x[key])}" placeholder="${esc(ph)}" oninput="plantField(${jsArg(kind)},${jsArg(x.id)},${jsArg(key)},this.value)" autocomplete="off">`;
+  const inp = (kind, x, key, ph, dec, cls) => `<input${cls ? ' class="' + cls + '"' : ''}${dec ? ' inputmode="decimal"' : ''} value="${esc(x[key] == null ? '' : dec ? fmtNum(x[key]) : x[key])}" placeholder="${esc(ph)}" oninput="plantField(${jsArg(kind)},${jsArg(x.id)},${jsArg(key)},this.value)" autocomplete="off">`;
   vb.innerHTML = plant.ves.length
-    ? '<div class="pl-grid"><span class="pl-h">code</span><span class="pl-h">name</span><span class="pl-h" title="what the tank takes — the batch is checked against it">capacity kg</span><span class="pl-h" title="identical tanks sharing the code — ZR1…ZR6 = code ZR, 6 units; the procedure picks which one">units</span><span></span>'
-      + plant.ves.map(t => inp('ves', t, 'code', 'V1') + inp('ves', t, 'name', 'mixing tank') + inp('ves', t, 'cap', '—', true) + inp('ves', t, 'n', '1', true)
-        + `<button class="ib" onclick="delPlantVes(${jsArg(t.id)})" title="remove tank">✕</button>`).join('') + '</div>'
+    ? '<div class="pl-grid"><span class="pl-h">code</span><span class="pl-h pl-nm">name</span><span class="pl-h pl-cap" title="what the tank takes — the batch is checked against it">capacity kg</span>'
+      + '<span class="pl-h pl-mn" title="recommended minimum content for mixing — the agitator must be covered; a mixing step with less in the tank is flagged">min kg</span>'
+      + '<span class="pl-h pl-n" title="identical tanks sharing the code — ZR1…ZR6 = code ZR, 6 units; the procedure picks which one">units</span><span class="pl-x"></span>'
+      + plant.ves.map(t => inp('ves', t, 'code', 'V1') + inp('ves', t, 'name', 'mixing tank', false, 'pl-nm') + inp('ves', t, 'cap', '—', true, 'pl-cap')
+        + inp('ves', t, 'min', '—', true, 'pl-mn') + inp('ves', t, 'n', '1', true, 'pl-n')
+        + `<button class="ib pl-x" onclick="delPlantVes(${jsArg(t.id)})" title="remove tank">✕</button>`).join('') + '</div>'
     : '<div class="pl-empty">No tanks yet.</div>';
   cb.innerHTML = plant.cyc.length
     ? '<div class="pl-grid pl-cyc"><span class="pl-h">cycle</span><span class="pl-h">what it does</span><span></span>'
@@ -4016,15 +4044,15 @@ function renderPlant() {
 function plantField(kind, id, key, val) {
   const x = (kind === 'cyc' ? plant.cyc : plant.ves).find(e => e.id === id); if (!x) return;
   const before = JSON.stringify(plant);
-  if (key === 'cap') { const n = numOrNull(val); x.cap = n > 0 ? n : null; }
+  if (key === 'cap' || key === 'min') { const n = numOrNull(val); x[key] = n > 0 ? n : null; }
   else if (key === 'n') { const n = Math.round(parseNum(val)); x.n = n >= 1 && n <= 99 ? n : 1; }
   else x[key] = val;
   touchPlant(before);
 }
 function addPlantVes() {
-  const before = JSON.stringify(plant), t = { id: uid(), code: '', name: '', cap: null, n: 1 };
+  const before = JSON.stringify(plant), t = { id: uid(), code: '', name: '', cap: null, min: null, n: 1 };
   plant.ves.push(t); touchPlant(before); renderPlant();
-  const i = el('plantVes').querySelectorAll('input'); if (i.length) i[i.length - 4].focus();
+  const i = el('plantVes').querySelectorAll('input'); if (i.length) i[i.length - 5].focus();
 }
 function addPlantCyc() {
   const before = JSON.stringify(plant), c = { id: uid(), code: '', name: '' };
