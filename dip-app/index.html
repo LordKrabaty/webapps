@@ -960,7 +960,7 @@ const ACTVAR_KEY = 'dip-app-active-var';       // { solutionId: variantId } — 
 const NOTES_TAB_KEY = 'dip-app-notes-tab';
 const MAINTAB_KEY = 'dip-app-main-tab';        // 'par' | 'lab' | 'sys' | 'prod' — tab of the middle panel, local view state, NOT synced
 const PLANT_KEY = 'dip-app-plant';             // { ves:[tank], cyc:[mixing cycle], mt } — the mixing room, synced as ONE record (LWW of the whole setup)
-const PRODCHK_KEY = 'dip-app-prod-chk';        // { "dipId:varId": [step ids] } — ✓ ticks of a production procedure, local view state, NOT synced
+const PRODCHK_KEY = 'dip-app-prod-chk';        // { "dipId:varId": { "<stepId>": { on, mt } } } — ✓ ticks of production procedures, synced LWW per step
 const LIBORDER_KEY = 'dip-app-lib-order';    // { list:[dip ids], mt } — order of the dips in the library, synced as ONE record (LWW of the whole list)
 const LABVIEW_KEY = 'dip-app-lab-view';        // { solutionId: { str, batch } } — lab weighing override, local view state, NOT synced
 const ALTFILTER_KEY = 'dip-app-alt-filter';    // which alternatives ⚗ materials shows (by approval status) — local view state, NOT synced
@@ -1079,10 +1079,61 @@ function saveLabView() { try { localStorage.setItem(LABVIEW_KEY, JSON.stringify(
 let plant = { ves: [], cyc: [], mt: 0 };
 function loadPlant() { try { plant = normPlant(JSON.parse(localStorage.getItem(PLANT_KEY) || 'null')); } catch(e) { plant = normPlant(null); } }
 function savePlant() { try { localStorage.setItem(PLANT_KEY, JSON.stringify(plant)); } catch(e) {} }   // wrapped → autosync
-// ✓ ticks of the procedure steps — the operator's progress on this device, not data of the dip (no mt, not synced)
+// ✓ ticks of the procedure steps — the operator's progress, synced between devices (ticked on the tablet, seen on the
+// PC). Not data of the dip: no undo, the dip's mt is not stamped. LWW PER STEP: two devices ticking steps of one
+// procedure both keep theirs — one mt for the whole list would let a device that has not pulled yet drop the other's
+// ticks. An untick / clear stays as { on: false, mt }, so it wins over an older tick still on another device.
+//   { "<dipId>:<varId>": { "<stepId>": { on, mt } } }
 let prodChk = {};
-function loadProdChk() { try { const o = JSON.parse(localStorage.getItem(PRODCHK_KEY) || '{}'); prodChk = o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch(e) { prodChk = {}; } }
-function saveProdChk() { try { localStorage.setItem(PRODCHK_KEY, JSON.stringify(prodChk)); } catch(e) {} }
+const PRODCHK_OFF_TTL = 90 * 864e5;   // an untick older than this is dropped (like a tombstone)
+// keys are ids = canonical numbers; nothing else from the cloud gets in (no "__proto__" & co.)
+function prodChkNum(s) { return typeof s === 'string' && s !== '' && isFinite(+s) && String(+s) === s; }
+function prodChkVk(k) { const a = typeof k === 'string' ? k.split(':') : []; return a.length === 2 && prodChkNum(a[0]) && prodChkNum(a[1]); }
+// a stored or foreign map → a clean one (preserve-unknown per step); the list of the first build ({ key: [step ids] },
+// kept only on the device) = ticks with mt 0, so any real change from another device wins
+function normProdChk(o) {
+  const out = {};
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return out;
+  Object.keys(o).forEach(k => {
+    const v = o[k]; if (!prodChkVk(k) || !v || typeof v !== 'object') return;
+    const m = {};
+    if (Array.isArray(v)) v.forEach(id => { if (typeof id === 'number' && prodChkNum(String(id))) m[String(id)] = { on: true, mt: 0 }; });
+    else Object.keys(v).forEach(s => {
+      const x = v[s]; if (!prodChkNum(s) || !x || typeof x !== 'object' || Array.isArray(x)) return;
+      const mt = +x.mt; m[s] = { ...x, on: x.on === true, mt: isFinite(mt) && mt > 0 ? mt : 0 };
+    });
+    if (Object.keys(m).length) out[k] = m;
+  });
+  return out;
+}
+function loadProdChk() { try { prodChk = normProdChk(JSON.parse(localStorage.getItem(PRODCHK_KEY) || '{}')); } catch(e) { prodChk = {}; } }
+function saveProdChk() { try { localStorage.setItem(PRODCHK_KEY, JSON.stringify(prodChk)); } catch(e) {} }   // wrapped → autosync
+// the cloud's ticks → local: per step the newer mt wins (equal = the local one stays). true = something changed
+function mergeProdChk(cloud) {
+  const c = normProdChk(cloud); let changed = false;
+  Object.keys(c).forEach(k => {
+    const m = prodChk[k] || (prodChk[k] = {});
+    Object.keys(c[k]).forEach(s => { const x = c[k][s], a = m[s]; if (!a || x.mt > a.mt) { m[s] = x; changed = true; } });
+  });
+  return changed;
+}
+// after a merge: drop the ticks of dips / variants that are gone (the library then holds every dip the cloud has, so
+// another device can not bring a deleted dip's ticks back for good) and unticks older than PRODCHK_OFF_TTL
+function pruneProdChk() {
+  const alive = new Set(), cutoff = Date.now() - PRODCHK_OFF_TTL; let changed = false;
+  library.forEach(e => (e.vars || []).forEach(v => alive.add(e.id + ':' + v.id)));
+  if (cur) cur.vars.forEach(v => alive.add(cur.id + ':' + v.id));
+  Object.keys(prodChk).forEach(k => {
+    const m = prodChk[k];
+    if (alive.has(k)) Object.keys(m).forEach(s => { if (!m[s].on && m[s].mt < cutoff) { delete m[s]; changed = true; } });
+    if (!alive.has(k) || !Object.keys(m).length) { delete prodChk[k]; changed = true; }
+  });
+  return changed;
+}
+// summary of the ticks for the sync signature (sigOf) — every step with its state and mt
+function prodChkSig(o) {
+  return Object.keys(o).sort().map(k => k + '{' + Object.keys(o[k]).sort().map(s => s + (o[k][s].on ? '+' : '-') + o[k][s].mt).join(',') + '}').join(';');
+}
 
 // ── SESSION ────────────────────────────────────────────────────────────────
 // The "session" is the open solution: every solution lives in library[] from the moment it is created,
@@ -1241,8 +1292,8 @@ function toggleAllClear() {
 }
 async function doSelectiveClear() {
   const toDelete = [];
-  if (el('clr-session').checked)    toDelete.push(SESSION_KEY, ACTVAR_KEY, NOTES_TAB_KEY, PRODCHK_KEY);
-  if (el('clr-library').checked)    toDelete.push(LIBRARY_KEY, PLANT_KEY);
+  if (el('clr-session').checked)    toDelete.push(SESSION_KEY, ACTVAR_KEY, NOTES_TAB_KEY);
+  if (el('clr-library').checked)    toDelete.push(LIBRARY_KEY, PLANT_KEY, PRODCHK_KEY);
   if (el('clr-materials').checked)  toDelete.push(MATERIALS_KEY);
   if (el('clr-appearance').checked) toDelete.push('dip-app-fs','dip-app-dark','dip-app-panel-fs');
   // clearing a synced collection → reset the sync baseline so the state is cleanly downloaded from the cloud after reload
@@ -2569,9 +2620,10 @@ const LAB_T = {
     pOver: '{0} holds {1} kg — {2} kg would be in it.',
     pLeft: 'At the end there is something in more than one tank: {0}.',
     pNoTank: 'Steps without a tank: {0} — the levels cannot be checked.',
-    pClear: '↺ clear ✓', pClearTip: 'clear the ticks of this procedure (they are kept only on this device)',
-    pChkTip: 'tick it off when done — kept only on this device',
-    pHint: 'The procedure for mixing this variant by hand in production — what goes into which tank and in what order, the rinses, transfers and mixing cycles. The kg come from the recipe (tab Parameters) scaled to the batch: a component weighed in parts (e.g. half of it into the reactor) takes its share in % in the step, a step without a share takes the rest. Rinses are fixed — the same kg at any batch — and come out of the recipe water: the balance water step (⚖ — the first water step unless another one is marked) is lowered by all of them, so the batch and the solid stay. Masses are rounded to 0.1 kg; the balance water takes the rounding. “In tank” follows what every tank holds after the step (transfer all = the whole content moves) and is checked against the capacities in plant setup; the line above the steps says the largest batch that fits and the smallest one the rinses allow. The tanks and mixing cycles are your own data (plant setup) — synced with the dips, not part of the app. Click a step to edit it, drag ⠿ to move it. ✓ ticks off what is done — only on this device. ⧉ copies the procedure for Excel (the kg are formulas of the batch) or as text.'
+    pClear: '↺ clear ✓', pClearTip: 'clear the ticks of this procedure — on your other devices too',
+    pClearAsk: 'Clear the {0} ticks of this procedure? They are cleared on your other devices too.', pClearOk: 'clear',
+    pChkTip: 'tick it off when done — your other devices see it too (☁ sync)',
+    pHint: 'The procedure for mixing this variant by hand in production — what goes into which tank and in what order, the rinses, transfers and mixing cycles. The kg come from the recipe (tab Parameters) scaled to the batch: a component weighed in parts (e.g. half of it into the reactor) takes its share in % in the step, a step without a share takes the rest. Rinses are fixed — the same kg at any batch — and come out of the recipe water: the balance water step (⚖ — the first water step unless another one is marked) is lowered by all of them, so the batch and the solid stay. Masses are rounded to 0.1 kg; the balance water takes the rounding. “In tank” follows what every tank holds after the step (transfer all = the whole content moves) and is checked against the capacities in plant setup; the line above the steps says the largest batch that fits and the smallest one the rinses allow. The tanks and mixing cycles are your own data (plant setup) — synced with the dips, not part of the app. Click a step to edit it, drag ⠿ to move it. ✓ ticks off what is done — your other devices see it too (☁ sync). ⧉ copies the procedure for Excel (the kg are formulas of the batch) or as text.'
   },
   cs: {
     title: 'Laboratorní navážka',
@@ -2654,9 +2706,10 @@ const LAB_T = {
     pOver: '{0} pojme {1} kg — bylo by v ní {2} kg.',
     pLeft: 'Na konci je něco ve víc nádržích: {0}.',
     pNoTank: 'Kroky bez nádrže: {0} — hladiny nejde zkontrolovat.',
-    pClear: '↺ smazat ✓', pClearTip: 'smazat odškrtnutí tohoto postupu (jsou jen na tomto zařízení)',
-    pChkTip: 'odškrtni, až je hotovo — jen na tomto zařízení',
-    pHint: 'Postup, jak tuto variantu ručně namíchat v provozu — co jde do které nádrže a v jakém pořadí, oplachy, přepouštění a míchací cykly. Kg vycházejí z receptury (záložka Parameters) přepočtené na navážku: složka vážená po částech (např. půlka do reaktoru) má v kroku svůj podíl v %, krok bez podílu bere zbytek. Oplachy jsou pevné — stejná kg při jakékoli dávce — a berou se z vody receptury: krok s vodou na dorovnání (⚖ — první krok s vodou, pokud není označený jiný) se o ně všechny sníží, takže dávka i sušina sedí. Hmotnosti se zaokrouhlují na 0,1 kg, zaokrouhlení vyrovná voda na dorovnání. „V nádrži“ sleduje, co je v každé nádrži po kroku (přepustit vše = přesune se celý obsah), a kontroluje se proti objemům z nastavení provozu (plant setup); řádek nad kroky říká největší dávku, která se vejde, a nejmenší, kterou oplachy dovolí. Nádrže a míchací cykly jsou tvoje vlastní data — synchronizují se s dipy, v aplikaci nejsou. Klikem na krok ho upravíš, za ⠿ ho přetáhneš. ✓ odškrtává hotové — jen na tomto zařízení. ⧉ zkopíruje postup do Excelu (kg jsou vzorce z navážky) nebo jako text.'
+    pClear: '↺ smazat ✓', pClearTip: 'smazat odškrtnutí tohoto postupu — i na ostatních zařízeních',
+    pClearAsk: 'Smazat {0} odškrtnutí tohoto postupu? Smažou se i na ostatních zařízeních.', pClearOk: 'smazat',
+    pChkTip: 'odškrtni, až je hotovo — uvidí to i ostatní zařízení (☁ synchronizace)',
+    pHint: 'Postup, jak tuto variantu ručně namíchat v provozu — co jde do které nádrže a v jakém pořadí, oplachy, přepouštění a míchací cykly. Kg vycházejí z receptury (záložka Parameters) přepočtené na navážku: složka vážená po částech (např. půlka do reaktoru) má v kroku svůj podíl v %, krok bez podílu bere zbytek. Oplachy jsou pevné — stejná kg při jakékoli dávce — a berou se z vody receptury: krok s vodou na dorovnání (⚖ — první krok s vodou, pokud není označený jiný) se o ně všechny sníží, takže dávka i sušina sedí. Hmotnosti se zaokrouhlují na 0,1 kg, zaokrouhlení vyrovná voda na dorovnání. „V nádrži“ sleduje, co je v každé nádrži po kroku (přepustit vše = přesune se celý obsah), a kontroluje se proti objemům z nastavení provozu (plant setup); řádek nad kroky říká největší dávku, která se vejde, a nejmenší, kterou oplachy dovolí. Nádrže a míchací cykly jsou tvoje vlastní data — synchronizují se s dipy, v aplikaci nejsou. Klikem na krok ho upravíš, za ⠿ ho přetáhneš. ✓ odškrtává hotové — uvidí to i ostatní zařízení (☁ synchronizace). ⧉ zkopíruje postup do Excelu (kg jsou vzorce z navážky) nebo jako text.'
   }
 };
 let labLang = 'en';
@@ -3564,7 +3617,7 @@ function prodHtml(v) {
     <div class="pd-add">${PROD_TYPES.map(([k, l]) => `<button class="btn-add-row" onclick="addProdStep(${jsArg(k)})" title="${prodEdit != null ? 'add after the step being edited' : 'add at the end'}">+ ${esc(l)}</button>`).join('')}</div>
     <div class="pd-foot">
       <button class="btn-sm" onclick="openPlant()" title="the tanks and mixing cycles of your mixing room — your own data, synced with the dips">plant setup…</button>
-      <button class="btn-sm" id="prodClrBtn" onclick="clearProdChk()" title="${T('pClearTip')}"${prodChkList().length ? '' : ' disabled'}>${T('pClear')}</button>
+      <button class="btn-sm" id="prodClrBtn" onclick="clearProdChk()" title="${T('pClearTip')}"${prodChkCount() ? '' : ' disabled'}>${T('pClear')}</button>
       <button class="btn-sm" onclick="delProd()" title="remove the production procedure of this variant (↩ undo brings it back)">remove procedure</button>
     </div>`;
 }
@@ -3661,21 +3714,37 @@ function updateProd(v, c) {
   setText('prodRec', rec.join(' · '));
 }
 function refreshProd() { const v = activeVar(); if (cur && v) updateProd(v, calcVariant(v)); }
-// ✓ ticks — the operator's progress on this device (prodChk, not synced, no mt, no undo)
+// ✓ ticks — the operator's progress (prodChk, synced LWW per step, no undo, the dip's mt untouched)
 function prodChkKey() { const v = activeVar(); return cur && v ? cur.id + ':' + v.id : ''; }
-function prodChkList() { const a = prodChk[prodChkKey()]; return Array.isArray(a) ? a : []; }
-function prodChecked(id) { return prodChkList().includes(id); }
+function prodChkMap() { return prodChk[prodChkKey()] || {}; }
+function prodChecked(id) { const x = prodChkMap()[String(id)]; return !!(x && x.on); }
+function prodChkCount() { const m = prodChkMap(); return Object.keys(m).filter(s => m[s].on).length; }
+// a tick / untick: always newer than the entry it replaces (a clock behind another device's would otherwise lose the merge)
+function prodChkSet(m, s, on) { const a = m[s]; m[s] = { ...(a || {}), on, mt: Math.max(Date.now(), a ? a.mt + 1 : 0) }; }
+function prodChkOff(k) { const m = prodChk[k]; let n = 0; if (m) Object.keys(m).forEach(s => { if (m[s].on) { prodChkSet(m, s, false); n++; } }); return n; }
+// the ticks into the rendered sheet — a tick or a sync must not rebuild the inputs
+function paintProdChk() {
+  const v = activeVar(); if (!v || !v.prod) return;
+  v.prod.steps.forEach(x => {
+    const on = prodChecked(x.id);
+    const b = el('pdx-' + x.id); if (b) b.classList.toggle('on', on);
+    const r = el('pdr-' + x.id); if (r) r.classList.toggle('done', on);
+  });
+  const c = el('prodClrBtn'); if (c) c.disabled = !prodChkCount();
+}
 function toggleProdChk(id) {
   const k = prodChkKey(); if (!k) return;
-  const a = prodChkList().slice(), i = a.indexOf(id), on = i < 0;
-  if (on) a.push(id); else a.splice(i, 1);
-  if (a.length) prodChk[k] = a; else delete prodChk[k];
-  saveProdChk();
-  const b = el('pdx-' + id); if (b) b.classList.toggle('on', on);
-  const r = el('pdr-' + id); if (r) r.classList.toggle('done', on);
-  const c = el('prodClrBtn'); if (c) c.disabled = !a.length;
+  prodChkSet(prodChk[k] || (prodChk[k] = {}), String(id), !prodChecked(id));
+  saveProdChk(); paintProdChk();
 }
-function clearProdChk() { const k = prodChkKey(); if (!k || !prodChk[k]) return; delete prodChk[k]; saveProdChk(); renderMain(); }
+// clears on every device (the unticks sync) and has no undo → asks
+async function clearProdChk() {
+  const k = prodChkKey(), n = prodChkCount(); if (!k || !n) return;
+  if (!await customConfirm(lt('pClearAsk', n), lt('pClearOk'))) return;
+  if (prodChkKey() !== k) return;
+  if (prodChkOff(k)) saveProdChk();
+  paintProdChk();
+}
 // edits — data of the variant: undo + schedSave like the recipe
 function prodStep(id) { const v = activeVar(); return v && v.prod ? (v.prod.steps.find(x => x.id === id) || null) : null; }
 // a new procedure: a draft from the recipe (a heading per part, a weighing per component), or the steps of another
@@ -3717,7 +3786,7 @@ async function delProd() {
   if (activeVar() !== v || !v.prod) return;
   pushUndo();
   delete v.prod; prodEdit = null;
-  const k = prodChkKey(); if (prodChk[k]) { delete prodChk[k]; saveProdChk(); }
+  if (prodChkOff(prodChkKey())) saveProdChk();   // unticked, not deleted: another device would bring the ticks back (a copy from another variant reuses its step ids)
   renderMain(); schedSave();
 }
 function editProdStep(id) {
@@ -5494,8 +5563,8 @@ document.addEventListener('keydown', e => {
     <h2>delete data</h2>
     <p style="font-size:.82rem;color:var(--muted)">Select what you want to delete. This action cannot be undone.</p>
     <div style="display:flex;flex-direction:column;gap:.4rem;margin:.25rem 0">
-      <label class="modal-item"><input type="checkbox" id="clr-session" checked><span>current session (open dip, shown variants, ✓ ticks of production steps)</span></label>
-      <label class="modal-item"><input type="checkbox" id="clr-library" checked><span>dips (incl. the plant setup)</span></label>
+      <label class="modal-item"><input type="checkbox" id="clr-session" checked><span>current session (open dip, shown variants)</span></label>
+      <label class="modal-item"><input type="checkbox" id="clr-library" checked><span>dips (incl. the plant setup and the ✓ ticks of production steps)</span></label>
       <label class="modal-item"><input type="checkbox" id="clr-materials" checked><span>materials</span></label>
       <label class="modal-item"><input type="checkbox" id="clr-appearance"><span>appearance settings (font, dark mode)</span></label>
     </div>
@@ -6206,13 +6275,13 @@ document.addEventListener('keydown', e => {
   // locally delete append-only collections that have a tombstone — this app has none (solutions + materials are LWW → lwwMerge)
   function applyTombstones() { return 0; }
   // summary signature of the state (incl. mt and tombstones) to detect a cloud↔local difference
-  function sigOf(items, mats, tomb, order, pl) {
+  function sigOf(items, mats, tomb, order, pl, chk) {
     const idS = arr => arr.map(x => String((x && x.id) || '') + '@' + ((x && x.mt) || 0)).sort().join(',') + ':' + arr.length;
     const tS  = o => Object.keys(o || {}).sort().join(',');
-    return [idS(items), idS(mats), tS(tomb), 'order@' + ((order && +order.mt) || 0), 'plant@' + ((pl && +pl.mt) || 0)].join('||');
+    return [idS(items), idS(mats), tS(tomb), 'order@' + ((order && +order.mt) || 0), 'plant@' + ((pl && +pl.mt) || 0), 'chk@' + prodChkSig(chk)].join('||');
   }
-  function localSig() { return sigOf(library, materials, tombstones, libOrder, plant); }
-  function cloudSig(r) { return sigOf(r.items || [], r.materials || [], r.tombstones || {}, r.libOrder, r.plant); }
+  function localSig() { return sigOf(library, materials, tombstones, libOrder, plant, prodChk); }
+  function cloudSig(r) { return sigOf(r.items || [], r.materials || [], r.tombstones || {}, r.libOrder, r.plant, normProdChk(r.prodChk)); }
 
   // the toolbar button is also a status indicator
   function updateAutoSyncBtn() {
@@ -6261,6 +6330,7 @@ document.addEventListener('keydown', e => {
   function buildAutoPayload() {
     return { v:1, schema: APP_SCHEMA, items: library, materials: materials, tombstones: tombstones,
       ...(libOrder.mt > 0 ? { libOrder } : {}), ...(plant.mt > 0 ? { plant } : {}),   // the dip order once it was dragged, the plant setup once it was edited
+      ...(Object.keys(prodChk).length ? { prodChk } : {}),                           // ✓ ticks of production procedures (LWW per step)
       device: getDeviceName() };
   }
   // how long to back off after a 403/429 from GitHub: Retry-After / X-RateLimit-Reset, else a minute (10 s – 1 h)
@@ -6430,6 +6500,10 @@ document.addEventListener('keydown', e => {
       if (removed) msg += ' — something was deleted (check / restore from history)';
       showStatusMsg(msg, 4000);
     }
+    // ✓ ticks of production procedures — LWW per step, then drop the ticks of dips / variants that are gone
+    const chkIn = mergeProdChk(record.prodChk), chkGone = pruneProdChk();
+    if (chkIn || chkGone) { saveProdChk(); paintProdChk(); }
+    if (chkIn && !(added || updated || removed || orderChanged || plantChanged)) showStatusMsg('☁ production ✓ updated from sync', 2500);
     // align the baseline to the new state and save tombstones
     knownIds = currentKeySet();
     pruneTombstones();
@@ -6785,7 +6859,7 @@ document.addEventListener('keydown', e => {
   window.autoSyncOnSave       = autoSyncOnSave;   // hook after a synced collection changes (the wrapped save functions call it themselves)
   loadTombstones(); loadKnownIds();
   // wrap the persistent save functions so deletions also trigger reconcile (tombstone) + push
-  ['saveLibrary','saveMaterials','saveLibOrder','savePlant'].forEach(fn => {
+  ['saveLibrary','saveMaterials','saveLibOrder','savePlant','saveProdChk'].forEach(fn => {
     const orig = window[fn];
     if (typeof orig === 'function') window[fn] = function() { const r = orig.apply(this, arguments); try { autoSyncOnSave(); } catch(e) {} return r; };
   });
