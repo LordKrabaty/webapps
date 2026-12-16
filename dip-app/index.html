@@ -791,10 +791,29 @@ html.dark input[type="date"]{color-scheme:dark}
     <div class="mat-bar">
       <input type="text" id="matSearch" class="lib-search" placeholder="search…" oninput="renderMaterials()" autocomplete="off">
       <select id="altFilter" class="mat-filter" onchange="setAltFilter(this.value)" title="which alternatives to show — by their approval status (kept on this device)"></select>
+      <button class="btn-sm" onclick="openMatCopy()" title="copy materials with their prices — for Excel or as text; tick which products">⧉ copy</button>
       <button class="btn-sm" onclick="addMaterial()">+ material</button>
     </div>
     <div class="mat-list" id="matList"></div>
     <div class="modal-row"><button class="modal-btn primary" onclick="closeModal('matModal')">done</button></div>
+  </div>
+</div>
+
+<!-- Copy materials with their prices (⧉ in ⚗ materials) -->
+<div class="modal-bg" id="matCopyModal">
+  <div class="modal" style="max-width:520px">
+    <h2>Copy materials</h2>
+    <p class="jb-note" id="matCopyNote"></p>
+    <div class="mat-bar">
+      <button class="btn-sm" onclick="matCopyPick('all')">all</button>
+      <button class="btn-sm" onclick="matCopyPick('act')" title="only the products mixed in production now — one per material">● only</button>
+      <button class="btn-sm" onclick="matCopyPick('none')">none</button>
+    </div>
+    <div class="modal-list" id="matCopyList"></div>
+    <div class="modal-row">
+      <button class="modal-btn" onclick="closeModal('matCopyModal')">cancel</button>
+      <button class="modal-btn primary" id="matCopyBtn" onclick="doMatCopy()">⧉ copy</button>
+    </div>
   </div>
 </div>
 
@@ -1272,7 +1291,7 @@ function promptKey(e) {
 function closeModal(id) { el(id).classList.remove('open'); }
 document.addEventListener('click', e => {
   closeNewMenu();
-  ['exportModal','importModal','exportCopyModal','clearStorageModal','jsonbinModal','gistHistoryModal','matModal'].forEach(id => {
+  ['exportModal','importModal','exportCopyModal','clearStorageModal','jsonbinModal','gistHistoryModal','matModal','matCopyModal'].forEach(id => {
     const m = el(id); if (m && m.classList.contains('open') && e.target === m) m.classList.remove('open');
   });
   const cm = el('confirmModal');
@@ -4428,6 +4447,91 @@ async function deleteMaterial(id) {
   materials = materials.filter(x => x.id !== id); saveMaterials();
   if (matOpenId === id) matOpenId = null;
   renderMaterials(); renderMainSoon();
+}
+
+// ── COPY MATERIALS WITH PRICES (⧉ in ⚗ materials) ─────────────────────────
+// A price list for Excel / as text: one row per ticked product (alternative) — material · product · status (● = mixed
+// in production now) · producer · master card · conc. % · price per kg AS DELIVERED, in the display currency (the same
+// price as the chem column of the variant copy, so it can be pasted there). The products are ticked in a dialog
+// (all / ● only / none + one by one); the unticked ones are remembered in memory for the session — new materials come
+// ticked — nothing is saved or synced. The same clipboard rules as the other copies (copyText: HTML for Excel + text).
+let matCopyOff = new Set();
+function matCopyRows() {   // [material, alternative] in the order of ⚗ materials: by role, by name, alternatives as listed
+  const out = [];
+  ROLES.forEach(([k]) => materials.filter(m => roleKey(m.role) === k).sort(byName).forEach(m => m.alts.forEach(a => out.push([m, a]))));
+  return out;
+}
+function openMatCopy() {
+  let h = '', g = null;
+  matCopyRows().forEach(([m, a]) => {
+    const k = roleKey(m.role), on = !matCopyOff.has(a.id), act = a === actAlt(m), nm = a.name.trim();
+    if (k !== g) { g = k; h += `<div class="mat-group">${esc(ROLE_NAME[k])}</div>`; }
+    const name = (m.name || 'unnamed') + (m.alts.length > 1 || (nm && nm !== m.name.trim()) ? ' · ' + altLabel(a) : '');
+    const meta = [m.role === 'water' ? '' : a.conc != null ? fmtNum(a.conc) + ' %' : 'conc. ?', a.price != null ? money(a.price, true, 3, '/kg') : 'no price',
+      altApproved(a) ? '' : altStatusName(a), a.producer.trim(), a.card.trim() ? 'card ' + a.card.trim() : ''].filter(Boolean).join(' · ');
+    h += `<label class="modal-item${on ? ' sel' : ''}" id="mci-${esc(a.id)}"><input type="checkbox"${on ? ' checked' : ''} onchange="toggleMatCopy(${jsArg(a.id)},this.checked)" />`
+      + `<span class="only-txt"><span>${act && m.alts.length > 1 ? '● ' : ''}${esc(name)}</span><span class="only-meta">${esc(meta)}</span></span></label>`;
+  });
+  el('matCopyList').innerHTML = h || '<p style="padding:.2rem;font-size:.82rem;color:var(--muted)">No materials.</p>';
+  setText('matCopyNote', 'One row per ticked product: material · product · status (● = mixed in production now) · producer · master card · conc. % · price per kg as delivered, in ' + curSym() + '. For Excel or as text.');
+  updMatCopyBtn();
+  el('matCopyModal').classList.add('open');
+}
+function updMatCopyBtn() {
+  const n = matCopyRows().filter(([, a]) => !matCopyOff.has(a.id)).length, b = el('matCopyBtn');
+  if (b) { b.textContent = '⧉ copy ' + n; b.disabled = !n; }
+}
+function toggleMatCopy(id, on) {
+  if (on) matCopyOff.delete(id); else matCopyOff.add(id);
+  el('mci-' + id)?.classList.toggle('sel', on);
+  updMatCopyBtn();
+}
+function matCopyPick(mode) {   // 'all' · 'act' = the products mixed in production now (one per material) · 'none'
+  matCopyRows().forEach(([m, a]) => {
+    const on = mode === 'all' || (mode === 'act' && a === actAlt(m));
+    if (on) matCopyOff.delete(a.id); else matCopyOff.add(a.id);
+    const it = el('mci-' + a.id); if (!it) return;
+    it.classList.toggle('sel', on);
+    const cb = it.querySelector('input'); if (cb) cb.checked = on;
+  });
+  updMatCopyBtn();
+}
+// { text, html } of the price list. HTML for Excel: texts x:str (a master card keeps its leading zeros), conc. and price
+// x:num with a number format (percent; the currency symbol), the greys of the other copies — the head row pale grey and
+// bold, thin lines everywhere, medium ones around the table and under the head. Names left, numbers right (as the lab copy).
+// Plain text: tab-separated, CRLF, the decimal separator of the browser language, an apostrophe before = + - @.
+function matCopyTable(rows) {
+  const ck = dispCur(), rate = fxRate(ck), sym = CUR_SYM[ck], pd = ck === 'CZK' ? 2 : 3;
+  const loc = s => COPY_DEC === ',' ? String(s).replace('.', ',') : String(s);
+  const S = t => ({ t: String(t || '') });
+  const grid = [['material', 'product', 'status', 'producer', 'master card', 'conc. %', 'price ' + sym + '/kg'].map(S)].concat(rows.map(([m, a]) => {
+    const conc = m.role === 'water' || a.conc == null || !isFinite(a.conc) ? null : +a.conc;
+    const cd = conc == null ? 0 : Math.min(4, (fmtNum(conc).split('.')[1] || '').length);
+    return [S(m.name || 'unnamed'), S(a.name.trim()), S((a === actAlt(m) ? '● ' : '') + altStatusName(a)), S(a.producer.trim()), S(a.card.trim()),
+      conc == null ? null : { n: conc / 100, f: xlPctFmt(cd), t: loc(conc.toFixed(cd) + '%') },
+      a.price == null || !isFinite(a.price) ? null : { n: a.price * rate, f: xlMoneyFmt(sym, pd), t: loc(money(a.price, true, 3, '')) }];
+  }));
+  const txt = x => { if (!x) return ''; const t = x.t.replace(/[\t\r\n]+/g, ' ').trim(); return x.n == null && /^[=+\-@]/.test(t) ? "'" + t : t; };
+  const text = grid.map(r => r.map(txt).join('\t').replace(/\t+$/, '')).join('\r\n');
+  const last = grid.length - 1, M = XB.med, C = grid[0].length;
+  const frame = (ri, ci) => 'border:' + XB.thin + (ri === 0 ? ';border-top:' + M : '') + (ri === 0 || ri === last ? ';border-bottom:' + M : '')
+    + (ci === 0 ? ';border-left:' + M : '') + (ci === C - 1 ? ';border-right:' + M : '');
+  const td = (x, ri, ci) => {
+    const st = (ri === 0 ? XS.soft + ';' : '') + frame(ri, ci) + ';white-space:nowrap', body = x ? (ri === 0 ? '<b>' + esc(x.t) + '</b>' : esc(x.t)) : '';
+    if (!x) return `<td style="${st}"></td>`;
+    if (x.n == null) return `<td x:str style="${st}">${body}</td>`;
+    return `<td x:num="${xlNum(x.n)}" style="mso-number-format:'${x.f}';${st};text-align:right">${body}</td>`;
+  };
+  const html = '<html xmlns:x="urn:schemas-microsoft-com:office:excel"><body><table>'
+    + grid.map((r, ri) => '<tr>' + r.map((x, ci) => td(x, ri, ci)).join('') + '</tr>').join('') + '</table></body></html>';
+  return { text, html };
+}
+function doMatCopy() {
+  const rows = matCopyRows().filter(([, a]) => !matCopyOff.has(a.id));
+  if (!rows.length) return;
+  const t = matCopyTable(rows);
+  closeModal('matCopyModal');
+  copyText(t.text, '⧉ ' + rows.length + (rows.length === 1 ? ' product' : ' products') + ' copied — paste into Excel or as text' + (dispCur() === 'EUR' ? '' : ' · prices in ' + curSym()), t.html);
 }
 
 // ── INIT ──────────────────────────────────────────────────────────────────
