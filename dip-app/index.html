@@ -3895,15 +3895,15 @@ function xlTd(c, bd) {
 }
 // A component's name in the copy + the product it counts with (rowAlt: ●, or the allowed one of a variant limited to
 // some alternatives — "Latex VP · Encord 106", with several allowed "only Encord 106"), the way the lab sheet copy names
-// the product it weighs (labCopyName).
-// One alternative only = no product, unless its name says more than the material's or it is not approved yet.
+// the product it weighs (labCopyName) — but without its approval status (no "· production testing"; the user, 2026-12-16).
+// One alternative only = no product, unless its name says more than the material's.
 function varCopyName(r) {
   const m = isDipRow(r) ? null : matById(r.mat), a = m ? rowAlt(r, m) : null;
   if (!a) return rowName(r);
-  const ok = altApproved(a), nm = a.name.trim() || a.producer.trim(), lim = rowOnly(r, m);
-  if (m.alts.length < 2 && ok && (!nm || nm === m.name.trim())) return rowName(r);
+  const nm = a.name.trim() || a.producer.trim(), lim = rowOnly(r, m);
+  if (m.alts.length < 2 && (!nm || nm === m.name.trim())) return rowName(r);
   // "only" just when several alternatives are allowed — with one ticked the product name says it all (the user, 2026-12-16)
-  return rowName(r) + ' · ' + (lim && lim.length > 1 && m.alts.length > 1 ? 'only ' : '') + altLabel(a) + (ok ? '' : ' · ' + altStatusName(a));
+  return rowName(r) + ' · ' + (lim && lim.length > 1 && m.alts.length > 1 ? 'only ' : '') + altLabel(a);
 }
 // { text, html } of a variant's recipe. Cells: text { t, b, fm (formula with a text result) } or number { n, f (format),
 // t (shown text), fm (formula), b }; both may carry k = a key of XS (the look in Excel)
