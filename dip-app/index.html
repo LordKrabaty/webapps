@@ -571,6 +571,82 @@ html.dark input[type="date"]{color-scheme:dark}
 .sol-note{flex:0 0 auto;min-height:220px;resize:none;overflow:hidden}
 .lab-prep{margin-top:calc(.9rem/var(--pzc,1))}
 .prep-note{flex:0 0 auto;width:100%;min-height:4.2rem;resize:none;overflow:hidden;font-size:.84rem;padding:calc(.45rem/var(--pzc,1)) calc(.55rem/var(--pzc,1))}
+/* production mixing (tab Production) — the procedure: a list of steps (weigh into a tank, rinse, transfer, mix…) with the kg
+   for the batch and what every tank holds. Compact like the recipe: only as wide as it needs. */
+.main-tabs{flex-wrap:wrap}
+@media(max-width:620px){.main-tabs .notes-tab{padding:.4rem .5rem}}
+.pd-title{font-size:1.05rem;font-weight:600;color:var(--black)}
+.pd-notefld{min-height:2.4rem;margin-top:calc(.45rem/var(--pzc,1))}
+.pd-unit{font-family:'DM Mono',monospace;font-size:.82rem;color:var(--black);background:var(--w);border:var(--b);border-radius:var(--r);padding:.18rem .3rem;outline:none;cursor:pointer}
+.pd-unit:focus{outline:2px solid var(--black);outline-offset:0}
+.pd{display:flex;flex-direction:column;margin-top:calc(.55rem/var(--pzc,1));width:fit-content;max-width:100%}
+.pd-grid{display:grid;grid-template-columns:20px minmax(0,20rem) 4.2rem 3.6rem 4.8rem 6.6rem 1.5rem 3.4rem;grid-template-areas:"grip step dip chem kg lvl chk act";column-gap:.4rem;align-items:center}
+.p-grip{grid-area:grip}.p-step{grid-area:step;min-width:0}.p-dip{grid-area:dip}.p-chem{grid-area:chem}.p-kg{grid-area:kg}.p-lvl{grid-area:lvl}.p-chk{grid-area:chk;justify-self:center}.p-act{grid-area:act}
+.pd-head{font-size:.62rem;font-weight:600;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;padding-bottom:.3rem;border-bottom:1.5px solid var(--black)}
+.pd-head span{text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pd-head .p-step{text-align:left}
+.pd-head .p-chk{text-align:center}
+.pd-row{padding:calc(.22rem/var(--pzc,1)) 0;border-bottom:1px solid var(--light)}
+.pd-step{font-size:.84rem;color:var(--black);line-height:1.4;cursor:pointer;overflow-wrap:anywhere}
+.pd-row.pd-h{padding-top:calc(.7rem/var(--pzc,1));border-bottom-color:var(--mid)}
+.pd-row.pd-h .pd-step{font-weight:600}
+.pd-row.pd-move .pd-step,.pd-row.pd-rinse .pd-step,.pd-row.pd-mix .pd-step,.pd-row.pd-nt .pd-step{color:var(--dark)}
+.pd-ves{font-family:'DM Mono',monospace;font-size:.74rem;font-weight:500;font-style:normal;color:var(--black);border:1px solid var(--mid);border-radius:3px;padding:0 .25rem;white-space:nowrap}
+.pd-note{font-size:.76rem;font-style:italic;color:var(--dark)}
+.pd-tag{font-family:'DM Mono',monospace;font-size:.68rem;font-weight:600;color:var(--black);white-space:nowrap}
+.pd-kg{font-weight:600}
+.pd-fix{font-style:italic}
+.pd-lvl{font-size:.72rem;color:var(--dark)}
+.pd-row.warn .pd-kg,.pd-row.warn .pd-lvl{text-decoration:underline dotted;color:var(--black)}
+.pd-chk{width:1.25rem;height:1.25rem;border:1.5px solid var(--mid);border-radius:3px;background:var(--w);color:transparent;font-size:.75rem;line-height:1;padding:0;cursor:pointer}
+@media(hover:hover){.pd-chk:not(.on):hover{border-color:var(--black)}}
+.pd-chk.on{background:var(--black);border-color:var(--black);color:var(--w)}
+.pd-row.done .pd-step{color:var(--muted)}
+.pd-row.editing{background:var(--off)}
+.pd-grip{display:flex;align-items:center;justify-content:center;width:20px;height:1.6rem;flex-shrink:0;cursor:grab;opacity:.5;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.pd-grip:active{cursor:grabbing}
+@media(hover:hover){.pd-grip:hover{opacity:1}}
+@media(hover:none){.pd-grip{opacity:.65}}
+.pd-grip svg{width:8px;height:12px;fill:var(--mid);display:block}
+.pd-row.dragging{opacity:.45}
+.pd-row.drag-over-top{box-shadow:0 -2px 0 var(--black)}
+.pd-row.drag-over-bottom{box-shadow:0 2px 0 var(--black)}
+.pd-end{border-top:2px solid var(--black);margin-top:calc(.35rem/var(--pzc,1));padding-top:calc(.3rem/var(--pzc,1))}
+.pd-end .pd-step{font-weight:600;cursor:default}
+/* the editor of one step — under it, the fields of its type */
+.pd-ed{display:flex;flex-wrap:wrap;align-items:flex-end;gap:calc(.4rem/var(--pzc,1)) calc(.7rem/var(--pzc,1));padding:calc(.45rem/var(--pzc,1)) calc(.55rem/var(--pzc,1)) calc(.55rem/var(--pzc,1));border:1.5px solid var(--black);border-top:none;border-radius:0 0 var(--r) var(--r);margin-bottom:calc(.35rem/var(--pzc,1))}
+.pd-ed .mf{min-width:0}
+.pd-f-t{width:9.5rem;max-width:100%}
+.pd-f-n{width:5.6rem}
+.pd-f-w{flex:1 1 14rem;min-width:9rem}
+.pd-bal{display:flex;align-items:center;gap:.35rem;font-size:.76rem;color:var(--dark);cursor:pointer;padding-bottom:.3rem}
+.pd-bal input{width:14px;height:14px;accent-color:var(--black);cursor:pointer}
+.pd-add{display:flex;flex-wrap:wrap;gap:calc(.35rem/var(--pzc,1));margin-top:calc(.6rem/var(--pzc,1))}
+.pd-foot{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:calc(.9rem/var(--pzc,1))}
+.pd-foot .btn-sm:disabled{opacity:.35;cursor:default}
+/* narrow: a step takes two lines — its text + buttons / its numbers (container query + viewport fallback) */
+@container (max-width:700px){
+  .pd{width:auto}
+  .pd-grid{grid-template-columns:20px repeat(4,minmax(0,1fr)) auto;grid-template-areas:"grip step step step step act" ". dip chem kg lvl chk";row-gap:.15rem}
+  .pd-head{grid-template-areas:". dip chem kg lvl chk"}
+  .pd-head .p-step,.pd-head .p-act,.pd-head .p-grip{display:none}
+}
+@media(max-width:700px){
+  .pd{width:auto}
+  .pd-grid{grid-template-columns:20px repeat(4,minmax(0,1fr)) auto;grid-template-areas:"grip step step step step act" ". dip chem kg lvl chk";row-gap:.15rem}
+  .pd-head{grid-template-areas:". dip chem kg lvl chk"}
+  .pd-head .p-step,.pd-head .p-act,.pd-head .p-grip{display:none}
+}
+/* plant setup (modal): the tanks and mixing cycles of the mixing room */
+.pl-list{display:flex;flex-direction:column;gap:.3rem}
+.pl-grid{display:grid;grid-template-columns:4.6rem minmax(0,1fr) 6rem 3.6rem 1.3rem;gap:.35rem .5rem;align-items:center}
+.pl-grid.pl-cyc{grid-template-columns:4.6rem minmax(0,1fr) 1.3rem}
+.pl-h{font-size:.6rem;font-weight:500;color:var(--muted);letter-spacing:.07em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl-grid input{width:100%;min-width:0;font-family:'DM Sans',sans-serif;font-size:.82rem;color:var(--black);background:var(--w);border:var(--b);border-radius:var(--r);padding:.28rem .45rem;outline:none}
+.pl-grid input[inputmode="decimal"]{font-family:'DM Mono',monospace;text-align:right}
+.pl-grid input:focus{outline:2px solid var(--black);outline-offset:0}
+.pl-empty{font-size:.8rem;color:var(--muted);font-style:italic}
+@media(max-width:480px){.pl-grid{grid-template-columns:3.8rem minmax(0,1fr) 4.6rem 2.8rem 1.3rem;gap:.3rem}}
 
 /* materials modal */
 .mat-modal{max-width:760px;width:94%;max-height:92vh;overflow-y:auto}
@@ -657,6 +733,7 @@ html.dark input[type="date"]{color-scheme:dark}
         <div class="new-menu-sep"></div>
         <button class="new-menu-item" onclick="newVariant();closeNewMenu()">new variant (copy of active)</button>
         <button class="new-menu-item" onclick="openMaterials();closeNewMenu()">⚗ materials</button>
+        <button class="new-menu-item" onclick="openPlant();closeNewMenu()">plant setup (tanks, mixing cycles)</button>
       </div>
     </div>
     <button class="btn-sm danger" onclick="clearStorage()" title="delete">✕</button>
@@ -736,6 +813,10 @@ html.dark input[type="date"]{color-scheme:dark}
     <div class="modal-list" id="exportList"></div>
     <p style="font-size:.8rem;color:var(--muted);margin-top:.6rem">Materials</p>
     <div class="modal-list" id="exportMatList"></div>
+    <div id="exportPlantSec" style="display:none">
+      <p style="font-size:.8rem;color:var(--muted);margin-top:.6rem">Plant setup</p>
+      <div class="modal-list"><label class="modal-item sel" id="exportPlantItem"><input type="checkbox" id="exportPlantCb" checked onchange="el('exportPlantItem').classList.toggle('sel',this.checked)" /><span id="exportPlantTxt"></span></label></div>
+    </div>
     <div style="margin-top:.8rem">
       <label style="font-size:.78rem;color:var(--muted)">File name</label>
       <input id="exportFilename" type="text" style="width:100%;box-sizing:border-box;margin-top:.25rem;padding:.35rem .5rem;font-family:'DM Mono',monospace;font-size:.8rem;border:var(--b);border-radius:4px;background:var(--off);color:var(--black)" />
@@ -781,6 +862,10 @@ html.dark input[type="date"]{color-scheme:dark}
       <p style="font-size:.78rem;color:var(--muted);margin:.4rem 0 .2rem">Materials</p>
       <div class="modal-list" id="importMatList"></div>
     </div>
+    <div id="importPlantSection" style="display:none">
+      <p style="font-size:.78rem;color:var(--muted);margin:.4rem 0 .2rem">Plant setup</p>
+      <div class="modal-list" id="importPlantList"></div>
+    </div>
     <div class="modal-row modal-foot" id="importActions" style="display:none">
       <button class="modal-btn" onclick="closeModal('importModal')">cancel</button>
       <button class="modal-btn primary" id="importApplyBtn" onclick="doImport()">import selected</button>
@@ -825,6 +910,21 @@ html.dark input[type="date"]{color-scheme:dark}
   </div>
 </div>
 
+<!-- Plant setup: the tanks and mixing cycles of the mixing room (production procedures) — the user's own data, never in the app -->
+<div class="modal-bg" id="plantModal">
+  <div class="modal" style="max-width:560px">
+    <div class="mat-top"><h2>Plant setup</h2><span class="head-btns"><button class="chip help-btn" onclick="toggleHelp('plant',this)" title="how the plant setup works" aria-expanded="false">?</button></span></div>
+    <p id="help-plant" style="display:none">The tanks and mixing cycles of your mixing room, used by the production procedures (tab Production). Code = what a procedure shows (V1, ZN, RF1…). Units = identical tanks sharing the code: ZR1…ZR6 = code ZR with 6 units, each procedure picks the one it uses. Capacity in kg — a procedure warns when its batch would not fit and shows the largest batch that does. Mixing cycles: the number of the program on the mixer and what it does — offered when a mixing step is written. This is your own data: it is stored and synced (end-to-end encrypted) with the dips and travels in the JSON export — nothing of it is part of the app.</p>
+    <p class="jb-note" style="margin-top:.6rem">Tanks</p>
+    <div class="pl-list" id="plantVes"></div>
+    <div><button class="btn-add-row" onclick="addPlantVes()">+ tank</button></div>
+    <p class="jb-note" style="margin-top:.6rem">Mixing cycles</p>
+    <div class="pl-list" id="plantCyc"></div>
+    <div><button class="btn-add-row" onclick="addPlantCyc()">+ cycle</button></div>
+    <div class="modal-row"><button class="modal-btn primary" onclick="closeModal('plantModal')">done</button></div>
+  </div>
+</div>
+
 <!-- Mix only from: the alternatives of a material one variant may be mixed from -->
 <div class="modal-bg" id="onlyModal">
   <div class="modal" style="max-width:440px">
@@ -858,7 +958,9 @@ const LIBRARY_KEY = 'dip-app-v1-library';      // solutions (each with all its v
 const MATERIALS_KEY = 'dip-app-v1-materials';  // raw materials — synced, LWW per material
 const ACTVAR_KEY = 'dip-app-active-var';       // { solutionId: variantId } — local view state, NOT synced (see CLAUDE.md: view state must not stamp mt)
 const NOTES_TAB_KEY = 'dip-app-notes-tab';
-const MAINTAB_KEY = 'dip-app-main-tab';        // 'par' | 'lab' | 'sys' — tab of the middle panel, local view state, NOT synced
+const MAINTAB_KEY = 'dip-app-main-tab';        // 'par' | 'lab' | 'sys' | 'prod' — tab of the middle panel, local view state, NOT synced
+const PLANT_KEY = 'dip-app-plant';             // { ves:[tank], cyc:[mixing cycle], mt } — the mixing room, synced as ONE record (LWW of the whole setup)
+const PRODCHK_KEY = 'dip-app-prod-chk';        // { "dipId:varId": [step ids] } — ✓ ticks of a production procedure, local view state, NOT synced
 const LIBORDER_KEY = 'dip-app-lib-order';    // { list:[dip ids], mt } — order of the dips in the library, synced as ONE record (LWW of the whole list)
 const LABVIEW_KEY = 'dip-app-lab-view';        // { solutionId: { str, batch } } — lab weighing override, local view state, NOT synced
 const ALTFILTER_KEY = 'dip-app-alt-filter';    // which alternatives ⚗ materials shows (by approval status) — local view state, NOT synced
@@ -872,9 +974,8 @@ let cur = null;              // live working copy of the open solution — a dee
 let activeVarMap = {};
 let labView = {};
 let notesTab = 'vars';
-// tabs of the middle panel — the variant chips and the dip / variant header stay above them (they apply to every tab).
-// Planned: production recipe — add it here.
-const MAIN_TABS = [['par', 'Parameters'], ['lab', 'Lab'], ['sys', 'System']];
+// tabs of the middle panel — the variant chips and the dip / variant header stay above them (they apply to every tab)
+const MAIN_TABS = [['par', 'Parameters'], ['lab', 'Lab'], ['sys', 'System'], ['prod', 'Production']];
 let mainTab = 'par';
 let undoStack = [], redoStack = [], savedSnapshot = null;
 const UNDO_MAX = 40;
@@ -972,6 +1073,16 @@ function loadActiveVarMap() { try { activeVarMap = JSON.parse(localStorage.getIt
 function saveActiveVarMap() { try { localStorage.setItem(ACTVAR_KEY, JSON.stringify(activeVarMap)); } catch(e) {} }
 function loadLabView() { try { labView = JSON.parse(localStorage.getItem(LABVIEW_KEY) || '{}') || {}; } catch(e) { labView = {}; } }
 function saveLabView() { try { localStorage.setItem(LABVIEW_KEY, JSON.stringify(labView)); } catch(e) {} }
+// The mixing room — tanks and mixing cycles the production procedures use. The user's own data (typed in plant setup),
+// never part of the app: the repo is public and the layout of the plant is company know-how. One record, synced like
+// the dip order (LWW of the whole setup, one mt; never edited = mt 0 = not in the payload).
+let plant = { ves: [], cyc: [], mt: 0 };
+function loadPlant() { try { plant = normPlant(JSON.parse(localStorage.getItem(PLANT_KEY) || 'null')); } catch(e) { plant = normPlant(null); } }
+function savePlant() { try { localStorage.setItem(PLANT_KEY, JSON.stringify(plant)); } catch(e) {} }   // wrapped → autosync
+// ✓ ticks of the procedure steps — the operator's progress on this device, not data of the dip (no mt, not synced)
+let prodChk = {};
+function loadProdChk() { try { const o = JSON.parse(localStorage.getItem(PRODCHK_KEY) || '{}'); prodChk = o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch(e) { prodChk = {}; } }
+function saveProdChk() { try { localStorage.setItem(PRODCHK_KEY, JSON.stringify(prodChk)); } catch(e) {} }
 
 // ── SESSION ────────────────────────────────────────────────────────────────
 // The "session" is the open solution: every solution lives in library[] from the moment it is created,
@@ -1078,6 +1189,8 @@ async function deleteSolution(id) {
   library = library.filter(x => x.id !== id); saveLibrary();
   delete activeVarMap[id]; saveActiveVarMap();
   if (labView[id]) { delete labView[id]; saveLabView(); }
+  const ck = Object.keys(prodChk).filter(k => k.startsWith(id + ':'));
+  if (ck.length) { ck.forEach(k => { delete prodChk[k]; }); saveProdChk(); }
   saveSession(); renderAll();
   showSave('✕ dip deleted');
 }
@@ -1128,8 +1241,8 @@ function toggleAllClear() {
 }
 async function doSelectiveClear() {
   const toDelete = [];
-  if (el('clr-session').checked)    toDelete.push(SESSION_KEY, ACTVAR_KEY, NOTES_TAB_KEY);
-  if (el('clr-library').checked)    toDelete.push(LIBRARY_KEY);
+  if (el('clr-session').checked)    toDelete.push(SESSION_KEY, ACTVAR_KEY, NOTES_TAB_KEY, PRODCHK_KEY);
+  if (el('clr-library').checked)    toDelete.push(LIBRARY_KEY, PLANT_KEY);
   if (el('clr-materials').checked)  toDelete.push(MATERIALS_KEY);
   if (el('clr-appearance').checked) toDelete.push('dip-app-fs','dip-app-dark','dip-app-panel-fs');
   // clearing a synced collection → reset the sync baseline so the state is cleanly downloaded from the cloud after reload
@@ -1299,7 +1412,7 @@ function promptKey(e) {
 function closeModal(id) { el(id).classList.remove('open'); }
 document.addEventListener('click', e => {
   closeNewMenu();
-  ['exportModal','importModal','exportCopyModal','clearStorageModal','jsonbinModal','gistHistoryModal','matModal','matCopyModal'].forEach(id => {
+  ['exportModal','importModal','exportCopyModal','clearStorageModal','jsonbinModal','gistHistoryModal','matModal','matCopyModal','plantModal'].forEach(id => {
     const m = el(id); if (m && m.classList.contains('open') && e.target === m) m.classList.remove('open');
   });
   const cm = el('confirmModal');
@@ -1356,9 +1469,15 @@ function openExportModal() {
   el('exportMatList').innerHTML = materials.length
     ? materials.slice().sort(byName).map(e => `<label class="modal-item sel" id="emi-${esc(e.id)}"><input type="checkbox" checked onchange="toggleExportMatSel(${jsArg(e.id)},this.checked)" />${esc(e.name||'unnamed')}</label>`).join('')
     : '<p style="padding:.2rem;font-size:.82rem;color:var(--muted)">No materials.</p>';
+  // the plant setup — one record, offered once there is one
+  el('exportPlantSec').style.display = plantHas() ? '' : 'none';
+  el('exportPlantCb').checked = true; el('exportPlantItem').classList.add('sel');
+  el('exportPlantTxt').textContent = plantSummary(plant);
   updateExportFilename();
   el('exportModal').classList.add('open');
 }
+function plantSummary(pl) { return pl.ves.length + (pl.ves.length === 1 ? ' tank, ' : ' tanks, ') + pl.cyc.length + (pl.cyc.length === 1 ? ' mixing cycle' : ' mixing cycles'); }
+function exportPlantOn() { return plantHas() && !!el('exportPlantCb') && el('exportPlantCb').checked; }
 function updateExportFilename() {
   const d = new Date();
   const yymmdd = String(d.getFullYear()).slice(2)+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
@@ -1383,9 +1502,9 @@ function toggleAllExport() {
 }
 function doExport() {
   const items = library.filter(e => exportSelected.has(e.id));
-  const mats = materials.filter(e => exportMatSelected.has(e.id));
-  if (!items.length && !mats.length) { customAlert('Nothing is selected.'); return; }
-  const json = JSON.stringify({v:1, schema: APP_SCHEMA, items, materials: mats}, null, 2);
+  const mats = materials.filter(e => exportMatSelected.has(e.id)), withPlant = exportPlantOn();
+  if (!items.length && !mats.length && !withPlant) { customAlert('Nothing is selected.'); return; }
+  const json = JSON.stringify({v:1, schema: APP_SCHEMA, items, materials: mats, ...(withPlant ? { plant } : {})}, null, 2);
   const rawName = (el('exportFilename').value.trim() || 'export');
   const fname = rawName.endsWith('.json') ? rawName : rawName+'.json';
   let downloaded = false;
@@ -1416,6 +1535,7 @@ function copyExportText() {
 
 // ── IMPORT ────────────────────────────────────────────────────────────────
 let importData = [], importSelected = new Set(), importMatData = [], importMatSelected = new Set();
+let importPlant = null, importPlantSel = false;   // the plant setup in the file (one record) and whether it is ticked
 // Version history → "restore" opens this modal in RESTORE mode (title, hint, button, messages). The overwrite itself
 // is what an import here always does (doImport: replace by id + mt = now), so the mode only changes the wording.
 // openImportModal() always switches it off — gistHistoryRestore() sets it AFTER that call, so that a later
@@ -1425,6 +1545,8 @@ function resetImportLists() {
   importData = []; importSelected = new Set(); importMatData = []; importMatSelected = new Set();
   el('importList').innerHTML = ''; el('importItemSection').style.display = 'none';
   el('importMatList').innerHTML = ''; el('importMatSection').style.display = 'none';
+  importPlant = null; importPlantSel = false;
+  el('importPlantList').innerHTML = ''; el('importPlantSection').style.display = 'none';
   el('importErr').style.display = 'none';
   el('importActions').style.display = 'none';
   el('importCancel').style.display = 'flex';
@@ -1447,7 +1569,8 @@ function parseImportJson(text) {
     const parsed = JSON.parse(text);
     const items = (parsed.items || parsed.teas || []).filter(importIdOk);
     const mats = (parsed.materials || []).filter(importIdOk);
-    if (!items.length && !mats.length) throw new Error('no dips or materials in the file');
+    const pl = parsed.plant && typeof parsed.plant === 'object' && !Array.isArray(parsed.plant) ? parsed.plant : null;
+    if (!items.length && !mats.length && !pl) throw new Error('no dips, materials or plant setup in the file');
     importData = items; importSelected = new Set(items.map(x => x.id));
     importMatData = mats; importMatSelected = new Set(mats.map(x => x.id));
     // what applying it would do to the local record with the same id (fixed texts only — nothing from the file)
@@ -1468,8 +1591,16 @@ function parseImportJson(text) {
         <input type="checkbox" checked onchange="toggleImportMatSel(${jsArg(x.id)},this.checked)" />
         <span>${esc(x.name||'unnamed')}${tag(materials, x, normMaterial)}</span>
       </label>`).join('');
+    if (pl) {   // the plant setup — one record: replaces the local one as a whole
+      importPlant = pl; importPlantSel = true;
+      const np = normPlant(clone(pl));
+      let same = false; try { same = sameRec(np, plant); } catch(e) {}
+      const t = !plantHas() ? (importForceRestore ? 'not in the current data — comes back' : '') : same ? 'same as the local one' : 'replaces the local one';
+      el('importPlantList').innerHTML = `<label class="modal-item sel" id="ipl"><input type="checkbox" checked onchange="importPlantSel=this.checked;el('ipl').classList.toggle('sel',this.checked)" /><span>${esc(plantSummary(np))}${t ? ' <span style="color:var(--muted)">(' + t + ')</span>' : ''}</span></label>`;
+    }
     el('importItemSection').style.display = items.length ? 'block' : 'none';
     el('importMatSection').style.display = mats.length ? 'block' : 'none';
+    el('importPlantSection').style.display = pl ? 'block' : 'none';
     el('importActions').style.display = 'flex';
     el('importCancel').style.display = 'none';
   } catch(err) {
@@ -1487,8 +1618,8 @@ function toggleImportSel(id, on) { on ? importSelected.add(id) : importSelected.
 function toggleImportMatSel(id, on) { on ? importMatSelected.add(id) : importMatSelected.delete(id); el('imi-'+id)?.classList.toggle('sel', on); }
 function doImport() {
   const toAdd = importData.filter(x => importSelected.has(x.id));
-  const matsToAdd = importMatData.filter(x => importMatSelected.has(x.id));
-  if (!toAdd.length && !matsToAdd.length) { customAlert('Nothing is selected.'); return; }
+  const matsToAdd = importMatData.filter(x => importMatSelected.has(x.id)), takePlant = !!importPlant && importPlantSel;
+  if (!toAdd.length && !matsToAdd.length && !takePlant) { customAlert('Nothing is selected.'); return; }
   flushActiveEdit();
   // By id: an existing record is replaced in place (never duplicated), a missing one is added (a deleted one comes
   // back — the save hook drops its tombstone). Both get mt = now, so the import / restore wins on every device,
@@ -1507,13 +1638,20 @@ function doImport() {
   matsToAdd.forEach(t => { if (put(materials, normMaterial({ ...clone(t), mt: now }))) matChanged = true; });
   if (libChanged) saveLibrary();
   if (matChanged) saveMaterials();
+  let plantMsg = '';
+  if (takePlant) {   // the same rule: mt = now, unless it is identical to the local one
+    const np = normPlant({ ...clone(importPlant), mt: now });
+    if (sameRec(np, plant)) plantMsg = ', plant setup unchanged';
+    else { plant = np; savePlant(); plantMsg = ', plant setup replaced'; }
+  }
   const restore = importForceRestore, label = importRestoreLabel;
   closeModal('importModal');
   refreshActiveFromLibrary();
   renderAll();
   if (el('matModal').classList.contains('open')) renderMaterials();
+  if (el('plantModal').classList.contains('open')) renderPlant();
   const detail = [added ? added + ' added' : '', replaced ? replaced + ' replaced' : '', same ? same + ' unchanged' : ''].filter(Boolean).join(', ');
-  const what = toAdd.length + ' dips, ' + matsToAdd.length + ' materials' + (detail ? ' (' + detail + ')' : '');
+  const what = toAdd.length + ' dips, ' + matsToAdd.length + ' materials' + (detail ? ' (' + detail + ')' : '') + plantMsg;
   if (restore) showStatusMsg('↩ restored from ' + label + ': ' + what, 4500);
   else showSave('↓ imported: ' + what);
 }
@@ -1750,6 +1888,8 @@ function normVariant(v) {
   else delete out.line;
   // `test` = ⚑ in testing: 'lab' | 'prod' (see VAR_TEST) — only when set; a value a newer build may store is kept as it is
   if (out.test == null || out.test === false || out.test === '') delete out.test;
+  // `prod` = the production mixing procedure (tab Production) — only when the variant has one
+  if (v.prod && typeof v.prod === 'object' && !Array.isArray(v.prod)) out.prod = normProd(v.prod); else delete out.prod;
   const k = legacyStr(v);
   if (k != null) undiluteVariant(out, k);
   // maturing out of the legacy section notes (a section without the `mature` field). The latex part does not
@@ -1778,6 +1918,36 @@ function normSolution(s) {
   // `used` = id of the variant marked ★ in use — only when set (a dip that never had one keeps its stored shape)
   if (out.used != null) { out.used = refId(out.used); if (out.used == null) delete out.used; } else delete out.used;
   return out;
+}
+// production procedure of a variant (see PRODUCTION) — { batch (kg), unit: { <tank id>: unit no. }, note, bal (step id of the
+// balance water), steps:[step] }; a step { id, t, ves, to, row, part, q, cyc, time, txt } keeps only the fields it has.
+// Ids / references are numbers (they go into inline handlers), a type from a newer build is kept as it is.
+function normProdStep(x) {
+  x = x && typeof x === 'object' ? x : {};
+  const out = { ...x, id: numId(x.id), t: String(x.t ?? 'note') };
+  ['ves', 'to', 'row'].forEach(k => { if (k in x) { const r = refId(x[k]); if (r == null) delete out[k]; else out[k] = r; } });
+  ['part', 'q'].forEach(k => { if (k in x) { const n = numOrNull(x[k]); if (n == null) delete out[k]; else out[k] = n; } });
+  ['cyc', 'time', 'txt'].forEach(k => { if (k in x) out[k] = String(x[k] ?? ''); });
+  return out;
+}
+function normProd(p) {
+  p = p && typeof p === 'object' ? p : {};
+  const unit = {}, b = numOrNull(p.batch);
+  if (p.unit && typeof p.unit === 'object') Object.keys(p.unit).forEach(k => { const n = Math.round(+p.unit[k]); if (/^\d{1,16}$/.test(k) && n >= 1 && n <= 99) unit[k] = n; });
+  const out = { ...p, batch: b > 0 ? b : null, unit, note: String(p.note ?? ''), steps: (Array.isArray(p.steps) ? p.steps : []).map(normProdStep) };
+  const bal = refId(p.bal); if (bal == null) delete out.bal; else out.bal = bal;
+  return out;
+}
+// the mixing room (plant setup) — { ves:[{ id, code, name, cap (kg), n (identical units sharing the code) }], cyc:[{ id, code, name }], mt }
+function normPlant(o) {
+  o = o && typeof o === 'object' && !Array.isArray(o) ? o : {};
+  const obj = x => (x && typeof x === 'object' ? x : {});
+  const ves = (Array.isArray(o.ves) ? o.ves : []).map(obj).map(x => {
+    const n = Math.round(+x.n), cap = numOrNull(x.cap);
+    return { ...x, id: numId(x.id), code: String(x.code ?? ''), name: String(x.name ?? ''), cap: cap > 0 ? cap : null, n: n >= 1 && n <= 99 ? n : 1 };
+  });
+  const cyc = (Array.isArray(o.cyc) ? o.cyc : []).map(obj).map(x => ({ ...x, id: numId(x.id), code: String(x.code ?? ''), name: String(x.name ?? '') }));
+  return { ...o, ves, cyc, mt: +o.mt || 0 };
 }
 // first run only: water with a fixed id (two fresh devices must not create two different "Water" records)
 function defaultMaterials() { return [normMaterial({ id: 1, name: 'Water', role: 'water', alts: [{ id: 2, name: 'Demineralized water' }], mt: 0 })]; }
@@ -2030,6 +2200,8 @@ function varDiff(a, b) {
     if (!nested && rowRole(x.r) !== 'water' && fmtNum(o.r.conc) !== fmtNum(x.r.conc)) out.push(label(x, B) + ' ' + (fmtNum(o.r.conc) || '?') + ' → ' + (fmtNum(x.r.conc) || '?') + '%');
   });
   A.forEach((x, id) => { if (!B.has(id)) out.push('− ' + label(x, A)); });
+  if (!a.prod !== !b.prod) out.push((b.prod ? '+ ' : '− ') + 'production procedure');
+  else if (a.prod && !sameRec(a.prod, b.prod)) out.push('production procedure changed');
   return out;
 }
 
@@ -2087,7 +2259,8 @@ function renderMain() {
       + '<div class="sub-title lab-head"><span>Parameters</span>' + currencyChipsHtml() + '</div>' + fxRowHtml() + '<div class="par-grid" id="parGrid"></div>'
       + '<div class="sub-title">Measured</div>' + measHtml(v, type))
     + pane('lab', labHtml(v))
-    + pane('sys', sysHtml(v));
+    + pane('sys', sysHtml(v))
+    + pane('prod', prodHtml(v));
   _dipChoices = null;
   updateCalc();
   growLab();
@@ -2308,9 +2481,11 @@ function measHtml(v, type) {
 }
 // ── LAB SHEET LANGUAGE ────────────────────────────────────────────────────
 // The lab sheet is the operator's worksheet → its labels, messages and tips can be switched to Czech (EN / CZ in its
-// title; kept on the device, not synced). It is the ONLY Czech UI text in the app — everything else stays English
-// (root CLAUDE.md; the user asked for this one explicitly). Numbers keep the decimal point in both.
-// The texts are plain constants — no markup, no user data; {0}, {1}… are filled in by the caller (lt).
+// title; kept on the device, not synced). The production procedure (tab Production) is an operator's sheet too and
+// shares the switch — its sheet texts are here (p…, s…), its editor and buttons stay English. These two sheets are the
+// ONLY Czech UI text in the app — everything else stays English (root CLAUDE.md; the user asked for the lab sheet
+// explicitly). Numbers keep the decimal point in both.
+// The texts are plain constants — no markup, no user data; {0}, {1}… are filled in by the caller (lt, or ltH for HTML).
 const LAB_T = {
   en: {
     title: 'Lab weighing',
@@ -2365,7 +2540,38 @@ const LAB_T = {
     onlyTag: 'only', onlyTip: 'this variant may be mixed only from: {0}.', notAllowed: 'not for this variant',
     onlyGone: 'The alternatives this variant was limited to are no longer in the materials — ● is used.',
     altOtherLim: 'NOT the product this variant is mixed from ({0}) — picked for this weighing only; choose it to go back.',
-    card: 'card ', unnamed: 'unnamed', st_lab: 'lab testing', st_prod: 'production testing'
+    card: 'card ', unnamed: 'unnamed', st_lab: 'lab testing', st_prod: 'production testing',
+    // production mixing (tab Production) — the same language switch: the procedure is the operator's sheet too
+    pTitle: 'Production mixing',
+    pHelpTip: 'how the production procedure works',
+    pCopyTip: 'copy the procedure — for Excel (the kg are formulas of the batch) or as text; in the language of the sheet',
+    pCopied: '⧉ production procedure copied — paste into Excel or as text',
+    pBatch: 'batch',
+    pBatchTip: 'the production batch (kg) — the rinses stay the same at any batch, the recipe water makes up for them',
+    pUnitTip: 'which of the identical tanks this procedure uses',
+    pNotePh: 'e.g. mix one day ahead, with the technologist present…',
+    pNoteTip: 'a note to the whole procedure — saved with the variant',
+    thStep: 'step', thDip: '% in dip', thKg: 'kg', thTank: 'tank', thLvl: 'in tank', thSolid: 'solid',
+    sRinse: 'rinse {0} → {1}', sRinseIn: 'rinse water into {0}', sMove: 'transfer all {0} → {1}', sMix: 'mix {0}', sCycle: 'cycle {0}',
+    sBal: 'balance', sBalTip: 'the balance water — the fixed rinses come out of it, so the batch and the solid stay at any batch',
+    sFixTip: 'fixed — the same at any batch',
+    sNoComp: 'component?', sCompGone: 'no longer in the recipe',
+    lvlTip: 'in {0} after this step: {1} kg of {2} kg', lvlTipNoCap: 'in {0} after this step: {1} kg (no capacity in plant setup)',
+    pTotal: 'total', pEnd: 'total in {0}',
+    pSolid: 'solid {0}', pFits: 'fits up to {0} kg ({1})', pNoFit: '{0} is too small at any batch', pAtLeast: 'at least {0} kg',
+    pNoBatch: 'Type the batch (kg).',
+    pNoBal: 'The rinses ({0} kg) come on top of the batch — it would be {1} kg with a lower solid. Mark a water step as the balance (⚖ in its editor) to take them out of the recipe water.',
+    pBalNeg: 'The rinses ({0} kg) need more water than the balance water step has — the batch must be at least {1} kg.',
+    pMissing: 'Not in the procedure yet: {0}.',
+    pPartOver: '{0}: the steps take {1} % of it — more than all of it.',
+    pPartUnder: '{0}: the steps take only {1} % of it.',
+    pRestTwice: '{0}: several steps take “the rest” — it is split evenly between them.',
+    pOver: '{0} holds {1} kg — {2} kg would be in it.',
+    pLeft: 'At the end there is something in more than one tank: {0}.',
+    pNoTank: 'Steps without a tank: {0} — the levels cannot be checked.',
+    pClear: '↺ clear ✓', pClearTip: 'clear the ticks of this procedure (they are kept only on this device)',
+    pChkTip: 'tick it off when done — kept only on this device',
+    pHint: 'The procedure for mixing this variant by hand in production — what goes into which tank and in what order, the rinses, transfers and mixing cycles. The kg come from the recipe (tab Parameters) scaled to the batch: a component weighed in parts (e.g. half of it into the reactor) takes its share in % in the step, a step without a share takes the rest. Rinses are fixed — the same kg at any batch — and come out of the recipe water: the balance water step (⚖ — the first water step unless another one is marked) is lowered by all of them, so the batch and the solid stay. Masses are rounded to 0.1 kg; the balance water takes the rounding. “In tank” follows what every tank holds after the step (transfer all = the whole content moves) and is checked against the capacities in plant setup; the line above the steps says the largest batch that fits and the smallest one the rinses allow. The tanks and mixing cycles are your own data (plant setup) — synced with the dips, not part of the app. Click a step to edit it, drag ⠿ to move it. ✓ ticks off what is done — only on this device. ⧉ copies the procedure for Excel (the kg are formulas of the batch) or as text.'
   },
   cs: {
     title: 'Laboratorní navážka',
@@ -2420,7 +2626,37 @@ const LAB_T = {
     onlyTag: 'jen', onlyTip: 'tato varianta se smí míchat jen z: {0}.', notAllowed: 'ne pro tuto variantu',
     onlyGone: 'Alternativy, na které byla varianta omezená, už v surovinách nejsou — použije se ●.',
     altOtherLim: 'NENÍ to produkt, ze kterého se tato varianta míchá ({0}) — vybraný jen pro tuto navážku; zpět se vrátíš jeho výběrem.',
-    card: 'karta ', unnamed: 'bez názvu', st_lab: 'laboratorní test', st_prod: 'provozní test'
+    card: 'karta ', unnamed: 'bez názvu', st_lab: 'laboratorní test', st_prod: 'provozní test',
+    pTitle: 'Provozní míchání',
+    pHelpTip: 'jak funguje provozní postup',
+    pCopyTip: 'zkopírovat postup — do Excelu (kg jsou vzorce z navážky) nebo jako text; v jazyce listu',
+    pCopied: '⧉ provozní postup zkopírován — vlož do Excelu nebo jako text',
+    pBatch: 'navážka',
+    pBatchTip: 'provozní dávka (kg) — oplachy jsou stejné při jakékoli dávce, vyrovná je voda z receptury',
+    pUnitTip: 'kterou ze stejných nádrží tento postup používá',
+    pNotePh: 'např. míchat den dopředu, za přítomnosti technologa…',
+    pNoteTip: 'poznámka k celému postupu — ukládá se s variantou',
+    thStep: 'krok', thDip: '% v dipu', thKg: 'kg', thTank: 'nádrž', thLvl: 'v nádrži', thSolid: 'sušina',
+    sRinse: 'oplach {0} → {1}', sRinseIn: 'oplachová voda do {0}', sMove: 'přepustit vše {0} → {1}', sMix: 'míchat {0}', sCycle: 'cyklus {0}',
+    sBal: 'dorovnání', sBalTip: 'voda na dorovnání — odečítají se z ní pevné oplachy, takže dávka i sušina sedí při jakékoli dávce',
+    sFixTip: 'pevné — stejné při jakékoli dávce',
+    sNoComp: 'složka?', sCompGone: 'už není v receptuře',
+    lvlTip: 'v {0} po tomto kroku: {1} kg z {2} kg', lvlTipNoCap: 'v {0} po tomto kroku: {1} kg (objem není zadaný v nastavení provozu)',
+    pTotal: 'celkem', pEnd: 'celkem v {0}',
+    pSolid: 'sušina {0}', pFits: 'vejde se do {0} kg ({1})', pNoFit: '{0} je malá při jakékoli dávce', pAtLeast: 'nejméně {0} kg',
+    pNoBatch: 'Zadej navážku (kg).',
+    pNoBal: 'Oplachy ({0} kg) jdou navíc k dávce — měla by {1} kg a nižší sušinu. Označ krok s vodou jako dorovnání (⚖ v jeho editoru), aby se oplachy vzaly z vody receptury.',
+    pBalNeg: 'Oplachy ({0} kg) potřebují víc vody, než má krok s vodou na dorovnání — navážka musí být nejméně {1} kg.',
+    pMissing: 'Ještě není v postupu: {0}.',
+    pPartOver: '{0}: kroky berou {1} % — víc než celé množství.',
+    pPartUnder: '{0}: kroky berou jen {1} %.',
+    pRestTwice: '{0}: „zbytek“ bere víc kroků — rozdělí se mezi ně rovným dílem.',
+    pOver: '{0} pojme {1} kg — bylo by v ní {2} kg.',
+    pLeft: 'Na konci je něco ve víc nádržích: {0}.',
+    pNoTank: 'Kroky bez nádrže: {0} — hladiny nejde zkontrolovat.',
+    pClear: '↺ smazat ✓', pClearTip: 'smazat odškrtnutí tohoto postupu (jsou jen na tomto zařízení)',
+    pChkTip: 'odškrtni, až je hotovo — jen na tomto zařízení',
+    pHint: 'Postup, jak tuto variantu ručně namíchat v provozu — co jde do které nádrže a v jakém pořadí, oplachy, přepouštění a míchací cykly. Kg vycházejí z receptury (záložka Parameters) přepočtené na navážku: složka vážená po částech (např. půlka do reaktoru) má v kroku svůj podíl v %, krok bez podílu bere zbytek. Oplachy jsou pevné — stejná kg při jakékoli dávce — a berou se z vody receptury: krok s vodou na dorovnání (⚖ — první krok s vodou, pokud není označený jiný) se o ně všechny sníží, takže dávka i sušina sedí. Hmotnosti se zaokrouhlují na 0,1 kg, zaokrouhlení vyrovná voda na dorovnání. „V nádrži“ sleduje, co je v každé nádrži po kroku (přepustit vše = přesune se celý obsah), a kontroluje se proti objemům z nastavení provozu (plant setup); řádek nad kroky říká největší dávku, která se vejde, a nejmenší, kterou oplachy dovolí. Nádrže a míchací cykly jsou tvoje vlastní data — synchronizují se s dipy, v aplikaci nejsou. Klikem na krok ho upravíš, za ⠿ ho přetáhneš. ✓ odškrtává hotové — jen na tomto zařízení. ⧉ zkopíruje postup do Excelu (kg jsou vzorce z navážky) nebo jako text.'
   }
 };
 let labLang = 'en';
@@ -2430,6 +2666,8 @@ function lt(k, ...a) {
   const s = LAB_T[labLang][k] ?? LAB_T.en[k] ?? k;
   return a.length ? s.replace(/\{(\d)\}/g, (x, i) => a[+i] ?? '') : s;
 }
+// the same as HTML: the text escaped, the arguments are pieces of HTML already (a tank badge…)
+function ltH(k, ...a) { return esc(lt(k)).replace(/\{(\d)\}/g, (x, i) => a[+i] ?? ''); }
 function setLabLang(l) {
   labLang = l === 'cs' ? 'cs' : 'en';
   try { localStorage.setItem(LABLANG_KEY, labLang); } catch(e) {}
@@ -2896,6 +3134,7 @@ function updateCalc() {
   const pg = el('parGrid'); if (pg) pg.innerHTML = parHtml(c, st.str, dipType(cur));
   updateLab(v, c, st);
   updateSys(v);
+  updateProd(v, c);
   const lr = el('labRec');
   if (lr) lr.innerHTML = st.over ? `<button class="btn-sm" onclick="resetLabStr()" title="${esc(lt('recResetTip'))}">${esc(lt('recReset', fmtNum(st.rec)))}</button>`
     : cur.labStr > 0 ? esc(lt('recIs')) : '';
@@ -3132,6 +3371,612 @@ function onSysLineQ(id, inp) {
   updateCalc(); schedSave();
 }
 
+// ── PRODUCTION MIXING (tab Production) ────────────────────────────────────
+// How a variant is mixed by hand in production — mostly specials, most dips have none. An ordered list of steps kept on
+// the variant (variant.prod — synced with the dip, undo, copied into a new variant; see CLAUDE.md "Production mixing").
+// The kg come from the recipe scaled to the batch. Rinses are fixed kg at any batch and come out of the recipe water —
+// the balance water step is lowered by all of them — so the batch and the solid stay. The tanks (capacities) and the
+// mixing cycles are the plant setup: the user's own data (`plant`), never part of the app (public repo, company know-how).
+//   add   { row, ves, part }  weigh a recipe component into a tank; part = % of the component (none = all / the rest)
+//   rinse { ves, to, q }      rinse tank ves with q kg of water (fixed); the rinse goes to `to` (none = stays in ves)
+//   move  { ves, to }         transfer all of ves into `to`
+//   mix   { ves, cyc, time }  mixing cycle cyc (its code — plant setup names it) for `time` (text, "3 min")
+//   note  { txt, ves? }       an instruction ("do not mix — the transfer mixes it")
+//   head  { txt }             a heading ("Reactor — after V1")
+// The other steps may carry a note in `txt`. A type from a newer build is kept and shown as "? type".
+const PROD_TYPES = [['add', 'weigh in'], ['rinse', 'rinse'], ['move', 'transfer all'], ['mix', 'mix'], ['note', 'note'], ['head', 'heading']];
+function prodTypeKnown(t) { return PROD_TYPES.some(([k]) => k === t); }
+let prodEdit = null;   // id of the step open in the editor — memory only
+function plantVes(id) { return id == null ? null : (plant.ves.find(t => t.id === id) || null); }
+function plantVesCode(t) { return t.code.trim() || t.name.trim() || '?'; }
+// a tank as the procedure names it: its code + the unit this procedure uses ("ZR2"); "?" = no longer in plant setup
+function prodVesLabel(p, id) {
+  if (id == null || id === 0) return '—';
+  const t = plantVes(id); if (!t) return '?';
+  return plantVesCode(t) + (t.n > 1 ? String((p && p.unit[id]) || 1) : '');
+}
+function prodVesHtml(p, id) { return `<span class="pd-ves">${esc(prodVesLabel(p, id))}</span>`; }
+function prodCycName(code) {
+  const k = String(code || '').trim().toLowerCase(); if (!k) return '';
+  const c = plant.cyc.find(x => x.code.trim().toLowerCase() === k);
+  return c ? c.name.trim() : '';
+}
+function prodRows(v) { const m = new Map(); (v ? v.secs : []).forEach(s => s.rows.forEach(r => m.set(r.id, r))); return m; }
+// the water step that takes the rinses: the one marked ⚖, else the first weighing of a water component
+function prodBalStep(p, rows) {
+  const isW = x => !!x && x.t === 'add' && rows.has(x.row) && rowRole(rows.get(x.row)) === 'water';
+  const m = p.bal != null ? p.steps.find(x => x.id === p.bal) : null;
+  return isW(m) ? m : (p.steps.find(isW) || null);
+}
+// The kg of every step for batch B (kg) and what every tank holds after it; exact = no rounding (the limits use it).
+// → { err, warn:[], st:{ <step id>: { kg, sh, raw, dry, dip, conc, water, gone, fix, at, lvl, cap, over } }, tot, dry,
+//     lvl:{ <tank id>: kg } (0 = no tank), bal (step id), F (kg of all rinses), end (the tank holding everything at the end) }
+function prodCalc(v, p, B, c, exact) {
+  c = c || calcVariant(v);
+  const P = { err: '', warn: [], st: {}, tot: 0, dry: 0, lvl: {}, bal: null, F: 0, end: null };
+  const T = c.total, rows = prodRows(v);
+  if (!(T > 0)) { P.err = lt('errNoMass'); return P; }
+  if (!(B > 0)) { P.err = lt('pNoBatch'); return P; }
+  const f = B / T, R = x => (exact ? x : roundM(x));   // kg per g of the recipe; masses weighed to 0.1 kg
+  // the share of its component each weighing takes: the typed % or (none) an even split of what the typed ones leave
+  const by = new Map();
+  p.steps.forEach(x => {
+    if (x.t !== 'add' || !rows.has(x.row)) return;
+    const g = by.get(x.row) || { P: 0, no: 0 };
+    if (x.part != null) g.P += x.part; else g.no++;
+    by.set(x.row, g);
+  });
+  by.forEach((g, rid) => {
+    const r = rows.get(rid), nm = varCopyName(r);
+    if (g.P > 100 + 1e-9) P.warn.push(lt('pPartOver', nm, fmtNum(round2(g.P))));
+    else if (!g.no && g.P < 100 - 1e-9 && (+r.m || 0) > 0) P.warn.push(lt('pPartUnder', nm, fmtNum(round2(g.P))));
+    if (g.no > 1) P.warn.push(lt('pRestTwice', nm));
+    g.rest = g.no ? Math.max(0, 100 - g.P) / 100 / g.no : 0;
+  });
+  const missing = [];
+  rows.forEach((r, rid) => { if ((+r.m || 0) > 0 && !by.has(rid)) missing.push(varCopyName(r)); });
+  if (missing.length) P.warn.push(lt('pMissing', missing.join(', ')));
+  // every component weighed in full → the balance water takes the rounding and the batch adds up exactly
+  const full = !missing.length && [...by.values()].every(g => (g.no ? g.P <= 100 + 1e-9 : Math.abs(g.P - 100) < 1e-9));
+  p.steps.forEach(x => { if (x.t === 'rinse' && x.q > 0) P.F += x.q; });
+  const bal = prodBalStep(p, rows);
+  P.bal = bal ? bal.id : null;
+  if (P.F > 0 && !bal) P.warn.push(lt('pNoBal', fmt(P.F, 1), fmt(B + P.F, 1)));
+  let others = 0;
+  p.steps.forEach(x => {
+    if (x.t !== 'add') return;
+    const r = rows.get(x.row);
+    if (!r) { P.st[x.id] = { gone: true }; return; }
+    const cr = c.rows[r.id] || {}, sh = x.part != null ? x.part / 100 : by.get(x.row).rest;
+    const water = rowRole(r) === 'water', raw = (+r.m || 0) * f * sh;
+    const st = P.st[x.id] = { sh, raw, kg: R(raw), water, conc: water ? null : (cr.conc ?? null), dry: (cr.dry || 0) * f * sh,
+      dip: water || cr.dip == null ? null : cr.dip * sh };
+    if (x !== bal) others += st.kg;
+  });
+  if (bal) {
+    const st = P.st[bal.id];
+    st.kg = !exact && full ? roundM(B - others - P.F) : R(st.raw - P.F);
+    if (st.kg < -1e-9) P.err = lt('pBalNeg', fmt(P.F, 1), st.raw > 0 ? fmtNum(Math.ceil(P.F * B / st.raw)) : '?');
+  }
+  // what every tank holds after each step (0 = steps without a tank)
+  const lvl = P.lvl, over = new Map();
+  let noTank = 0;
+  const put = (k, kg) => { lvl[k] = (lvl[k] || 0) + kg; return k; };
+  p.steps.forEach(x => {
+    const st = P.st[x.id] || (P.st[x.id] = {});
+    let at;
+    if (x.t === 'add') { if (st.gone) return; at = put(x.ves ?? 0, st.kg); P.tot += st.kg; P.dry += st.dry; if (x.ves == null) noTank++; }
+    else if (x.t === 'rinse') { st.kg = x.q > 0 ? x.q : 0; st.fix = true; at = put(x.to ?? x.ves ?? 0, st.kg); P.tot += st.kg; if (x.ves == null && x.to == null) noTank++; }
+    else if (x.t === 'move') {
+      const from = x.ves ?? 0; at = x.to ?? 0;
+      st.kg = lvl[from] || 0;
+      if (from !== at) { lvl[from] = 0; put(at, st.kg); }
+      if (x.ves == null || x.to == null) noTank++;
+    }
+    else if (x.t === 'mix') { at = x.ves ?? 0; if (x.ves == null) noTank++; }
+    else return;
+    st.at = at; st.lvl = lvl[at] || 0;
+    const t = plantVes(at || null);
+    st.cap = t ? t.cap : null;
+    st.over = st.cap != null && st.lvl > st.cap + 1e-6;
+    if (st.over && !(over.get(at) >= st.lvl)) over.set(at, st.lvl);
+  });
+  over.forEach((mx, k) => P.warn.push(lt('pOver', prodVesLabel(p, k), fmtNum(plantVes(k).cap), fmt(mx, 1))));
+  if (noTank) P.warn.push(lt('pNoTank', String(noTank)));
+  const left = Object.keys(lvl).filter(k => lvl[k] > 0.05);
+  if (left.length > 1) P.warn.push(lt('pLeft', left.map(k => prodVesLabel(p, +k) + ' ' + fmt(lvl[k], 1) + ' kg').join(', ')));
+  if (left.length === 1 && +left[0]) P.end = +left[0];
+  return P;
+}
+// The batch range the plant allows. A tank's content is linear in the batch (a·B + rinses), so two exact runs give every
+// step's line: the largest batch keeps every tank within its capacity, the smallest keeps the balance water ≥ 0.
+function prodLimits(v, p, c) {
+  if (!(c.total > 0)) return null;
+  const A = prodCalc(v, p, 1000, c, true), Z = prodCalc(v, p, 2000, c, true);
+  let max = Infinity, maxAt = null, never = null;
+  p.steps.forEach(x => {
+    const a = A.st[x.id], z = Z.st[x.id];
+    if (!a || !z || a.cap == null || a.lvl == null) return;
+    const k = (z.lvl - a.lvl) / 1000, base = a.lvl - k * 1000;
+    if (base > a.cap + 1e-6) { if (never == null) never = a.at; }
+    else if (k > 1e-12) { const m = (a.cap - base) / k; if (m < max) { max = m; maxAt = a.at; } }
+  });
+  const bs = A.bal != null ? A.st[A.bal] : null;
+  const min = bs && A.F > 0 ? (bs.raw > 0 ? A.F * 1000 / bs.raw : Infinity) : 0;
+  return { max: max < Infinity ? max : null, maxAt, never, min };
+}
+// The description of a step in the language of the sheet — HTML for the app (tank badges, the note under it), plain text
+// for the copy (html = false: the tank of a weighing is in its own column there).
+function prodStepDesc(p, x, rows, P, html) {
+  const V = id => (html ? prodVesHtml(p, id) : prodVesLabel(p, id));
+  const E = html ? esc : t => String(t);
+  const L = (k, ...a) => (html ? ltH(k, ...a) : lt(k, ...a));
+  const tag = t => (html ? ` <span class="pd-tag">${esc(t)}</span>` : ' (' + t + ')');
+  const s = (P && P.st[x.id]) || {}, txt = String(x.txt || '').trim();
+  let d;
+  if (x.t === 'add') {
+    const r = rows.get(x.row);
+    d = (html ? V(x.ves) + ' ' : '') + (r ? E(varCopyName(r)) : x.row == null ? E(lt('sNoComp')) : '? ' + (html ? `<b>${esc(lt('sCompGone'))}</b>` : lt('sCompGone')));
+    if (r && s.sh != null && s.sh < 1 - 1e-9) d += tag(fmtNum(round2(s.sh * 100)) + ' %');
+    if (r && P && x.id === P.bal) d += tag(lt('sBal'));
+  }
+  else if (x.t === 'rinse') d = x.to != null && x.to !== x.ves ? L('sRinse', V(x.ves), V(x.to)) : L('sRinseIn', V(x.ves));
+  else if (x.t === 'move') d = L('sMove', V(x.ves), V(x.to));
+  else if (x.t === 'mix') {
+    const cyc = String(x.cyc || '').trim(), nm = prodCycName(cyc), tm = String(x.time || '').trim();
+    d = L('sMix', V(x.ves)) + (cyc ? ' · ' + L('sCycle', E(cyc)) + (nm ? ' (' + E(nm) + ')' : '') : '') + (tm ? ' · ' + E(tm) : '');
+  }
+  else if (x.t === 'note') return (x.ves != null ? V(x.ves) + (html ? ' ' : ': ') : '') + E(txt || '—');
+  else if (x.t === 'head') return E(txt || '—');
+  else return E('? ' + (txt || x.t));
+  return txt ? d + (html ? `<div class="pd-note">${esc(txt)}</div>` : ' — ' + txt.replace(/\s*\n\s*/g, ' · ')) : d;
+}
+function langChipsHtml() {
+  const b = (l, label) => `<button class="chip${labLang === l ? ' on' : ''}" onclick="setLabLang(${jsArg(String(l))})">${label}</button>`;
+  return `<span class="lab-lang" title="${esc(lt('langTip'))}">${b('en', 'EN')}${b('cs', 'CZ')}</span>`;
+}
+function prodHtml(v) {
+  const p = v.prod, T = k => esc(lt(k));
+  const head = `<div class="sub-title lab-head"><span>${T('pTitle')}</span><span class="head-btns">${langChipsHtml()}${p ? `<button class="chip help-btn" onclick="copyProdSheet()" title="${T('pCopyTip')}">⧉</button>` : ''}${helpBtnHtml('prod', lt('pHelpTip'))}</span></div>
+    <div class="tool-hint help-top"${helpBoxAttr('prod')}>${T('pHint')}</div>`;
+  if (!p) {
+    const from = varListOrder().filter(x => x !== v && x.prod);
+    return head + `<div class="empty-state"><p>No production procedure for this variant yet. Most dips are mixed only in the lab — add one for a dip mixed by hand in production: what goes into which tank, the rinses, transfers and mixing cycles.</p>
+      <div class="modal-row"><button class="btn-lib primary" onclick="newProd()" title="a draft from the recipe — every part a heading, every component a weighing; then pick the tanks and add the rest">+ procedure from the recipe</button>${from.map(x => `<button class="btn-lib" onclick="newProd(${jsArg(x.id)})" title="the same steps as in ${esc(x.name || '—')} — its components matched to this recipe">copy from ${esc(x.name || '—')}</button>`).join('')}<button class="btn-lib" onclick="openPlant()">plant setup…</button></div>
+      ${plant.ves.length ? '' : '<p>Tip: set up the tanks of your mixing room first (plant setup) — their capacities are checked against the batch. They are your own data, synced with the dips — nothing of the plant is part of the app.</p>'}</div>`;
+  }
+  const used = new Set(); p.steps.forEach(x => { if (x.ves != null) used.add(x.ves); if (x.to != null) used.add(x.to); });
+  const units = plant.ves.filter(t => t.n > 1 && used.has(t.id)).map(t => `<select class="pd-unit" onchange="onProdUnit(${jsArg(t.id)},this.value)" title="${T('pUnitTip')}">${Array.from({ length: t.n }, (_, i) => `<option value="${i + 1}"${(p.unit[t.id] || 1) === i + 1 ? ' selected' : ''}>${esc(plantVesCode(t))}${i + 1}</option>`).join('')}</select>`).join('');
+  return head + `
+    <div class="lab-ctl">
+      <span class="tool">${T('pBatch')} <input id="prodBatchIn" class="rc-in ed" inputmode="decimal" value="${p.batch != null ? esc(fmtNum(p.batch)) : ''}" placeholder="1000" oninput="onProdBatch(this)" title="${T('pBatchTip')}" autocomplete="off"> kg</span>
+      ${units ? `<span class="tool">${units}</span>` : ''}
+      <span class="lab-rec" id="prodRec"></span>
+    </div>
+    <div class="lab-top"><span class="pd-title">${esc(cur.name || 'untitled')}</span><span class="lab-var">${esc([v.name, v.code].filter(Boolean).join(' · '))}</span></div>
+    <textarea id="prodNote" class="prep-note pd-notefld ed" rows="1" placeholder="${T('pNotePh')}" oninput="onProdNote(this)" title="${T('pNoteTip')}">${esc(p.note)}</textarea>
+    <div class="lab-msg" id="prodMsg" style="display:none"></div>
+    <div class="pd" id="prodList">
+      <div class="pd-grid pd-head"><span class="p-grip"></span><span class="p-step">${T('thStep')}</span><span class="p-dip">${T('thDip')}</span><span class="p-chem">${T('thChem')}</span><span class="p-kg">${T('thKg')}</span><span class="p-lvl">${T('thLvl')}</span><span class="p-chk">✓</span><span class="p-act"></span></div>
+      ${p.steps.map((x, i) => prodRowHtml(p, x, i, p.steps.length)).join('')}
+      <div class="pd-grid pd-row pd-end"><span class="p-grip"></span><span class="p-step pd-step" id="pdEnd"></span><span class="p-dip num" id="pdEndD" title="${T('thSolid')}"></span><span class="p-chem"></span><span class="p-kg num pd-kg" id="pdEndK"></span><span class="p-lvl"></span><span class="p-chk"></span><span class="p-act"></span></div>
+    </div>
+    <div class="pd-add">${PROD_TYPES.map(([k, l]) => `<button class="btn-add-row" onclick="addProdStep(${jsArg(k)})" title="${prodEdit != null ? 'add after the step being edited' : 'add at the end'}">+ ${esc(l)}</button>`).join('')}</div>
+    <div class="pd-foot">
+      <button class="btn-sm" onclick="openPlant()" title="the tanks and mixing cycles of your mixing room — your own data, synced with the dips">plant setup…</button>
+      <button class="btn-sm" id="prodClrBtn" onclick="clearProdChk()" title="${T('pClearTip')}"${prodChkList().length ? '' : ' disabled'}>${T('pClear')}</button>
+      <button class="btn-sm" onclick="delProd()" title="remove the production procedure of this variant (↩ undo brings it back)">remove procedure</button>
+    </div>`;
+}
+function prodRowHtml(p, x, i, n) {
+  const id = jsArg(x.id), on = prodChecked(x.id), ed = prodEdit === x.id;
+  const cls = x.t === 'head' ? ' pd-h' : x.t === 'move' ? ' pd-move' : x.t === 'rinse' ? ' pd-rinse' : x.t === 'mix' ? ' pd-mix' : x.t === 'note' ? ' pd-nt' : '';
+  return `<div class="pd-grid pd-row${cls}${on ? ' done' : ''}${ed ? ' editing' : ''}" id="pdr-${esc(x.id)}" data-dnd="${esc(x.id)}">
+      <span class="p-grip pd-grip" title="drag to move">${GRIP_SVG}</span>
+      <span class="p-step pd-step" id="pdt-${esc(x.id)}" onclick="editProdStep(${id})" title="${ed ? 'click to close the editor' : 'click to edit'}"></span>
+      <span class="p-dip num" id="pdd-${esc(x.id)}"></span>
+      <span class="p-chem num" id="pdc-${esc(x.id)}"></span>
+      <span class="p-kg num pd-kg" id="pdk-${esc(x.id)}"></span>
+      <span class="p-lvl num pd-lvl" id="pdl-${esc(x.id)}"></span>
+      <span class="p-chk">${x.t === 'head' ? '' : `<button class="pd-chk${on ? ' on' : ''}" id="pdx-${esc(x.id)}" onclick="toggleProdChk(${id})" title="${esc(lt('pChkTip'))}">✓</button>`}</span>
+      <span class="p-act rc-act"><button class="ib" onclick="moveProdStep(${id},-1)"${i === 0 ? ' disabled' : ''} title="move up">↑</button><button class="ib" onclick="moveProdStep(${id},1)"${i === n - 1 ? ' disabled' : ''} title="move down">↓</button><button class="ib" onclick="delProdStep(${id})" title="remove step (↩ undo brings it back)">✕</button></span>
+    </div>${ed ? prodEdHtml(p, x) : ''}`;
+}
+function prodVesOptions(sel) {
+  let h = `<option value=""${sel == null ? ' selected' : ''}>—</option>`
+    + plant.ves.map(t => `<option value="${esc(t.id)}"${t.id === sel ? ' selected' : ''}>${esc(plantVesCode(t))}${t.n > 1 ? ' ×' + t.n : ''}${t.name.trim() ? ' · ' + esc(t.name.trim()) : ''}${t.cap != null ? ' · ' + esc(fmtNum(t.cap)) + ' kg' : ''}</option>`).join('');
+  if (sel != null && !plantVes(sel)) h += `<option value="${esc(sel)}" selected>? (no longer in plant setup)</option>`;
+  return h + '<option value="+new">+ new tank…</option>';
+}
+function prodRowOptions(v, sel) {
+  let h = `<option value=""${sel == null ? ' selected' : ''}>— choose component —</option>`;
+  (v ? v.secs : []).forEach(s => {
+    if (s.rows.length) h += `<optgroup label="${esc(s.name || '—')}">` + s.rows.map(r => `<option value="${esc(r.id)}"${r.id === sel ? ' selected' : ''}>${esc(varCopyName(r))}${r.m != null ? ' · ' + esc(fmtG(r.m)) + ' g' : ''}</option>`).join('') + '</optgroup>';
+  });
+  if (sel != null && !prodRows(v).has(sel)) h += `<option value="${esc(sel)}" selected>? (no longer in the recipe)</option>`;
+  return h;
+}
+// the editor of one step (under it) — the fields of its type; selects apply at once, typing coalesces into one undo step
+function prodEdHtml(p, x) {
+  const id = jsArg(x.id), v = activeVar(), rows = prodRows(v);
+  const f = (label, inner, cls) => `<div class="mf ${cls}"><label>${esc(label)}</label>${inner}</div>`;
+  const inp = (key, ph, dec) => `<input class="ed"${dec ? ' inputmode="decimal"' : ''} value="${esc(dec ? (x[key] != null ? fmtNum(x[key]) : '') : (x[key] ?? ''))}" placeholder="${esc(ph)}" oninput="onProdStepText(${id},${jsArg(key)},this)" autocomplete="off">`;
+  const ves = (key, label) => f(label, `<select onchange="onProdStepVes(${id},${jsArg(key)},this)">${prodVesOptions(x[key] ?? null)}</select>`, 'pd-f-t');
+  const known = prodTypeKnown(x.t);
+  let h = f('step', `<select onchange="onProdStepType(${id},this.value)">${PROD_TYPES.map(([k, l]) => `<option value="${k}"${k === x.t ? ' selected' : ''}>${esc(l)}</option>`).join('')}${known ? '' : `<option value="${esc(x.t)}" selected>? ${esc(x.t)}</option>`}</select>`, 'pd-f-t');
+  if (x.t === 'add') {
+    const r = rows.get(x.row), isBal = !!r && prodBalStep(p, rows) === x;
+    h += f('component', `<select onchange="onProdStepRow(${id},this.value)">${prodRowOptions(v, x.row ?? null)}</select>`, 'pd-f-w')
+      + ves('ves', 'into tank') + f('share %', inp('part', 'all / rest', true), 'pd-f-n');
+    if (r && rowRole(r) === 'water') h += `<label class="pd-bal" title="${isBal ? 'the balance water — the rinses come out of it. Mark another water step to move it there.' : 'take the rinses out of this water instead — so the batch and the solid stay at any batch'}"><input type="checkbox"${isBal ? ' checked disabled' : ''} onchange="onProdBal(${id})"> ⚖ balance — takes the rinses</label>`;
+  }
+  else if (x.t === 'rinse') h += ves('ves', 'rinse tank') + ves('to', 'rinse goes to') + f('kg — fixed', inp('q', 'kg', true), 'pd-f-n');
+  else if (x.t === 'move') h += ves('ves', 'from tank') + ves('to', 'into tank');
+  else if (x.t === 'mix') {
+    const cyc = plant.cyc.filter(c => c.code.trim());
+    h += ves('ves', 'tank')
+      + f('cycle', `<input class="ed"${cyc.length ? ' list="prodCycList"' : ''} value="${esc(x.cyc ?? '')}" placeholder="41" oninput="onProdStepText(${id},'cyc',this)" title="the number of the mixing cycle — the cycles of plant setup are offered" autocomplete="off">`, 'pd-f-n')
+      + f('time', inp('time', '3 min'), 'pd-f-n')
+      + (cyc.length ? `<datalist id="prodCycList">${cyc.map(c => `<option value="${esc(c.code.trim())}">${esc(c.name)}</option>`).join('')}</datalist>` : '');
+  }
+  else if (x.t === 'note') h += ves('ves', 'tank (optional)') + f('instruction', inp('txt', 'e.g. do not mix — the transfer mixes it'), 'pd-f-w');
+  else if (x.t === 'head') h += f('heading', inp('txt', 'e.g. Reactor — after V1'), 'pd-f-w');
+  if (x.t !== 'note' && x.t !== 'head' && known) h += f('note', inp('txt', x.t === 'mix' ? 'e.g. temperature 18–22 °C' : 'e.g. do not mix'), 'pd-f-w');
+  return `<div class="pd-ed" id="pde-${esc(x.id)}">${h}<button class="btn-sm" onclick="editProdStep(null)">done</button></div>`;
+}
+// computed cells only — the inputs are never re-rendered while typing
+function prodLvlShown(steps, i) {   // a level after the last of several weighings into one tank, not after each of them
+  const x = steps[i], nx = steps[i + 1];
+  return !(x.t === 'add' && nx && nx.t === 'add' && (nx.ves ?? 0) === (x.ves ?? 0));
+}
+function updateProd(v, c) {
+  const p = v.prod; if (!p || !el('prodList')) return;
+  const P = prodCalc(v, p, p.batch, c, false), rows = prodRows(v);
+  const html = (e, h) => { if (e && e._h !== h) { e.innerHTML = h; e._h = h; } };   // the last string written, not innerHTML (see CLAUDE.md)
+  p.steps.forEach((x, i) => {
+    const s = P.st[x.id] || {}, add = x.t === 'add' && !s.gone;
+    html(el('pdt-' + x.id), prodStepDesc(p, x, rows, P, true));
+    setText('pdd-' + x.id, add && s.dip != null ? fmt(s.dip, 2) : '');
+    setText('pdc-' + x.id, add && s.kg != null ? (s.water ? '—' : s.conc != null ? fmtNum(+(+s.conc).toFixed(2)) : '?') : '');
+    const k = el('pdk-' + x.id);
+    setText('pdk-' + x.id, s.kg != null && (add || x.t === 'rinse' || x.t === 'move') ? fmt(s.kg, 1) : '');
+    if (k) { k.classList.toggle('pd-fix', !!s.fix); k.title = s.fix ? lt('sFixTip') : add && x.id === P.bal ? lt('sBalTip') : ''; }
+    const show = s.lvl != null && prodLvlShown(p.steps, i), l = el('pdl-' + x.id);
+    setText('pdl-' + x.id, show ? fmt(s.lvl, 1) + (s.cap != null ? ' / ' + fmtNum(s.cap) : '') : '');
+    if (l) l.title = !show ? '' : s.cap != null ? lt('lvlTip', prodVesLabel(p, s.at), fmt(s.lvl, 1), fmtNum(s.cap)) : lt('lvlTipNoCap', prodVesLabel(p, s.at), fmt(s.lvl, 1));
+    const row = el('pdr-' + x.id); if (row) row.classList.toggle('warn', !!s.over || (add && s.kg < 0));
+  });
+  html(el('pdEnd'), P.end != null ? ltH('pEnd', prodVesHtml(p, P.end)) : esc(lt('pTotal')));
+  setText('pdEndK', P.tot > 0 ? fmt(P.tot, 1) : '—');
+  setText('pdEndD', P.tot > 0 ? fmt(P.dry / P.tot * 100, 2) : '');
+  const msg = el('prodMsg'), lines = (P.err ? [P.err] : []).concat(P.warn);
+  if (msg) { msg.innerHTML = lines.map(esc).join('<br>'); msg.style.display = lines.length ? '' : 'none'; }
+  const L = prodLimits(v, p, c), rec = [];
+  if (P.tot > 0) rec.push(lt('pSolid', pct(P.dry / P.tot * 100)));
+  if (L) {
+    if (L.never != null) rec.push(lt('pNoFit', prodVesLabel(p, L.never)));
+    else if (L.max != null) rec.push(lt('pFits', fmtNum(Math.floor(L.max)), prodVesLabel(p, L.maxAt)));
+    if (L.min > 0 && L.min < Infinity) rec.push(lt('pAtLeast', fmtNum(Math.ceil(L.min))));
+  }
+  setText('prodRec', rec.join(' · '));
+}
+function refreshProd() { const v = activeVar(); if (cur && v) updateProd(v, calcVariant(v)); }
+// ✓ ticks — the operator's progress on this device (prodChk, not synced, no mt, no undo)
+function prodChkKey() { const v = activeVar(); return cur && v ? cur.id + ':' + v.id : ''; }
+function prodChkList() { const a = prodChk[prodChkKey()]; return Array.isArray(a) ? a : []; }
+function prodChecked(id) { return prodChkList().includes(id); }
+function toggleProdChk(id) {
+  const k = prodChkKey(); if (!k) return;
+  const a = prodChkList().slice(), i = a.indexOf(id), on = i < 0;
+  if (on) a.push(id); else a.splice(i, 1);
+  if (a.length) prodChk[k] = a; else delete prodChk[k];
+  saveProdChk();
+  const b = el('pdx-' + id); if (b) b.classList.toggle('on', on);
+  const r = el('pdr-' + id); if (r) r.classList.toggle('done', on);
+  const c = el('prodClrBtn'); if (c) c.disabled = !a.length;
+}
+function clearProdChk() { const k = prodChkKey(); if (!k || !prodChk[k]) return; delete prodChk[k]; saveProdChk(); renderMain(); }
+// edits — data of the variant: undo + schedSave like the recipe
+function prodStep(id) { const v = activeVar(); return v && v.prod ? (v.prod.steps.find(x => x.id === id) || null) : null; }
+// a new procedure: a draft from the recipe (a heading per part, a weighing per component), or the steps of another
+// variant — a component not in this recipe is matched by its material / dip (a copied variant keeps its row ids)
+function newProd(fromVid) {
+  const v = activeVar(); if (!cur || !v || v.prod) return;
+  const src = fromVid != null ? cur.vars.find(x => x.id === fromVid && x.prod) : null;
+  if (fromVid != null && !src) return;
+  pushUndo();
+  if (src) {
+    const p = clone(src.prod), mine = prodRows(v), theirs = prodRows(src), map = new Map(), taken = new Set();
+    p.steps.forEach(x => { if (x.t === 'add' && mine.has(x.row)) taken.add(x.row); });
+    p.steps.forEach(x => {
+      if (x.t !== 'add' || x.row == null || mine.has(x.row)) return;
+      if (!map.has(x.row)) {
+        const o = theirs.get(x.row);
+        const m = o ? [...mine.values()].find(r => !taken.has(r.id) && (isDipRow(o) ? r.dip === o.dip : !isDipRow(r) && o.mat != null && r.mat === o.mat)) : null;
+        map.set(x.row, m ? m.id : null); if (m) taken.add(m.id);
+      }
+      if (map.get(x.row) != null) x.row = map.get(x.row);
+    });
+    v.prod = normProd(p);
+  } else {
+    const steps = [];
+    v.secs.forEach(s => {
+      if (!s.rows.length) return;
+      steps.push({ id: uid(), t: 'head', txt: s.name || '' });
+      s.rows.forEach(r => steps.push({ id: uid(), t: 'add', row: r.id }));
+    });
+    v.prod = normProd({ batch: 1000, unit: {}, note: '', steps });
+  }
+  prodEdit = null;
+  renderMain(); schedSave();
+  showSave(src ? '+ procedure copied from ' + (src.name || '—') : '+ production procedure — pick the tanks, add the rinses, transfers and mixing');
+}
+async function delProd() {
+  const v = activeVar(); if (!v || !v.prod) return;
+  if (!await customConfirm('Remove the production procedure of ' + (v.name || '—') + ' (' + v.prod.steps.length + ' steps)? ↩ undo brings it back.', 'remove')) return;
+  if (activeVar() !== v || !v.prod) return;
+  pushUndo();
+  delete v.prod; prodEdit = null;
+  const k = prodChkKey(); if (prodChk[k]) { delete prodChk[k]; saveProdChk(); }
+  renderMain(); schedSave();
+}
+function editProdStep(id) {
+  prodEdit = id != null && id !== prodEdit ? id : null;
+  renderMain();
+}
+function onProdBatch(inp) {
+  const v = activeVar(); if (!v || !v.prod) return;
+  coalesceUndo();
+  const n = numOrNull(inp.value); v.prod.batch = n > 0 ? n : null;
+  refreshProd(); schedSave();
+}
+function onProdNote(ta) {
+  const v = activeVar(); if (!v || !v.prod) return;
+  coalesceUndo();
+  v.prod.note = ta.value; autoGrow(ta);
+  schedSave();
+}
+function onProdUnit(tid, val) {
+  const v = activeVar(); if (!v || !v.prod) return;
+  pushUndo();
+  const n = Math.round(+val);
+  if (n > 1) v.prod.unit[tid] = n; else delete v.prod.unit[tid];   // unit 1 is the default — not stored
+  refreshProd(); schedSave();
+}
+function onProdStepType(id, val) {
+  const x = prodStep(id); if (!x || x.t === val) return;
+  pushUndo();
+  x.t = val;   // the fields of the other type stay (they come back with the type, and an older build keeps them)
+  renderMain(); schedSave();
+}
+function onProdStepRow(id, val) {
+  const x = prodStep(id); if (!x) return;
+  pushUndo();
+  const r = val === '' ? null : refId(Number(val));
+  if (r == null) delete x.row; else x.row = r;
+  renderMain(); schedSave();
+}
+async function onProdStepVes(id, key, sel) {
+  let val = sel.value;
+  if (val === '+new') {
+    const code = String((await customPrompt('Code of the new tank, as the procedure shows it — e.g. V1, ZN, RF1. Its capacity, name and identical units (ZR1–ZR6 = code ZR, 6 units) go in plant setup.', 'code')) || '').trim();
+    if (!code) { renderMain(); return; }   // cancelled → the select shows the old tank again
+    const before = JSON.stringify(plant), t = { id: uid(), code, name: '', cap: null, n: 1 };
+    plant.ves.push(t); touchPlant(before);
+    val = String(t.id);
+  }
+  const x = prodStep(id); if (!x) return;   // looked up after the dialog — the procedure may have been re-rendered
+  pushUndo();
+  const r = val === '' ? null : refId(Number(val));
+  if (r == null) delete x[key]; else x[key] = r;
+  renderMain(); schedSave();
+}
+function onProdStepText(id, key, inp) {
+  const x = prodStep(id); if (!x) return;
+  coalesceUndo();
+  if (key === 'part' || key === 'q') { const n = numOrNull(inp.value); if (n == null) delete x[key]; else x[key] = n; }
+  else x[key] = inp.value;
+  refreshProd(); schedSave();
+}
+function onProdBal(id) {
+  const v = activeVar(), x = prodStep(id); if (!v || !x) return;
+  pushUndo();
+  v.prod.bal = id;
+  renderMain(); schedSave();
+}
+// a new step after the one being edited (else at the end), its tanks guessed from the steps above it
+function addProdStep(t) {
+  const v = activeVar(); if (!v || !v.prod) return;
+  const p = v.prod, rows = prodRows(v);
+  const at = prodEdit != null ? p.steps.findIndex(x => x.id === prodEdit) : -1, ins = at >= 0 ? at + 1 : p.steps.length;
+  let lastAt = null, lastAdd = null, lastTo = null, lastFrom = null;
+  p.steps.slice(0, ins).forEach(x => {
+    if (x.t === 'add' && x.ves != null) lastAdd = lastAt = x.ves;
+    else if (x.t === 'rinse' && (x.to ?? x.ves) != null) lastAt = x.to ?? x.ves;
+    else if (x.t === 'move') { if (x.ves != null) lastFrom = x.ves; if (x.to != null) lastTo = lastAt = x.to; }
+    else if (x.t === 'mix' && x.ves != null) lastAt = x.ves;
+  });
+  const x = { id: uid(), t };
+  if (t === 'add') {
+    const done = new Set(p.steps.filter(s => s.t === 'add').map(s => s.row));
+    const r = [...rows.values()].find(rr => !done.has(rr.id)); if (r) x.row = r.id;
+    const k = lastAdd ?? lastAt; if (k != null) x.ves = k;
+  }
+  else if (t === 'rinse') { const k = lastFrom ?? lastAt; if (k != null) x.ves = k; if (lastTo != null && lastTo !== k) x.to = lastTo; }
+  else if (t === 'move') { if (lastAt != null) x.ves = lastAt; if (lastTo != null && lastTo !== lastAt) x.to = lastTo; }
+  else if (t === 'mix') { if (lastAt != null) x.ves = lastAt; }
+  else x.txt = '';
+  pushUndo();
+  p.steps.splice(ins, 0, normProdStep(x));
+  prodEdit = x.id;
+  renderMain(); schedSave();
+  const e = el('pde-' + x.id);
+  if (e) { e.scrollIntoView({ block: 'nearest' }); const fs = e.querySelectorAll('select, input'); if (fs[1]) fs[1].focus(); }
+}
+function delProdStep(id) {
+  const v = activeVar(); if (!v || !v.prod) return;
+  pushUndo();
+  v.prod.steps = v.prod.steps.filter(x => x.id !== id);
+  if (v.prod.bal === id) delete v.prod.bal;
+  if (prodEdit === id) prodEdit = null;
+  renderMain(); schedSave();
+}
+function moveProdStep(id, dir) {
+  const v = activeVar(); if (!v || !v.prod) return;
+  const s = v.prod.steps, i = s.findIndex(x => x.id === id), j = i + dir;
+  if (i < 0 || j < 0 || j >= s.length) return;
+  pushUndo();
+  [s[i], s[j]] = [s[j], s[i]];
+  renderMain(); schedSave();
+}
+// drop of a dragged step before / after step `ref` (initListDnd)
+function moveProdStepTo(id, ref, after) {
+  const v = activeVar(); if (!v || !v.prod) return;
+  const ids = v.prod.steps.map(x => x.id), next = movedCopy(ids, ids.indexOf(id), ids.indexOf(ref), after);
+  if (!next) return;
+  pushUndo();
+  const by = new Map(v.prod.steps.map(x => [x.id, x]));
+  v.prod.steps = next.map(i => by.get(i));
+  renderMain(); schedSave();
+}
+// ⧉ the procedure for Excel / as text — the rules of the other copies (labTable, varTable: x:num / x:fmla written as if the
+// table started at A1, relative references only, no function names, the greys of XS), in the language of the sheet.
+// Columns: step · % in dip · %chem · kg · tank · in tank · ✓ (empty — to tick on paper). D1 = the batch to type over:
+// a weighing = D1 × its share of the batch (the balance water minus the rinse cells), % in dip = kg × %chem ÷ D1; a rinse
+// is a plain value (fixed, pink — to type over); a transfer = the kg cells that went into its tank since it was last
+// emptied, "in tank" likewise; C1 = the solid (Σ % in dip). Plain text: values only, the decimal separator of the browser.
+function prodTable(v) {
+  const p = v.prod, c = calcVariant(v), B = p.batch, P = prodCalc(v, p, B, c, false);
+  if (P.err) return { err: P.err };
+  const rows = prodRows(v), steps = p.steps, W = 7, none = () => Array(W).fill(null);
+  const T = t => ({ t: String(t ?? '') }), N = (n, d, fm, k) => ({ n, d, fm, k });
+  const solid = P.tot > 0 ? P.dry / P.tot * 100 : 0;
+  const ttl = [cur.name || lt('titlePh'), v.name].filter(Boolean).join(' ') + (v.code ? ' · ' + v.code : '');
+  const grid = [{ k: 'title', c: [T(ttl), T(lt('thSolid') + ' %'), N(solid, 2), N(B, 1), T('kg'), null, null] }];
+  const note = p.note.trim();
+  if (note) { const r = none(); r[0] = T(note.replace(/\s*\n\s*/g, ' · ')); grid.push({ k: 'pnote', c: r }); }
+  grid.push({ k: 'head', c: [lt('thStep'), lt('thDip'), lt('thChem'), lt('thKg'), lt('thTank'), lt('thLvl'), '✓'].map(T) });
+  const first = grid.length + 1;   // the row of the first step — one row per step
+  const rinseD = steps.map((x, i) => (x.t === 'rinse' && x.q > 0 ? 'D' + (first + i) : '')).filter(Boolean);
+  const inT = {}, bR = [], dR = [];   // inT[tank] = the kg cells in that tank now
+  const into = (k, ref) => { (inT[k] = inT[k] || []).push(ref); };
+  steps.forEach((x, i) => {
+    const s = P.st[x.id] || {}, n = first + i, D = 'D' + n, r = none();
+    r[0] = T(prodStepDesc(p, x, rows, P, false));
+    if (x.t === 'head') { grid.push({ k: 'sec', c: r }); return; }
+    if (x.t === 'add' && !s.gone) {
+      if (!s.water && s.conc != null) { r[2] = N(+(+s.conc).toFixed(4)); r[1] = N(s.dip != null ? s.dip : 0, 2, `=${D}*C${n}/D1`); bR.push('B' + n); }
+      else if (!s.water) r[2] = T('?');
+      r[3] = N(s.kg, 1, '=D1*' + xlNum(s.raw / B) + (x.id === P.bal ? rinseD.map(d => '-' + d).join('') : ''));
+      into(s.at, D); dR.push(D);
+    }
+    else if (x.t === 'rinse') { r[3] = N(s.kg || 0, 1, '', 'inp'); into(s.at, D); dR.push(D); }
+    else if (x.t === 'move') {
+      const from = x.ves ?? 0, src = inT[from] || [];
+      r[3] = N(s.kg || 0, 1, src.length ? '=' + src.join('+') : '');
+      if (from !== s.at) { inT[from] = []; into(s.at, D); }
+    }
+    if (s.at != null) {
+      if (s.at) r[4] = T(prodVesLabel(p, s.at));
+      if (prodLvlShown(steps, i)) { const q = inT[s.at] || []; r[5] = N(s.lvl, 1, q.length ? '=' + q.join('+') : ''); }
+    }
+    grid.push({ k: x.t === 'note' ? 'note' : '', c: r });
+  });
+  const end = grid.length + 1;
+  grid.push({ k: 'total', c: [T(P.end != null ? lt('pEnd', prodVesLabel(p, P.end)) : lt('pTotal')), bR.length ? N(solid, 2, '=' + bR.join('+')) : null, null,
+    N(P.tot, 1, dR.length ? '=' + dR.join('+') : ''), P.end != null ? T(prodVesLabel(p, P.end)) : null, null, null] });
+  if (bR.length) grid[0].c[2].fm = '=B' + end;
+  // plain text: a tab or line break would split the row; text that starts like a formula gets an apostrophe
+  const shown = x => (x.d != null ? x.n.toFixed(x.d) : xlNum(x.n));
+  const txt = x => {
+    if (!x) return '';
+    if (x.n != null) return shown(x).replace('.', COPY_DEC);
+    const t = x.t.replace(/[\t\r\n]+/g, ' ').trim(); return /^[=+\-@]/.test(t) ? "'" + t : t;
+  };
+  const text = grid.map(r => r.c.map(txt).join('\t').replace(/\t+$/, '')).join('\r\n');
+  // the look = the lab sheet copy: title bar dark grey (the batch pink — to type over), column heads and the total pale
+  // grey, a heading step grey, a note / instruction red on pale grey; thin lines, medium ones around and under the heads
+  const LOOK = { title: ['head', 'soft', 'soft', 'inp', 'soft'], head: Array(W).fill('soft'), sec: Array(W).fill('sec'), total: Array(W).fill('soft'), note: ['note'], pnote: ['note'] };
+  const last = grid.length - 1, M = XB.med;
+  const frame = (ri, ci) => 'border:' + XB.thin
+    + (ri === 0 || grid[ri].k === 'total' ? ';border-top:' + M : '')
+    + (ri === last || grid[ri].k === 'title' || grid[ri].k === 'head' ? ';border-bottom:' + M : '')
+    + (ci === 0 ? ';border-left:' + M : '') + (ci === W - 1 ? ';border-right:' + M : '');
+  const td = (x, k, ri, ci) => {
+    const lk = (x && x.k) || (LOOK[k] && LOOK[k][ci]);
+    const st = (lk ? XS[lk] + ';' : '') + frame(ri, ci) + ';white-space:nowrap', b = s => (k ? '<b>' + s + '</b>' : s);
+    if (!x) return `<td style="${st}"></td>`;
+    if (x.n == null) return `<td x:str style="${st}${ci ? ';text-align:center' : ''}">${b(esc(x.t))}</td>`;
+    const f = x.d != null ? `mso-number-format:'0${x.d ? '\\.' + '0'.repeat(x.d) : ''}';` : '';
+    return `<td x:num="${xlNum(x.n)}"${x.fm ? ` x:fmla="${esc(x.fm)}"` : ''} style="${f}${st};text-align:right">${b(esc(shown(x)))}</td>`;
+  };
+  const html = '<html xmlns:x="urn:schemas-microsoft-com:office:excel"><body><table>'
+    + grid.map((r, ri) => '<tr>' + r.c.map((x, ci) => td(x, r.k, ri, ci)).join('') + '</tr>').join('') + '</table></body></html>';
+  return { text, html };
+}
+function copyProdSheet() {
+  const v = activeVar(); if (!cur || !v || !v.prod) return;
+  const t = prodTable(v);
+  if (t.err) { customAlert(t.err); return; }
+  copyText(t.text, lt('pCopied'), t.html);
+}
+
+// ── PLANT SETUP (modal) ───────────────────────────────────────────────────
+// The tanks and mixing cycles of the mixing room — typed by the user, stored as one synced record (`plant`, LWW of the
+// whole setup). No undo (like ⚗ materials): every edit stamps mt only on a real change and saves at once.
+function plantHas() { return plant.ves.length > 0 || plant.cyc.length > 0 || plant.mt > 0; }
+function touchPlant(before) {
+  if (JSON.stringify(plant) === before) return false;
+  plant.mt = Date.now(); savePlant(); renderMainSoon();
+  return true;
+}
+function openPlant() { renderPlant(); el('plantModal').classList.add('open'); }
+function renderPlant() {
+  const vb = el('plantVes'), cb = el('plantCyc'); if (!vb || !cb) return;
+  const inp = (kind, x, key, ph, dec) => `<input${dec ? ' inputmode="decimal"' : ''} value="${esc(x[key] == null ? '' : dec ? fmtNum(x[key]) : x[key])}" placeholder="${esc(ph)}" oninput="plantField(${jsArg(kind)},${jsArg(x.id)},${jsArg(key)},this.value)" autocomplete="off">`;
+  vb.innerHTML = plant.ves.length
+    ? '<div class="pl-grid"><span class="pl-h">code</span><span class="pl-h">name</span><span class="pl-h" title="what the tank takes — the batch is checked against it">capacity kg</span><span class="pl-h" title="identical tanks sharing the code — ZR1…ZR6 = code ZR, 6 units; the procedure picks which one">units</span><span></span>'
+      + plant.ves.map(t => inp('ves', t, 'code', 'V1') + inp('ves', t, 'name', 'mixing tank') + inp('ves', t, 'cap', '—', true) + inp('ves', t, 'n', '1', true)
+        + `<button class="ib" onclick="delPlantVes(${jsArg(t.id)})" title="remove tank">✕</button>`).join('') + '</div>'
+    : '<div class="pl-empty">No tanks yet.</div>';
+  cb.innerHTML = plant.cyc.length
+    ? '<div class="pl-grid pl-cyc"><span class="pl-h">cycle</span><span class="pl-h">what it does</span><span></span>'
+      + plant.cyc.map(c => inp('cyc', c, 'code', '41') + inp('cyc', c, 'name', 'e.g. fast, with scraper') + `<button class="ib" onclick="delPlantCyc(${jsArg(c.id)})" title="remove cycle">✕</button>`).join('') + '</div>'
+    : '<div class="pl-empty">No mixing cycles yet.</div>';
+}
+function plantField(kind, id, key, val) {
+  const x = (kind === 'cyc' ? plant.cyc : plant.ves).find(e => e.id === id); if (!x) return;
+  const before = JSON.stringify(plant);
+  if (key === 'cap') { const n = numOrNull(val); x.cap = n > 0 ? n : null; }
+  else if (key === 'n') { const n = Math.round(parseNum(val)); x.n = n >= 1 && n <= 99 ? n : 1; }
+  else x[key] = val;
+  touchPlant(before);
+}
+function addPlantVes() {
+  const before = JSON.stringify(plant), t = { id: uid(), code: '', name: '', cap: null, n: 1 };
+  plant.ves.push(t); touchPlant(before); renderPlant();
+  const i = el('plantVes').querySelectorAll('input'); if (i.length) i[i.length - 4].focus();
+}
+function addPlantCyc() {
+  const before = JSON.stringify(plant), c = { id: uid(), code: '', name: '' };
+  plant.cyc.push(c); touchPlant(before); renderPlant();
+  const i = el('plantCyc').querySelectorAll('input'); if (i.length) i[i.length - 2].focus();
+}
+async function delPlantVes(id) {
+  const t = plantVes(id); if (!t) return;
+  let steps = 0; const dips = new Set();
+  allDips().forEach(s => s.vars.forEach(v => (v.prod ? v.prod.steps : []).forEach(x => { if (x.ves === id || x.to === id) { steps++; dips.add(s.id); } })));
+  if (steps && !await customConfirm('Tank ' + plantVesCode(t) + ' is used in ' + steps + ' step(s) of ' + dips.size + ' dip(s) — they show “?” until another tank is picked. Remove it?', 'remove')) return;
+  const before = JSON.stringify(plant);
+  plant.ves = plant.ves.filter(x => x.id !== id);
+  touchPlant(before); renderPlant();
+}
+function delPlantCyc(id) {
+  const before = JSON.stringify(plant);
+  plant.cyc = plant.cyc.filter(x => x.id !== id);
+  touchPlant(before); renderPlant();
+}
+
 // ── NOTES PANEL: variants + solution note ─────────────────────────────────
 function varStats(c) {
   const t = dipType(cur), out = [pct(c.tsc)];
@@ -3200,8 +4045,8 @@ function autoGrow(ta) {
   if (h > max) { ta.style.height = max + 'px'; ta.style.overflowY = 'auto'; }
   else { ta.style.height = h + 'px'; ta.style.overflowY = 'hidden'; }
 }
-function growAll() { document.querySelectorAll('#panel-notes textarea, #labPrep, #mainBody .lab-note, #matList textarea').forEach(autoGrow); }
-function growLab() { document.querySelectorAll('#labPrep, #mainBody .lab-note').forEach(autoGrow); }   // the lab sheet's textareas
+function growAll() { document.querySelectorAll('#panel-notes textarea, #labPrep, #mainBody .lab-note, #prodNote, #matList textarea').forEach(autoGrow); }
+function growLab() { document.querySelectorAll('#labPrep, #mainBody .lab-note, #prodNote').forEach(autoGrow); }   // the textareas of the lab sheet and the production procedure
 
 // ── EDIT HANDLERS ─────────────────────────────────────────────────────────
 function onSolField(key, inp) {
@@ -3624,13 +4469,14 @@ function initRowDnd() {
     e.preventDefault();
   });
 }
-/// drag & drop of a simple list by a grip — variants (the card holds a note) and dips in the library. The same pattern
+// drag & drop of a simple list by a grip — variants (the card holds a note), dips in the library, production steps. The same pattern
 // as the components: touch starts at once, an indicator line, the order changes on release (matched by id), auto-scroll,
 // the vertically nearest item beside them. Items carry data-dnd="<id>"; o = { grip, item, group?(el) → only within
 // the same group, onDrop(id, refId, after) }. The container is stable — the list inside is re-rendered with innerHTML.
 function initListDnd(box, o) {
-  if (!box || box._dndInit) return;
-  box._dndInit = true;
+  const flag = '_dndInit' + o.grip;   // per grip: #mainBody carries the components' drag (initRowDnd) and the production steps'
+  if (!box || box[flag]) return;
+  box[flag] = true;
   const MOUSE_THRESHOLD = 5;
   let src = null, pointerId = null, dragging = false, startX = 0, startY = 0, lastX = 0, lastY = 0, tgt = null, dropTs = 0, auto = null;
   const same = e => !o.group || o.group(e) === o.group(src);
@@ -4606,9 +5452,12 @@ function init() {
   loadAltFilter();
   loadLabLang();
   loadFx();
+  loadPlant();
+  loadProdChk();
   initRowDnd();
   initListDnd(el('varsBody'), { grip: '.var-grip', item: '.var-item', group: e => e.dataset.grp, onDrop: moveVarTo });   // ★ (grp "used") is no target
   initListDnd(el('libList'), { grip: '.lib-grip', item: '.lib-item', group: e => e.dataset.grp, onDrop: moveDipTo });
+  initListDnd(el('mainBody'), { grip: '.pd-grip', item: '.pd-row[data-dnd]', onDrop: moveProdStepTo });
   try { const t = localStorage.getItem(NOTES_TAB_KEY); if (t === 'vars' || t === 'gen') notesTab = t; } catch(e) {}
   try { const t = localStorage.getItem(MAINTAB_KEY); if (MAIN_TABS.some(([k]) => k === t)) mainTab = t; } catch(e) {}
   const restored = loadSession();
@@ -4645,8 +5494,8 @@ document.addEventListener('keydown', e => {
     <h2>delete data</h2>
     <p style="font-size:.82rem;color:var(--muted)">Select what you want to delete. This action cannot be undone.</p>
     <div style="display:flex;flex-direction:column;gap:.4rem;margin:.25rem 0">
-      <label class="modal-item"><input type="checkbox" id="clr-session" checked><span>current session (open dip, shown variants)</span></label>
-      <label class="modal-item"><input type="checkbox" id="clr-library" checked><span>dips</span></label>
+      <label class="modal-item"><input type="checkbox" id="clr-session" checked><span>current session (open dip, shown variants, ✓ ticks of production steps)</span></label>
+      <label class="modal-item"><input type="checkbox" id="clr-library" checked><span>dips (incl. the plant setup)</span></label>
       <label class="modal-item"><input type="checkbox" id="clr-materials" checked><span>materials</span></label>
       <label class="modal-item"><input type="checkbox" id="clr-appearance"><span>appearance settings (font, dark mode)</span></label>
     </div>
@@ -5357,13 +6206,13 @@ document.addEventListener('keydown', e => {
   // locally delete append-only collections that have a tombstone — this app has none (solutions + materials are LWW → lwwMerge)
   function applyTombstones() { return 0; }
   // summary signature of the state (incl. mt and tombstones) to detect a cloud↔local difference
-  function sigOf(items, mats, tomb, order) {
+  function sigOf(items, mats, tomb, order, pl) {
     const idS = arr => arr.map(x => String((x && x.id) || '') + '@' + ((x && x.mt) || 0)).sort().join(',') + ':' + arr.length;
     const tS  = o => Object.keys(o || {}).sort().join(',');
-    return [idS(items), idS(mats), tS(tomb), 'order@' + ((order && +order.mt) || 0)].join('||');
+    return [idS(items), idS(mats), tS(tomb), 'order@' + ((order && +order.mt) || 0), 'plant@' + ((pl && +pl.mt) || 0)].join('||');
   }
-  function localSig() { return sigOf(library, materials, tombstones, libOrder); }
-  function cloudSig(r) { return sigOf(r.items || [], r.materials || [], r.tombstones || {}, r.libOrder); }
+  function localSig() { return sigOf(library, materials, tombstones, libOrder, plant); }
+  function cloudSig(r) { return sigOf(r.items || [], r.materials || [], r.tombstones || {}, r.libOrder, r.plant); }
 
   // the toolbar button is also a status indicator
   function updateAutoSyncBtn() {
@@ -5411,7 +6260,8 @@ document.addEventListener('keydown', e => {
   // autosync uploads the whole state + tombstones (not a selection like doCloudUpload)
   function buildAutoPayload() {
     return { v:1, schema: APP_SCHEMA, items: library, materials: materials, tombstones: tombstones,
-      ...(libOrder.mt > 0 ? { libOrder } : {}), device: getDeviceName() };   // the dip order only once it was dragged
+      ...(libOrder.mt > 0 ? { libOrder } : {}), ...(plant.mt > 0 ? { plant } : {}),   // the dip order once it was dragged, the plant setup once it was edited
+      device: getDeviceName() };
   }
   // how long to back off after a 403/429 from GitHub: Retry-After / X-RateLimit-Reset, else a minute (10 s – 1 h)
   function rateLimitWait(res) {
@@ -5549,6 +6399,15 @@ document.addEventListener('keydown', e => {
     const orderChanged = !!(lo && typeof lo === 'object' && (+lo.mt || 0) > (+libOrder.mt || 0));
     if (orderChanged) { libOrder = normLibOrder(lo); saveLibOrder(); }
     if (orderChanged && !(added || updated || removed)) { renderLibrary(); showStatusMsg('☁ dip order updated from sync', 3000); }
+    // plant setup (tanks, mixing cycles) — LWW of the whole record, like the dip order
+    const pl = record.plant;
+    const plantChanged = !!(pl && typeof pl === 'object' && !Array.isArray(pl) && (+pl.mt || 0) > (+plant.mt || 0));
+    if (plantChanged) {
+      plant = normPlant(pl); savePlant();
+      if (el('plantModal').classList.contains('open')) renderPlant();
+      renderMain();   // tank names and capacities of the production procedure
+      if (!(added || updated || removed || orderChanged)) showStatusMsg('☁ plant setup updated from sync', 3000);
+    }
 
     if (added || updated || removed) {
       saveLibrary(); saveMaterials();
@@ -5662,10 +6521,10 @@ document.addEventListener('keydown', e => {
     if (!token) { showSyncTooltip('⚠ missing GitHub token — open ⚙'); return; }
     let gistId = localStorage.getItem(GISTID);
     const items = library.filter(e => exportSelected.has(e.id));
-    const mats  = materials.filter(e => exportMatSelected.has(e.id));
-    if (!items.length && !mats.length) { customAlert('Nothing is selected.'); return; }
+    const mats  = materials.filter(e => exportMatSelected.has(e.id)), withPlant = exportPlantOn();
+    if (!items.length && !mats.length && !withPlant) { customAlert('Nothing is selected.'); return; }
     if (cloudLock) { showStatusMsg(lockMsg(), 6000); return; }   // would lock the other devices out of the gist
-    const payload = {v:1, schema: APP_SCHEMA, items, materials: mats, device: getDeviceName()};
+    const payload = {v:1, schema: APP_SCHEMA, items, materials: mats, ...(withPlant ? { plant } : {}), device: getDeviceName()};
     if (gistId) {   // read before overwrite — the state from the startup read may be missing or stale (the export modal stays open on a refusal / "cancel")
       const why = await cloudWriteBlock(gistId, token);
       if (why) { showStatusMsg(why, 6000); return; }
@@ -5684,7 +6543,7 @@ document.addEventListener('keydown', e => {
       if (creating) { const json = await res.json().catch(() => null); const newId = json && json.id; if (newId) localStorage.setItem(GISTID, newId); }
       syncedSig = null;   // the gist now holds only the selection, not the full state
       const t = new Date().toLocaleTimeString('cs-CZ',{hour:'2-digit',minute:'2-digit'});
-      showSyncTooltip('↑ uploaded encrypted '+t+' ('+items.length+' dips, '+mats.length+' materials)');
+      showSyncTooltip('↑ uploaded encrypted '+t+' ('+items.length+' dips, '+mats.length+' materials'+(withPlant ? ', plant setup' : '')+')');
     } catch(e) {
       if (e && e.locked) { showStatusMsg(lockMsg(e.locked), 6000); return; }
       if (e && e.badId) { showStatusMsg(BAD_ID_MSG, 6000); return; }
@@ -5897,7 +6756,7 @@ document.addEventListener('keydown', e => {
       el('importModal').querySelector('h2').textContent = 'Restore version — ' + d;
       el('importApplyBtn').textContent = 'restore selected';
       const hint = el('importHint');
-      hint.textContent = 'The ticked dips and materials are put back as they were in this version — they replace the current ones even if those are newer, and deleted ones come back. Nothing else is deleted. The change syncs to your other devices.';
+      hint.textContent = 'The ticked dips, materials and plant setup are put back as they were in this version — they replace the current ones even if those are newer, and deleted ones come back. Nothing else is deleted. The change syncs to your other devices.';
       hint.style.display = '';
       parseImportJson(JSON.stringify(record));
       closeModal('gistHistoryModal');
@@ -5926,7 +6785,7 @@ document.addEventListener('keydown', e => {
   window.autoSyncOnSave       = autoSyncOnSave;   // hook after a synced collection changes (the wrapped save functions call it themselves)
   loadTombstones(); loadKnownIds();
   // wrap the persistent save functions so deletions also trigger reconcile (tombstone) + push
-  ['saveLibrary','saveMaterials','saveLibOrder'].forEach(fn => {
+  ['saveLibrary','saveMaterials','saveLibOrder','savePlant'].forEach(fn => {
     const orig = window[fn];
     if (typeof orig === 'function') window[fn] = function() { const r = orig.apply(this, arguments); try { autoSyncOnSave(); } catch(e) {} return r; };
   });
