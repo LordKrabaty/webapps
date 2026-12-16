@@ -3936,11 +3936,15 @@ function varTable(v) {
   const hasMass = r => r.m != null && r.m !== '' && isFinite(+r.m);
   const others = [];   // the rows of every mass cell except the first water — it is the batch minus those
   lay.forEach(L => L.rows.forEach(o => { if (o.r !== fw && hasMass(o.r)) others.push(o.n); }));
-  // The name ends with the strength ("R26 V5 W100"). With the strength cell it is a formula — "R26 V5 W"&(G$1*100) —
+  // References are all RELATIVE (no $): the paste from the app puts them where the table lands either way, and a block
+  // copied on in Excel (another place, another sheet) then still points at its own heading and total rows — with $1 it
+  // pointed at the rows of the first paste and broke (the user, 2026-12-16). The catch: a single row copied within the
+  // table (to add a component) shifts its references to the heading / total row too → those need fixing by hand.
+  // The name ends with the strength ("R26 V5 W100"). With the strength cell it is a formula — "R26 V5 W"&(G1*100) —
   // so the name follows a strength typed over (W85); without one the recipe is the full-strength dip, plain "W100".
   // A text inside a formula doubles its quotes and may be 255 characters at most → a longer name stays plain text.
   const nameW = [cur.name || 'untitled', v.name].filter(Boolean).join(' ').replace(/[\t\r\n]+/g, ' ') + ' W';
-  const title = S(nameW + '100', true, par && nameW.length <= 250 ? '="' + nameW.replace(/"/g, '""') + '"&(G$1*100)' : ''), solid = c.tsc / 100;
+  const title = S(nameW + '100', true, par && nameW.length <= 250 ? '="' + nameW.replace(/"/g, '""') + '"&(G1*100)' : ''), solid = c.tsc / 100;
   const code = v.code ? K('head', S(v.code, true)) : null;
   const grid = [par
     ? [K('head', title), K('inp', N(c.total, XF.m, fmt(c.total, 1))), K('inp', N(solid, XF.p2, pct(c.tsc))), N(solid, XF.p2, pct(c.tsc), '=D' + T),
@@ -3956,9 +3960,9 @@ function varTable(v) {
       const cd = conc == null ? 0 : nested ? 2 : Math.min(4, (fmtNum(conc).split('.')[1] || '').length);
       const hasM = hasMass(r);
       const byDip = par && hasM && !water && conc > 0;   // the mass comes from its % in dip
-      const mass = par && r === fw ? N(+r.m || 0, XF.m, fmtG(+r.m || 0), '=B$1' + others.map(i => '-C' + i).join(''))   // the first water = the batch minus the rest
+      const mass = par && r === fw ? N(+r.m || 0, XF.m, fmtG(+r.m || 0), '=B1' + others.map(i => '-C' + i).join(''))   // the first water = the batch minus the rest
         : !hasM ? null
-        : N(+r.m, XF.m, fmtG(r.m), byDip ? `=D${n}*B$1/B${n}` : par ? `=${xlNum(+r.m)}*B$1*C$1*G$1/${D0}` : '');
+        : N(+r.m, XF.m, fmtG(r.m), byDip ? `=D${n}*B1/B${n}` : par ? `=${xlNum(+r.m)}*B1*C1*G1/${D0}` : '');
       // chem price (G) = what the price starts from, to type over: the product as delivered (its € / kg in ⚗ materials —
       // the alternative the row counts with, rowAlt), a nested dip's price / kg. The price (H) = % wet × the price per kg
       // at %chem: a product pre-diluted from its delivered conc. (workPrice) = chem × %chem ÷ conc. + water × (1 − %chem ÷ conc.)
@@ -3971,9 +3975,9 @@ function varTable(v) {
       const row = [S(varCopyName(r)),
         conc == null ? null : N(conc / 100, xlPctFmt(cd), conc.toFixed(cd) + '%'),
         mass,
-        !water && hasT ? K('key', N(x.dip / 100, XF.p4, pct(x.dip, 4), byDip ? `=${xlNum(x.dip / 100)}*C$1*G$1/${xlNum(solid)}` : `=C${n}*B${n}/C$${T}`, true)) : null,
-        !water && c.dry > 0 ? N(x.solid / 100, XF.p2, pct(x.solid), `=D${n}/D$${T}`) : null,
-        hasT ? N(x.wet / 100, XF.p2, pct(x.wet), `=C${n}/C$${T}`) : null,
+        !water && hasT ? K('key', N(x.dip / 100, XF.p4, pct(x.dip, 4), byDip ? `=${xlNum(x.dip / 100)}*C1*G1/${xlNum(solid)}` : `=C${n}*B${n}/C${T}`, true)) : null,
+        !water && c.dry > 0 ? N(x.solid / 100, XF.p2, pct(x.solid), `=D${n}/D${T}`) : null,
+        hasT ? N(x.wet / 100, XF.p2, pct(x.wet), `=C${n}/C${T}`) : null,
         hasP ? N(chem * rate, xlMoneyFmt(sym, pd), money(chem, true, 3, '')) : null,
         hasP ? N(x.price * rate, xlMoneyFmt(sym, pd), money(x.price, true, 3, ''), priceF) : null];   // price per kg of dip (display currency)
       if (row[3]) dR.push(n);
