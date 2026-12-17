@@ -500,8 +500,14 @@ textarea.md-src{resize:none;overflow:hidden}
 @media(hover:hover){.exh-more:hover{color:var(--black)}}
 .exh-hint{font-size:.78rem;color:var(--muted);margin:0;line-height:1.45}
 .set-in:focus{outline:2px solid var(--black);outline-offset:1px}
-.set-in.chg,.set-tgt.chg{border:var(--bh)}
+.set-in.chg,.set-tgt.chg,.rest-gap-in.chg{border:var(--bh)}
 .set-chg{font-family:'DM Mono',monospace;font-size:.85rem;line-height:1;color:var(--black);flex-shrink:0;cursor:help}
+label .set-chg{margin-left:.3em;letter-spacing:0}   /* the planned-change • after a setup / ⚙ field caption */
+/* renamed exercise: refined name or a new exercise? */
+.modal p.ren-names{font-family:'DM Mono',monospace;font-size:.95rem;color:var(--black);overflow-wrap:anywhere}
+.ren-opt{display:block;width:100%;text-align:left;font-family:'DM Sans',sans-serif;font-size:.88rem;line-height:1.45;color:var(--muted);background:var(--w);border:var(--bh);border-radius:var(--r);padding:.5rem .65rem;cursor:pointer}
+.ren-opt b{color:var(--black);font-weight:600}
+@media(hover:hover){.ren-opt:hover{background:var(--off)}}
 .set-x{color:var(--muted);font-size:.8rem;flex-shrink:0}
 .set-unit{color:var(--muted);font-size:.68rem;font-family:'DM Mono',monospace;flex-shrink:0;margin-left:-.05rem}
 .set-t{width:4.5em;min-width:3.2em}
@@ -937,6 +943,11 @@ textarea.md-src{resize:none;overflow:hidden}
   </div>
 </div>
 
+<!-- Renamed exercise — only a better name, or a new exercise? (content rendered by renderExRen) -->
+<div class="modal-bg" id="exRenModal">
+  <div class="modal" id="exRenBox" style="max-width:32rem;gap:.6rem"></div>
+</div>
+
 <!-- Music tracks modal (which mp3 plays during work / rest) -->
 <div class="modal-bg" id="musicModal">
   <div class="modal" style="max-width:30rem;gap:.6rem">
@@ -1251,7 +1262,7 @@ textarea.md-src{resize:none;overflow:hidden}
 // merge keeps whole objects (identity normalize) → additive fields round-trip
 // losslessly; if you add a whitelisting normalizer, spread the original first
 // ({ ...it, …known }) so it never strips unknown/newer fields.
-const APP_SCHEMA = 15;   // 2: archive merged via LWW · 3: bodyFields collection (configurable body columns) · 4: per-step restSec + per-segment innerPauseSec — older builds whitelist-copy them away (tplFromWk) on push · 5: equipment collection (equip) + per-set eq combo — older builds strip both on push · 6: per-workout music selection (music) + per-exercise musTrack — older builds strip both on push · 7: per-workout sound override (snd) — older builds strip it on push · 8: per-week log notes (weekNotes collection) — older builds drop the whole collection on push · 9: per-set planned-change mark (chg/pw/pr) — older builds whitelist-copy it away (tplFromWk) on push and would then overwrite the untrained plan from the last logged session · 10: the same mark for a planned TIME (pd) and for added/removed sets (per-exercise schg/psn) — same whitelist problem, and without schg the log's index → set mapping reshuffles the times of a changed exercise · 11: exercise-bike resistance per interval (lvl) + during rests (restLvl) — older builds whitelist-copy both away (tplFromWk) on push · 12: the indoor-bike flag on a cardio workout (bike) — same whitelist problem · 13: per-interval heart-rate / cadence target bands (hrLo/hrHi/rpmLo/rpmHi) — older builds whitelist-copy them away (tplFromWk) on push · 14: planned-change marks for the bike level and the HR / cadence band (pl/ph/pc) — older builds whitelist-copy them away (withChg) on push · 15: general notes (general = {text, mt}) — older builds drop it on push
+const APP_SCHEMA = 16;   // 2: archive merged via LWW · 3: bodyFields collection (configurable body columns) · 4: per-step restSec + per-segment innerPauseSec — older builds whitelist-copy them away (tplFromWk) on push · 5: equipment collection (equip) + per-set eq combo — older builds strip both on push · 6: per-workout music selection (music) + per-exercise musTrack — older builds strip both on push · 7: per-workout sound override (snd) — older builds strip it on push · 8: per-week log notes (weekNotes collection) — older builds drop the whole collection on push · 9: per-set planned-change mark (chg/pw/pr) — older builds whitelist-copy it away (tplFromWk) on push and would then overwrite the untrained plan from the last logged session · 10: the same mark for a planned TIME (pd) and for added/removed sets (per-exercise schg/psn) — same whitelist problem, and without schg the log's index → set mapping reshuffles the times of a changed exercise · 11: exercise-bike resistance per interval (lvl) + during rests (restLvl) — older builds whitelist-copy both away (tplFromWk) on push · 12: the indoor-bike flag on a cardio workout (bike) — same whitelist problem · 13: per-interval heart-rate / cadence target bands (hrLo/hrHi/rpmLo/rpmHi) — older builds whitelist-copy them away (tplFromWk) on push · 14: planned-change marks for the bike level and the HR / cadence band (pl/ph/pc) — older builds whitelist-copy them away (withChg) on push · 15: general notes (general = {text, mt}) — older builds drop it on push · 16: planned-change marks for rests — per-step rest (pt), the ⚙ exercise settings and the workout's rests (pchg/prv on the exercise and on the workout) — plus added / new (nchg/nfrom), removed (rmx) and reordered (prv.xord) exercises — older builds whitelist-copy them away (withChg / tplFromWk) on push
 // ── STORAGE KEYS ──────────────────────────────────────────────────────────
 const SESSION_KEY = 'workout-v1-session';
 const LIBRARY_KEY = 'workout-v1-library';
@@ -1897,7 +1908,11 @@ document.addEventListener('keydown', e => {
 
 // ── WORKOUT DATA MODEL ──────────────────────────────────────────────────────
 // wk (live workout) = {name, type:'strength'|'cardio', bike (cardio on the exercise bike = "indoor bike"), restLvl, pauseSec, prepSec, note,
-//   exercises:[{code, name, note (technique cues, template), snote (segment note, cardio → log),
+//   pchg + prv (planned-change mark of the workout's rests / prep / rest level / order / exercise sequence xord — see PLANNED CHANGES; template),
+//   rmx ([{l: label, t}] exercises removed since the last session — planned change; template),
+//   exercises:[{code (= the exercise's identity across the log, stats and ratings; uncoded → the name), name, note (technique cues, template), snote (segment note, cardio → log),
+//     pchg + prv (planned-change mark of the ⚙ rests / L/R / segment repeats; template), schg + psn (sets added/removed; template),
+//     nchg + nfrom (added / turned into a new exercise by a rename, not trained yet; nfrom = the exercise it replaced; template),
 //     tech (technique 1–5 in 0.5 steps), rir (reps in reserve on the LAST set, 0–4) — strength ratings, session-scoped like snote → log, numbers for trends,
 //     linked (default true: reps/weight/time edits mirror into every round; ≠ = independent),
 //     side (true = one side at a time: the work timer runs twice per round, L then R, rest after both),
@@ -1905,7 +1920,7 @@ document.addEventListener('keydown', e => {
 //     sets:[{reps, weight, durSec, done, snote (per-round note → log), cue (per-interval technique note, template — shown in the now-bar during that interval),
 //       restSec (rest AFTER this set/interval, template — overrides the ⚙/workout rests; editable in the ↳ gap under the row, null = inherit),
 //       hrLo/hrHi (planned heart-rate band of a cardio interval, bpm) + rpmLo/rpmHi (cadence band, indoor bike) — template, either bound may be empty,
-//       chg + pw/pr/pd/pl/ph/pc (planned-change marks — the value before an untrained edit, see PLANNED CHANGES; template),
+//       chg + pw/pr/pd/pl/ph/pc/pt (planned-change marks — the value before an untrained edit, see PLANNED CHANGES; template),
 //       ivm (live only: what the sensors measured during this interval in THIS run — {at: run start, p: [{h:[sum,n,min,max], r:[…]} per repetition]} → log hrM/rpmM)}]}],
 //   run:{startedAt, phase:'prep'|'work'|'srest'(L↔R switch)|'rest'|'manual'|'done'|null, ei, si, endTs, pausedLeft, half:'L'|'R'|null,
 //        doneAt (when the phase turned 'done' — the overall clock stops there)} | null}
@@ -1934,22 +1949,34 @@ function autoResizeTA(ta) { if (!ta || ta.offsetParent === null) return; ta.styl
 // durSec = the PLANNED exercise time (filled by hand, editable) — it belongs to the template.
 function tplFromWk(w) {
   w = w || wk;
-  return {
+  return withWkChg({
     type: w.type, order: w.order === 'seq' ? 'seq' : 'circuit', pauseSec: w.pauseSec, setPauseSec: w.setPauseSec ?? null, weekTarget: w.weekTarget ?? null, prepSec: w.prepSec ?? 120, sidePauseSec: w.sidePauseSec ?? 0, adjSec: w.adjSec ?? 30, restLvl: w.restLvl ?? null, bike: w.bike ? true : undefined, note: w.note || '', music: w.music ?? null, snd: w.snd ? { ...w.snd } : null,
     exercises: (w.exercises || []).map(ex => withExChg({code: ex.code || '', name: ex.name || '', note: ex.note || '', linked: ex.linked !== false, side: !!ex.side, repeat: exRepeat(ex),
       pauseSec: ex.pauseSec ?? null, innerPauseSec: ex.innerPauseSec ?? null, sidePauseSec: ex.sidePauseSec ?? null, musTrack: ex.musTrack ?? null,
       sets: (ex.sets || []).map(s => withTgt(withChg({reps: s.reps ?? '', weight: s.weight ?? '', durSec: s.durSec ?? null, iname: s.iname ?? '', cue: s.cue ?? '', mus: s.mus ?? null, restSec: s.restSec ?? null, eq: s.eq ?? null, lvl: s.lvl ?? null}, s), s))}, ex))
-  };
+  }, w);
 }
 // a not-yet-trained reps/weight/time edit rides along with the template (and so with the sync);
 // only when there is one — an untouched set / exercise keeps the plain shape
 function withChg(o, s) {
   if (!s.chg) return o;
   Object.assign(o, {chg: s.chg, pw: s.pw ?? null, pr: s.pr ?? null, pd: s.pd ?? null});
-  ['pl', 'ph', 'pc'].forEach(k => { if (s[k] != null) o[k] = Array.isArray(s[k]) ? s[k].slice() : s[k]; });   // cardio marks only when present (copied — no shared reference)
+  ['pl', 'ph', 'pc', 'pt'].forEach(k => { if (s[k] != null) o[k] = Array.isArray(s[k]) ? s[k].slice() : s[k]; });   // cardio / rest marks only when present (copied — no shared reference)
   return o;
 }
-function withExChg(o, ex) { return ex.schg ? Object.assign(o, {schg: ex.schg, psn: ex.psn ?? null}) : o; }
+function withExChg(o, ex) {
+  if (ex.schg) Object.assign(o, {schg: ex.schg, psn: ex.psn ?? null});
+  if (ex.nchg) Object.assign(o, {nchg: ex.nchg, nfrom: ex.nfrom ?? null});
+  return withObjChg(o, ex);
+}
+// planned change of the settings that live on the exercise / the workout itself (rests…) — only when there is one
+// (deep copy: prv.xord is an array — no shared reference between the live workout and the template)
+function withObjChg(o, src) { return src && src.pchg && src.prv && typeof src.prv === 'object' ? Object.assign(o, {pchg: src.pchg, prv: JSON.parse(JSON.stringify(src.prv))}) : o; }
+function withWkChg(o, w) {
+  withObjChg(o, w);
+  if (w && Array.isArray(w.rmx) && w.rmx.length) o.rmx = JSON.parse(JSON.stringify(w.rmx));
+  return o;
+}
 // planned heart-rate / cadence band of a cardio interval — rides along only when set, so an
 // untouched set keeps the plain shape (and an existing template doesn't look "changed")
 const TGT_KEYS = ['hrLo', 'hrHi', 'rpmLo', 'rpmHi'];
@@ -1968,11 +1995,11 @@ function loadFromLibrary(id) {
   if (wk.run && wk.run.startedAt) { customAlert('A workout is running — finish it (■) or start a new one (+ new) first.'); return; }
   pushUndo();
   const d = JSON.parse(JSON.stringify(e.data || {}));
-  wk = {name: e.name, type: d.type || 'strength', order: d.order === 'seq' ? 'seq' : 'circuit', pauseSec: d.pauseSec != null ? +d.pauseSec : 105, setPauseSec: d.setPauseSec != null ? +d.setPauseSec : null, weekTarget: d.weekTarget != null ? +d.weekTarget : null, prepSec: d.prepSec != null ? +d.prepSec : 120, sidePauseSec: +d.sidePauseSec || 0, adjSec: +d.adjSec || 30, restLvl: d.restLvl ?? null, bike: !!d.bike, note: d.note || '', music: d.music ?? null, snd: d.snd ? { ...d.snd } : null,
+  wk = withWkChg({name: e.name, type: d.type || 'strength', order: d.order === 'seq' ? 'seq' : 'circuit', pauseSec: d.pauseSec != null ? +d.pauseSec : 105, setPauseSec: d.setPauseSec != null ? +d.setPauseSec : null, weekTarget: d.weekTarget != null ? +d.weekTarget : null, prepSec: d.prepSec != null ? +d.prepSec : 120, sidePauseSec: +d.sidePauseSec || 0, adjSec: +d.adjSec || 30, restLvl: d.restLvl ?? null, bike: !!d.bike, note: d.note || '', music: d.music ?? null, snd: d.snd ? { ...d.snd } : null,
     exercises: (d.exercises || []).map(ex => withExChg({code: ex.code || '', name: ex.name || '', note: ex.note || '', snote: '', linked: ex.linked !== false, side: !!ex.side, repeat: exRepeat(ex),
       pauseSec: ex.pauseSec ?? null, innerPauseSec: ex.innerPauseSec ?? null, sidePauseSec: ex.sidePauseSec ?? null, musTrack: ex.musTrack ?? null,
       sets: (ex.sets || []).map(s => withTgt(withChg({reps: s.reps ?? '', weight: s.weight ?? '', durSec: s.durSec ?? null, done: false, snote: '', iname: s.iname ?? '', cue: s.cue ?? '', mus: s.mus ?? null, restSec: s.restSec ?? null, eq: s.eq ?? null, lvl: s.lvl ?? null}, s), s))}, ex)),
-    run: null};
+    run: null}, d);
   migrateWkAudio();
   prefillFromLast(id);
   activeLibId = e.id; markSaved();
@@ -1985,8 +2012,13 @@ function prefillFromLast(tplId) {
   const last = archive.filter(a => String(a.tplId) === String(tplId)).sort((a,b) => (b.date || b.id || 0) - (a.date || a.id || 0))[0];
   if (!last) return;
   const lastT = last.date || last.id || 0;
+  if (wk.pchg && wk.pchg <= lastT) clearObjChange(wk);   // trained after the rests were edited → a stale mark
+  if (Array.isArray(wk.rmx)) { wk.rmx = wk.rmx.filter(r => r && +r.t > lastT); if (!wk.rmx.length) delete wk.rmx; }   // removed before that session → already trained without it
   wk.exercises.forEach(ex => {
-    const le = (last.entries || []).find(x => x.code === ex.code); if (!le) return;
+    const k = exIdKey(ex); if (k === 'n:') return;   // same identity rule as the history (code, else name)
+    const le = (last.entries || []).find(x => exIdKey(x) === k); if (!le) return;
+    if (ex.pchg && ex.pchg <= lastT) clearObjChange(ex);   // this exercise was trained after its ⚙ edit → stale
+    if (ex.nchg && ex.nchg <= lastT) clearExNew(ex);       // …or after it was added
     if (ex.schg && ex.schg > lastT) return;   // sets added/removed since — the log's index mapping is stale
     clearExStructure(ex);
     ex.sets.forEach((s, i) => {
@@ -2024,21 +2056,21 @@ function renderMain() {
         <option value="cardio"${wk.type === 'cardio' && !wk.bike ? ' selected' : ''}>cardio</option>
         <option value="bike"${isBikeWk() ? ' selected' : ''} title="cardio on the exercise bike — adds the bike connection and a resistance level per interval">indoor bike</option>
       </select></div>
-    ${wk.type !== 'cardio' ? `<div class="field"><label>order</label>
-      <select onchange="wk.order=this.value;schedSave();renderMain()" title="how the sequence walks the sets">
+    ${wk.type !== 'cardio' ? `<div class="field"><label>order${objChgDot(wk, 'order', true)}</label>
+      <select onchange="setWkField('order',this.value);renderMain()" title="how the sequence walks the sets">
         <option value="circuit"${wk.order !== 'seq' ? ' selected' : ''}>alternate (rounds)</option>
         <option value="seq"${wk.order === 'seq' ? ' selected' : ''}>same exercise in a row</option>
       </select></div>` : ''}
-    <div class="field" style="width:7em"><label>between ${wk.type === 'cardio' ? 'segments' : 'exercises'} (s)</label>
-      <input type="number" value="${esc(wk.pauseSec)}" min="0" title="rest between ${wk.type === 'cardio' ? 'segments' : 'different exercises'} — and the default wherever no more specific rest is set" oninput="wk.pauseSec=parseInt(this.value)||0;schedSave()" onchange="renderMain()"></div>
-    <div class="field" style="width:7em"><label>${wk.type === 'cardio' ? 'inside segment (s)' : 'between sets (s)'}</label>
-      <input type="number" value="${wk.setPauseSec != null ? esc(wk.setPauseSec) : ''}" min="0" placeholder="${esc(wk.pauseSec)}" title="rest between ${wk.type === 'cardio' ? 'intervals INSIDE a segment' : 'sets of the SAME exercise'} — empty = same as between ${wk.type === 'cardio' ? 'segments' : 'exercises'}; ⚙ and the ↳ gaps override it" oninput="wk.setPauseSec=this.value===''?null:(parseInt(this.value)||0);schedSave()" onchange="renderMain()"></div>
-    <div class="field" style="width:5.5em"><label>prep (s)</label>
-      <input type="number" value="${esc(wk.prepSec ?? 120)}" min="0" title="mental preparation before the first exercise" oninput="wk.prepSec=parseInt(this.value)||0;schedSave()" onchange="renderMain()"></div>
-    ${isBikeWk() ? `<div class="field" style="width:5.5em"><label>rest L (1–${BIKE_MAX_LVL})</label>
+    <div class="field" style="width:7em"><label>between ${wk.type === 'cardio' ? 'segments' : 'exercises'} (s)${objChgDot(wk, 'pauseSec', true)}</label>
+      <input type="number" value="${esc(wk.pauseSec)}" min="0" title="rest between ${wk.type === 'cardio' ? 'segments' : 'different exercises'} — and the default wherever no more specific rest is set" oninput="setWkField('pauseSec',parseInt(this.value)||0)" onchange="renderMain()"></div>
+    <div class="field" style="width:7em"><label>${wk.type === 'cardio' ? 'inside segment (s)' : 'between sets (s)'}${objChgDot(wk, 'setPauseSec', true)}</label>
+      <input type="number" value="${wk.setPauseSec != null ? esc(wk.setPauseSec) : ''}" min="0" placeholder="${esc(wk.pauseSec)}" title="rest between ${wk.type === 'cardio' ? 'intervals INSIDE a segment' : 'sets of the SAME exercise'} — empty = same as between ${wk.type === 'cardio' ? 'segments' : 'exercises'}; ⚙ and the ↳ gaps override it" oninput="setWkField('setPauseSec',this.value===''?null:(parseInt(this.value)||0))" onchange="renderMain()"></div>
+    <div class="field" style="width:5.5em"><label>prep (s)${objChgDot(wk, 'prepSec', true)}</label>
+      <input type="number" value="${esc(wk.prepSec ?? 120)}" min="0" title="mental preparation before the first exercise" oninput="setWkField('prepSec',parseInt(this.value)||0)" onchange="renderMain()"></div>
+    ${isBikeWk() ? `<div class="field" style="width:5.5em"><label>rest L (1–${BIKE_MAX_LVL})${objChgDot(wk, 'restLvl', true)}</label>
       <input type="text" inputmode="numeric" value="${wk.restLvl != null ? esc(wk.restLvl) : ''}" placeholder="–" title="exercise-bike resistance during rests, the L↔R switch and prep (1–${BIKE_MAX_LVL}) — empty = leave it as is" onchange="setRestLvl(this.value)"></div>` : ''}
-    ${(wk.exercises || []).some(ex => ex.side) ? `<div class="field" style="width:5.5em"><label>L↔R (s)</label>
-      <input type="number" value="${esc(wk.sidePauseSec ?? 0)}" min="0" title="pause between the left and right side of L/R exercises (0 = switch immediately)" oninput="wk.sidePauseSec=parseInt(this.value)||0;schedSave()" onchange="renderMain()"></div>` : ''}
+    ${(wk.exercises || []).some(ex => ex.side) ? `<div class="field" style="width:5.5em"><label>L↔R (s)${objChgDot(wk, 'sidePauseSec', true)}</label>
+      <input type="number" value="${esc(wk.sidePauseSec ?? 0)}" min="0" title="pause between the left and right side of L/R exercises (0 = switch immediately)" oninput="setWkField('sidePauseSec',parseInt(this.value)||0)" onchange="renderMain()"></div>` : ''}
     <div class="field" style="width:5.5em"><label>±step (s)</label>
       <input type="number" value="${esc(wk.adjSec ?? 30)}" min="5" title="how much the −/+ buttons adjust the running countdown" onchange="wk.adjSec=parseInt(this.value)||30;schedSave();renderMain()"></div>
     <div class="field" style="width:5.5em"><label>×/week</label>
@@ -2130,7 +2162,7 @@ function restGapEditHtml(ei, si, sameEx, what) {
   const ex = wk.exercises[ei], s = (ex.sets || [])[si]; if (!s) return '';
   if (plannedRestSec(ex, s, sameEx) <= 0 && s.restSec == null) return '';
   what = what || (wk.type === 'cardio' ? 'interval' : sameEx ? 'set' : 'exercise');
-  return `<div class="rest-gap">↳ rest <input class="rest-gap-in" type="text" inputmode="numeric" value="${s.restSec != null ? mmss(s.restSec) : ''}" placeholder="${mmss(plannedRestSec(ex, null, sameEx))}" onchange="setSetRest(${ei},${si},this.value)" title="rest after this ${what} — m:ss (1.15 works too) or seconds, empty = default"></div>`;
+  return `<div class="rest-gap">↳ rest <input class="rest-gap-in${s.pt != null ? ' chg' : ''}" type="text" inputmode="numeric" value="${s.restSec != null ? mmss(s.restSec) : ''}" placeholder="${mmss(plannedRestSec(ex, null, sameEx))}" onchange="setSetRest(${ei},${si},this.value)" title="rest after this ${what} — m:ss (1.15 works too) or seconds, empty = default"></div>`;
 }
 // editable gap AFTER the whole block of exercise ei (its last step's override)
 function restGapAfterExHtml(ei, sameEx, what) {
@@ -2182,13 +2214,13 @@ function wxItemHtml(ex, ei, si) {
   const grip = `<span class="grip" title="drag to reorder the exercise">⠿</span>`;
   const head = si === 0
     ? `<div class="ex-head">
-        ${grip}<input class="ex-code" value="${esc(ex.code)}" oninput="wk.exercises[${ei}].code=this.value;schedSave();syncExLabels(${ei})" placeholder="CODE" title="exercise code">
+        ${grip}<input class="ex-code" value="${esc(ex.code)}" onfocus="exRenStart(${ei})" onchange="exRenCheck(${ei})" oninput="wk.exercises[${ei}].code=this.value;schedSave();syncExLabels(${ei})" placeholder="CODE" title="exercise code">
         ${exFlags(ex)}
         <span class="hd-sp"></span>
         ${exScoreBtnHtml(ex, ei)}
         <button class="btn-add" onclick="openExSettings(${ei})" title="exercise settings — order, L/R, linked sets, pauses, remove…">⚙</button>
       </div>
-      <input class="ex-name-sub" value="${esc(ex.name)}" oninput="wk.exercises[${ei}].name=this.value;schedSave();syncExLabels(${ei})" placeholder="exercise name">
+      <input class="ex-name-sub" value="${esc(ex.name)}" onfocus="exRenStart(${ei})" onchange="exRenCheck(${ei})" oninput="wk.exercises[${ei}].name=this.value;schedSave();syncExLabels(${ei})" placeholder="exercise name">
       <textarea class="ex-note-in" rows="1" oninput="autoResizeTA(this);wk.exercises[${ei}].note=this.value;schedSave();syncExLabels(${ei})" placeholder="technique cues (optional)">${esc(ex.note || '')}</textarea>`
     : `<div class="ex-head">${grip}<span class="wx-code">${esc(ex.code)}</span><span class="hd-sp"></span>${exScoreBtnHtml(ex, ei)}</div>
       <div class="wx-name">${esc(ex.name)}</div>`
@@ -2211,14 +2243,14 @@ function seqBlockHtml(ex, ei) {
     <div class="ex-head">
       <button class="rnd-tgl" onclick="toggleSegment(${ei})" title="${coll ? 'expand' : 'collapse'} exercise">${coll ? '▸' : '▾'}</button>
       <span class="grip" title="drag to reorder the exercise">⠿</span>
-      <input class="ex-code" value="${esc(ex.code)}" oninput="wk.exercises[${ei}].code=this.value;schedSave()" placeholder="CODE" title="exercise code">
+      <input class="ex-code" value="${esc(ex.code)}" onfocus="exRenStart(${ei})" onchange="exRenCheck(${ei})" oninput="wk.exercises[${ei}].code=this.value;schedSave()" placeholder="CODE" title="exercise code">
       ${exFlags(ex)}
       <span class="hd-sp"></span>
       ${exScoreBtnHtml(ex, ei)}
       ${coll ? `<span class="set-rep" title="completed / total sets">${doneN}/${(ex.sets || []).length}</span>` : `<button class="btn-add" onclick="addSet(${ei})" title="add set">+</button>`}
       <button class="btn-add" onclick="openExSettings(${ei})" title="exercise settings — order, L/R, linked sets, pauses, remove…">⚙</button>
     </div>
-    <input class="ex-name-sub" value="${esc(ex.name)}" oninput="wk.exercises[${ei}].name=this.value;schedSave()" placeholder="exercise name">
+    <input class="ex-name-sub" value="${esc(ex.name)}" onfocus="exRenStart(${ei})" onchange="exRenCheck(${ei})" oninput="wk.exercises[${ei}].name=this.value;schedSave()" placeholder="exercise name">
     ${coll ? '' : `<textarea class="ex-note-in" rows="1" oninput="autoResizeTA(this);wk.exercises[${ei}].note=this.value;schedSave()" placeholder="technique cues (optional)">${esc(ex.note || '')}</textarea>
     <div class="ex-sets">${rows}</div>`}
   </div>`;
@@ -2240,13 +2272,13 @@ function exBlockHtml(ex, ei) {
     <div class="ex-head">
       <button class="rnd-tgl" onclick="toggleSegment(${ei})" title="${coll ? 'expand' : 'collapse'} segment">${coll ? '▸' : '▾'}</button>
       <span class="grip" title="drag to reorder the segment">⠿</span>
-      <input class="ex-code" value="${esc(ex.code)}" oninput="wk.exercises[${ei}].code=this.value;schedSave()" placeholder="CODE" title="segment code">
+      <input class="ex-code" value="${esc(ex.code)}" onfocus="exRenStart(${ei})" onchange="exRenCheck(${ei})" oninput="wk.exercises[${ei}].code=this.value;schedSave()" placeholder="CODE" title="segment code">
       ${exFlags(ex)}
       <span class="hd-sp"></span>
       ${coll ? `<span class="set-rep" title="completed / total interval repetitions">${doneN}/${total}</span>` : `<button class="btn-add" onclick="addSet(${ei})" title="add interval">+</button>`}
       <button class="btn-add" onclick="openExSettings(${ei})" title="segment settings — order, repeats, pauses, remove…">⚙</button>
     </div>
-    <input class="ex-name-sub" value="${esc(ex.name)}" oninput="wk.exercises[${ei}].name=this.value;schedSave()" placeholder="segment name">
+    <input class="ex-name-sub" value="${esc(ex.name)}" onfocus="exRenStart(${ei})" onchange="exRenCheck(${ei})" oninput="wk.exercises[${ei}].name=this.value;schedSave()" placeholder="segment name">
     ${coll ? '' : `<textarea class="ex-note-in" rows="1" oninput="autoResizeTA(this);wk.exercises[${ei}].note=this.value;schedSave()" placeholder="technique cues (optional)">${esc(ex.note || '')}</textarea>
     <textarea class="ex-snote-in" rows="1" oninput="autoResizeTA(this);wk.exercises[${ei}].snote=this.value;schedSave()" placeholder="note for this workout → log">${esc(ex.snote || '')}</textarea>
     <div class="ex-sets">${setRows}</div>`}
@@ -2334,12 +2366,17 @@ function setDurInput(ei, si, inp) {
 }
 // ── PLANNED CHANGES (an edit that has not been trained yet) ─────────────────
 // A hand-typed weight/reps/time carries s.chg (when) + s.pw/s.pr/s.pd (the value before it);
-// cardio adds the bike level (pl) and the heart-rate / cadence band (ph / pc = [lo, hi]).
+// cardio adds the bike level (pl) and the heart-rate / cadence band (ph / pc = [lo, hi]);
+// pt = the step's own rest (the ↳ gap after it).
 // Two reasons: prefillFromLast must NOT overwrite such a set with an older logged
 // session (that silently threw the plan away), and the strip above the workout
 // lists them so a change made days ago is not forgotten — a note for the next session.
 // Cleared when the set is logged as done, or when a session logged AFTER the edit prefills over it.
-const CHG_KEY = { weight: 'pw', reps: 'pr', durSec: 'pd', lvl: 'pl', hr: 'ph', rpm: 'pc' };
+// Settings that live on the exercise (⚙ rests, L/R, segment repeats) or on the workout
+// (rests, prep, rest level, order) use the same idea one level up: o.pchg (when) +
+// o.prv = {field: value before the first untrained edit} — see stampObjChange. The exercise's
+// mark clears once that exercise is trained, the workout's at every finish.
+const CHG_KEY = { weight: 'pw', reps: 'pr', durSec: 'pd', lvl: 'pl', hr: 'ph', rpm: 'pc', restSec: 'pt' };
 const CHG_MARKS = Object.values(CHG_KEY);
 const PREFILL_MARKS = ['pw', 'pr', 'pd'];   // the fields prefillFromLast writes — only these block it
 function stampSetChange(s, field, oldVal, newVal) {
@@ -2358,6 +2395,75 @@ function stampExStructure(ex, prevN) {
   if (+ex.psn === (ex.sets || []).length) clearExStructure(ex); else ex.schg = Date.now();
 }
 function clearExStructure(ex) { delete ex.schg; delete ex.psn; }
+// exercise / workout settings: keep the ORIGINAL value across repeated edits, drop the field
+// when it is edited back, drop the whole mark when no field is left
+function stampObjChange(o, field, oldVal, newVal) {
+  const str = v => String(v ?? '');
+  if (str(oldVal) === str(newVal)) return;
+  if (!o.prv || typeof o.prv !== 'object') o.prv = {};
+  if (!Object.prototype.hasOwnProperty.call(o.prv, field)) o.prv[field] = oldVal ?? null;
+  if (str(o.prv[field]) === str(newVal)) delete o.prv[field];
+  if (Object.keys(o.prv).length) o.pchg = Date.now(); else clearObjChange(o);
+}
+function clearObjChange(o) { if (o) { delete o.pchg; delete o.prv; } }
+// an exercise added (or turned into a new one by a rename) that has not been trained yet
+function clearExNew(ex) { delete ex.nchg; delete ex.nfrom; }
+const exLabelOf = ex => (ex.code || '').trim() || (ex.name || '').trim() || (wk.type === 'cardio' ? 'segment' : 'exercise');
+const exFullLabel = x => [x.code, x.name].map(v => String(v || '').trim()).filter(Boolean).join(' ');
+// a removed exercise stays listed until the next session — unless it never got trained (added, then dropped)
+function markExRemoved(ex) {
+  const l = ex.nchg ? (ex.nfrom || '') : exFullLabel(ex);
+  if (!l) return;
+  if (!Array.isArray(wk.rmx)) wk.rmx = [];
+  wk.rmx.push({l, t: Date.now()});
+}
+function objChgHas(o, field) { return !!(o && o.pchg && o.prv && typeof o.prv === 'object' && Object.prototype.hasOwnProperty.call(o.prv, field)); }
+// how a rest reads in the strip — empty = the inherited default
+const chgRest = v => v === '' || v == null ? 'default' : mmss(+v);
+// "what → now" per field; labels follow the field captions in the setup row / ⚙ modal
+function objChgParts(o, isWk, only) {
+  if (!o || !o.pchg || !o.prv || typeof o.prv !== 'object') return [];
+  const cardio = wk.type === 'cardio';
+  const onOff = v => v ? 'on' : 'off';
+  const ord = v => v === 'seq' ? 'in a row' : 'alternate';
+  const lv = v => v === '' || v == null ? 'L–' : 'L' + v;
+  const F = isWk ? {
+    pauseSec: ['between ' + (cardio ? 'segments' : 'exercises'), chgRest],
+    setPauseSec: [cardio ? 'inside segment' : 'between sets', chgRest],
+    prepSec: ['prep', chgRest],
+    sidePauseSec: ['L↔R', chgRest],
+    restLvl: ['rest', lv],
+    order: ['order', ord],
+  } : {
+    innerPauseSec: ['rest ' + (cardio ? 'inside' : 'between sets'), chgRest],
+    pauseSec: ['rest after', chgRest],
+    sidePauseSec: ['L↔R', chgRest],
+    side: ['L/R', onOff],
+    repeat: ['repeats', v => '×' + Math.max(1, parseInt(v) || 1)],
+  };
+  const parts = Object.keys(F).filter(f => (!only || f === only) && objChgHas(o, f))
+    .map(f => F[f][0] + ' ' + F[f][1](o.prv[f]) + ' → ' + F[f][1](f === 'repeat' ? exRepeat(o) : o[f]));
+  // exercise sequence (drag / ↑↓): compared only over the exercises present before AND now —
+  // an added / removed one has its own row and must not keep a moved-back order marked
+  if (isWk && (!only || only === 'xord')) {
+    const xo = exOrderChange(o);
+    if (xo) parts.push((cardio ? 'segment' : 'exercise') + ' order ' + xo.was.join(', ') + ' → ' + xo.now.join(', '));
+  }
+  return parts;
+}
+// the trained exercises in their current order (an added one is new as a whole — placing it is no reorder)
+const exSeqLabels = exs => (exs || []).filter(ex => !ex.nchg).map(exLabelOf);
+function exOrderChange(w) {
+  if (!objChgHas(w, 'xord') || !Array.isArray(w.prv.xord)) return null;
+  const cur = exSeqLabels(w.exercises), was = w.prv.xord.map(String);
+  const a = was.filter(l => cur.includes(l)), b = cur.filter(l => was.includes(l));
+  return a.join('\n') === b.join('\n') ? null : {was: a, now: b};
+}
+// the • next to a setup / ⚙ field label whose value is a planned change
+function objChgDot(o, field, isWk) {
+  const p = objChgParts(o, isWk, field);
+  return p.length ? `<span class="set-chg" title="planned change (${esc(chgAgo(o.pchg))}), not trained yet: ${esc(p[0])}">•</span>` : '';
+}
 function setChgLabel(s) {
   const p = [];
   const was = v => v === '' || v == null ? '–' : v;
@@ -2370,6 +2476,7 @@ function setChgLabel(s) {
   if (s.pl != null) p.push(lv(s.pl) + ' → ' + lv(s.lvl));
   if (s.ph != null) p.push('❤ ' + band(s.ph) + ' → ' + band([s.hrLo, s.hrHi]));
   if (s.pc != null) p.push(band(s.pc) + ' → ' + band([s.rpmLo, s.rpmHi]) + ' rpm');
+  if (s.pt != null) p.push('rest ' + chgRest(s.pt) + ' → ' + chgRest(s.restSec));
   return p.join(' · ');
 }
 function chgAgo(t) {
@@ -2385,18 +2492,36 @@ function setChgHtml(s) {
 // one line per exercise (linked rounds carry the same change → they collapse into one)
 function pendingStripHtml() {
   const rows = [];
-  const exLabel = ex => (ex.code || '').trim() || (ex.name || '').trim() || 'exercise';
-  // structure first — "+ add round" hits every exercise at once, so an identical change
+  const cardio = wk.type === 'cardio';
+  const byAgo = (list, t, label) => { const k = chgAgo(t); list.set(k, [...(list.get(k) || []), label]); };
+  // the workout's own rests / prep / order / exercise sequence first — they apply everywhere
+  const wp = objChgParts(wk, true);
+  if (wp.length) rows.push('workout · ' + wp.join(' · ') + ' · ' + chgAgo(wk.pchg));
+  // exercises removed / added / turned into a new one — an added exercise is new as a whole,
+  // so its own value / rest / set-count changes are not listed separately
+  const removed = new Map(), added = new Map();
+  (Array.isArray(wk.rmx) ? wk.rmx : []).forEach(r => { if (r && typeof r === 'object') byAgo(removed, r.t, String(r.l ?? '')); });
+  removed.forEach((ls, k) => rows.push('removed · ' + ls.join(', ') + ' · ' + k));
+  (wk.exercises || []).forEach(ex => {
+    if (!ex.nchg) return;
+    if (ex.nfrom) rows.push(exLabelOf(ex) + ' · new ' + (cardio ? 'segment' : 'exercise') + ' (was ' + ex.nfrom + ') · ' + chgAgo(ex.nchg));
+    else byAgo(added, ex.nchg, exLabelOf(ex));
+  });
+  added.forEach((ls, k) => rows.push('added · ' + ls.join(', ') + ' · ' + k));
+  const olds = (wk.exercises || []).filter(ex => !ex.nchg);
+  // structure next — "+ add round" hits every exercise at once, so an identical change
   // across all of them collapses into a single row
   const struct = [];
-  (wk.exercises || []).forEach(ex => {
+  olds.forEach(ex => {
     if (!ex.schg) return;
-    struct.push({ex, t: (ex.psn ?? '?') + ' → ' + (ex.sets || []).length + (wk.type === 'cardio' ? ' intervals' : ' sets') + ' · ' + chgAgo(ex.schg)});
+    struct.push({ex, t: (ex.psn ?? '?') + ' → ' + (ex.sets || []).length + (cardio ? ' intervals' : ' sets') + ' · ' + chgAgo(ex.schg)});
   });
-  if (struct.length > 1 && struct.length === (wk.exercises || []).length && new Set(struct.map(r => r.t)).size === 1)
+  if (struct.length > 1 && struct.length === olds.length && new Set(struct.map(r => r.t)).size === 1)
     rows.push('all · ' + struct[0].t);
-  else struct.forEach(r => rows.push(exLabel(r.ex) + ' · ' + r.t));
-  (wk.exercises || []).forEach(ex => {
+  else struct.forEach(r => rows.push(exLabelOf(r.ex) + ' · ' + r.t));
+  olds.forEach(ex => {
+    const xp = objChgParts(ex, false);   // ⚙ rests / L/R / repeats
+    if (xp.length) rows.push(exLabelOf(ex) + ' · ' + xp.join(' · ') + ' · ' + chgAgo(ex.pchg));
     const groups = new Map();   // change label → set numbers carrying it
     (ex.sets || []).forEach((s, si) => {
       if (!s.chg) return;
@@ -2404,11 +2529,12 @@ function pendingStripHtml() {
       if (!groups.has(t)) groups.set(t, []);
       groups.get(t).push(si + 1);
     });
-    groups.forEach((nums, t) => rows.push(exLabel(ex)
-      + (nums.length === (ex.sets || []).length ? '' : ' (' + (wk.type === 'cardio' ? 'int ' : 'set ') + nums.join(',') + ')') + ' · ' + t));
+    groups.forEach((nums, t) => rows.push(exLabelOf(ex)
+      + (nums.length === (ex.sets || []).length ? '' : ' (' + (cardio ? 'int ' : 'set ') + nums.join(',') + ')') + ' · ' + t));
   });
   if (!rows.length) return '';
-  return `<div class="wk-chg" title="reps / weight / time${wk.type === 'cardio' ? ' / level / heart-rate &amp; cadence band' : ''} you changed but have not trained yet — they survive reloading the template and clear themselves once you log the ${wk.type === 'cardio' ? 'interval' : 'set'} as done">
+  const unit = cardio ? 'interval' : 'set', grp = cardio ? 'segment' : 'exercise';
+  return `<div class="wk-chg" title="changes not trained yet (${cardio ? 'time / level / heart-rate &amp; cadence band / intervals / repeats' : 'reps / weight / time / sets / L/R / order'} / rests / ${grp}s added, removed, moved or renamed as new) — they survive reloading the template and clear themselves once trained: a ${unit} when it is logged as done, the ${grp} settings and an added ${grp} when that ${grp} is, the workout settings and removed ${grp}s at the next finish">
     <span class="wk-chg-t">planned</span>
     ${rows.map(r => `<span class="wk-chg-i">${esc(r)}</span>`).join('')}
     <button class="btn-sm" onclick="clearPendingChanges()" title="clear the marks — the values themselves stay">✓ noted</button>
@@ -2416,7 +2542,8 @@ function pendingStripHtml() {
 }
 function clearPendingChanges() {
   pushUndo();
-  (wk.exercises || []).forEach(ex => { clearExStructure(ex); (ex.sets || []).forEach(clearSetChange); });
+  clearObjChange(wk); delete wk.rmx;
+  (wk.exercises || []).forEach(ex => { clearExStructure(ex); clearObjChange(ex); clearExNew(ex); (ex.sets || []).forEach(clearSetChange); });
   schedSave(); renderMain();
 }
 // write reps/weight into a set; linked exercises (default) mirror the value into every round
@@ -2437,13 +2564,20 @@ function toggleExLink(ei) {
   if (ex.linked === false) {
     ex.linked = true;
     const s0 = ex.sets[0];
-    if (s0) ex.sets.forEach(s => { s.reps = s0.reps; s.weight = s0.weight; s.durSec = s0.durSec; });
+    // the copied values are planned changes like typed ones (a round that had other numbers
+    // gets round 1's) — and the ⚖ combo goes along with the weight it describes
+    if (s0) ex.sets.forEach(s => {
+      if (s === s0) return;
+      ['reps', 'weight', 'durSec'].forEach(f => { stampSetChange(s, f, s[f], s0[f]); s[f] = s0[f]; });
+      if (s0.eq) s.eq = JSON.parse(JSON.stringify(s0.eq)); else delete s.eq;
+    });
   } else ex.linked = false;
   schedSave(); renderMain();
 }
 function toggleExSide(ei) {
   const ex = wk.exercises[ei]; if (!ex) return;
   pushUndo();
+  stampObjChange(ex, 'side', !!ex.side, !ex.side);
   ex.side = !ex.side;
   schedSave(); renderMain();
 }
@@ -2453,15 +2587,23 @@ function toggleExSide(ei) {
 function setSetRest(ei, si, val) {
   const ex = wk.exercises[ei]; if (!ex || !ex.sets[si]) return;
   const v = String(val).trim() === '' ? null : parseDur(val);
-  ex.sets[si].restSec = v;
-  if (ex.linked !== false && wk.type !== 'cardio' && wk.order !== 'seq') ex.sets.forEach(s => { s.restSec = v; });
+  const targets = (ex.linked !== false && wk.type !== 'cardio' && wk.order !== 'seq') ? ex.sets : [ex.sets[si]];
+  targets.forEach(s => { stampSetChange(s, 'restSec', s.restSec, v); s.restSec = v; });   // a planned change → "planned" strip until trained
   schedSave(); renderMain();
 }
 // per-exercise pause overrides (empty = inherit the workout-level value)
 function setExPause(ei, field, val) {
   const ex = wk.exercises[ei]; if (!ex) return;
-  ex[field] = String(val).trim() === '' ? null : Math.max(0, parseInt(val) || 0);
+  const v = String(val).trim() === '' ? null : Math.max(0, parseInt(val) || 0);
+  stampObjChange(ex, field, ex[field], v);
+  ex[field] = v;
   schedSave(); renderMain();
+}
+// workout-level rests / prep / order typed into the setup row — planned changes like the per-set values
+function setWkField(field, v) {
+  stampObjChange(wk, field, field === 'order' ? (wk.order === 'seq' ? 'seq' : 'circuit') : wk[field], v);
+  wk[field] = v;
+  schedSave();
 }
 // compact header badges for non-default exercise settings (details live in the ⚙ modal)
 function exFlags(ex) {
@@ -2545,15 +2687,168 @@ function exHistSig(e) {
   return (e.rep > 1 ? '×' + e.rep + ' ' : '') + reps + (w ? ' @ ' + w : '') + (durs ? ' · ' + durs : '') + (e.side ? ' · L/R' : '');
 }
 function exHistoryFor(ex) {
-  const code = (ex.code || '').trim().toLowerCase(), name = (ex.name || '').trim().toLowerCase();
+  const code = exNorm(ex.code), name = exNorm(ex.name);
   if (!code && !name) return [];
   const out = [];
   archive.forEach(a => (a.entries || []).forEach(e => {
-    if (!(e.sets || []).length) return;
-    const ec = (e.code || '').trim().toLowerCase(), en = (e.name || '').trim().toLowerCase();
-    if (code ? ec === code : (!ec && en === name)) out.push({t: a.date || a.id, e});
+    if ((e.sets || []).length && exIdMatch(e, code, name)) out.push({t: a.date || a.id, e});
   }));
   return out.sort((a, b) => b.t - a.t);
+}
+// exercise identity: the code (case and spaces aside), an uncoded exercise goes by its name
+const exNorm = v => String(v || '').trim().toLowerCase();
+function exIdMatch(x, code, name) {   // code / name already exNorm-ed
+  const ec = exNorm(x.code);
+  return code ? ec === code : (!!name && !ec && exNorm(x.name) === name);
+}
+const exIdKey = x => exNorm(x.code) ? 'c:' + exNorm(x.code) : 'n:' + exNorm(x.name);
+
+// ── RENAMED EXERCISE — only a better name, or a new exercise? ──────────────────
+// The code is the identity everywhere (log history, ratings, stats, prefill). Editing it
+// silently either splits one exercise's history in two (a refined code) or glues a
+// different movement onto the old history (same code, new exercise). So when an exercise
+// that HAS a logged history gets another code / name, ask:
+//   same → the history continues: if the identity itself changed, the log entries and the
+//          other workouts with the old one take the new code (workouts the name too) — mt-stamped, so it syncs
+//   new  → its own history and ratings from now on (an identity still equal to the old one
+//          needs a new code), listed under planned changes as "new (was …)"; the old log stays
+//   ↩    → the edit is undone
+// An exercise not trained yet (nchg) is still being named — no question.
+const exRenOrig = new WeakMap();   // exercise → {code, name} when its code / name field got focus
+let exRenCtx = null;               // {ex, old: {code, name}, step: 'ask' | 'code'}
+// every focus takes a fresh baseline: tabbing code → name, the code's change already ran
+function exRenStart(ei) {
+  const ex = wk.exercises[ei];
+  if (ex) exRenOrig.set(ex, {code: ex.code || '', name: ex.name || ''});
+}
+function exRenCheck(ei) {
+  const ex = wk.exercises[ei]; if (!ex) return;
+  const old = exRenOrig.get(ex); exRenOrig.delete(ex);
+  if (!old || ex.nchg || exRenCtx) return;
+  if (old.code.trim() === (ex.code || '').trim() && old.name.trim() === (ex.name || '').trim()) return;
+  if (!exHistoryFor(old).length) return;   // nothing logged under the old identity → nothing to keep apart
+  exRenCtx = {ex, old, step: 'ask'};
+  renderExRen();
+  el('exRenModal').classList.add('open');
+}
+// another code (case too — the stats compare codes exactly) or, uncoded, another name
+function exRenIdChanged(old, ex) {
+  const oc = old.code.trim(), nc = (ex.code || '').trim();
+  return oc !== nc || (!oc && exNorm(old.name) !== exNorm(ex.name));
+}
+// where the old identity lives besides this workout: logged sessions + the other workouts
+function exRenScope(old) {
+  const c = exNorm(old.code), n = exNorm(old.name);
+  return {c, n,
+    logs: archive.filter(a => (a.entries || []).some(e => exIdMatch(e, c, n))),
+    tpls: library.filter(t => String(t.id) !== String(activeLibId) && t.data && (t.data.exercises || []).some(x => exIdMatch(x, c, n)))};
+}
+function renderExRen() {
+  const c = exRenCtx, box = el('exRenBox'); if (!c || !box) return;
+  const what = wk.type === 'cardio' ? 'segment' : 'exercise';
+  const oldL = exFullLabel(c.old), newL = exFullLabel(c.ex) || '(no name)';
+  if (c.step === 'code') {
+    box.innerHTML = `<h2>New ${what} — its code</h2>
+      <p>The code ties ${what === 'segment' ? 'a segment' : 'an exercise'} to its log, ratings and trends, so the new one needs its own — <b>${esc(oldL)}</b> keeps the old history.</p>
+      <div class="jb-field"><label>code of the new ${what}</label>
+        <input id="exRenCode" type="text" spellcheck="false" autocomplete="off" placeholder="e.g. ${esc((c.old.code.trim() || 'NEW') + '2')}" oninput="exRenCodeHint()" onkeydown="if(event.key==='Enter')exRenNewCode()"></div>
+      <p id="exRenHint"></p>
+      <div class="modal-row">
+        <button class="modal-btn" onclick="exRenStep('ask')">← back</button>
+        <button class="modal-btn primary" onclick="exRenNewCode()">start as new</button>
+      </div>`;
+    setTimeout(() => { const i = el('exRenCode'); if (i) i.focus(); }, 30);
+    return;
+  }
+  const n = exHistoryFor(c.old).length;
+  const sc = exRenIdChanged(c.old, c.ex) ? exRenScope(c.old) : null;
+  const plural = (k, w) => k + ' ' + w + (k > 1 ? 's' : '');
+  const spread = sc && (sc.logs.length || sc.tpls.length)
+    ? ' — the new ' + ((c.ex.code || '').trim() ? 'code' : 'name') + ' goes into '
+      + [sc.logs.length ? plural(sc.logs.length, 'logged session') : '',
+         sc.tpls.length ? plural(sc.tpls.length, 'other workout') + ' (' + sc.tpls.map(t => t.name || 'workout').join(', ') + ')' : ''].filter(Boolean).join(' and ') + ' too'
+    : '';
+  const clash = exIdKey(c.old) !== exIdKey(c.ex) ? exHistoryFor(c.ex).length : 0;
+  const needCode = exIdKey(c.old) === exIdKey(c.ex);
+  box.innerHTML = `<h2>Renamed ${what}</h2>
+    <p class="ren-names">${esc(oldL)} → ${esc(newL)}</p>
+    <p>${esc(oldL)} has ${plural(n, 'logged session')}. Did you only make the name more precise, or is it a different ${what} now?</p>
+    <button class="ren-opt" onclick="exRenDecide('same')"><b>same ${what}, better name</b> — its history, ratings and trends continue${esc(spread)}</button>
+    <button class="ren-opt" onclick="exRenDecide('new')"><b>new ${what}</b> — its own history and ratings from now on, listed under planned changes; the log of ${esc(oldL)} stays as it is${needCode ? ' (it gets its own code next)' : ''}</button>
+    ${clash ? `<p>⚠ ${esc(newL)} already has ${plural(clash, 'logged session')} of its own — “same” merges the two histories, “new” continues that one.</p>` : ''}
+    <div class="modal-row"><button class="modal-btn" onclick="exRenDecide('revert')">↩ undo the rename</button></div>`;
+}
+function exRenStep(step) { if (exRenCtx) { exRenCtx.step = step; renderExRen(); } }
+function exRenClose() {
+  el('exRenModal').classList.remove('open');
+  if (exRenCtx) exRenOrig.delete(exRenCtx.ex);
+  exRenCtx = null;
+}
+function exRenDecide(kind) {
+  const c = exRenCtx; if (!c) return;
+  const ex = c.ex, what = wk.type === 'cardio' ? 'segment' : 'exercise';
+  if (kind === 'new') {
+    if (exIdKey(c.old) === exIdKey(ex)) exRenStep('code');   // same identity → it needs another code first
+    else exRenApplyNew(null);
+    return;
+  }
+  if (kind === 'revert') {
+    pushUndo();
+    ex.code = c.old.code; ex.name = c.old.name;
+    exRenClose(); schedSave(); renderMain();
+    showSave('↩ rename undone');
+    return;
+  }
+  // same exercise: carry the old identity over to the new one wherever it is stored
+  let msg = '✓ same ' + what + ' — its history continues';
+  if (exRenIdChanged(c.old, ex)) {
+    const sc = exRenScope(c.old);
+    const code = (ex.code || '').trim(), name = (ex.name || '').trim(), now = Date.now();
+    sc.logs.forEach(a => {
+      (a.entries || []).forEach(e => { if (exIdMatch(e, sc.c, sc.n)) { e.code = code; if (!code) e.name = name; } });
+      a.mt = now;   // edited log entry wins LWW → the rename reaches the other devices
+    });
+    sc.tpls.forEach(t => {
+      (t.data.exercises || []).forEach(x => { if (exIdMatch(x, sc.c, sc.n)) { x.code = code; x.name = name; } });
+      t.mt = now;
+    });
+    if (sc.logs.length) saveArchive();
+    if (sc.tpls.length) saveLibrary();
+    if (stCode && exNorm(stCode) === sc.c) stCode = code;   // the stats keep following it
+    const upd = [sc.logs.length ? sc.logs.length + ' log' : '', sc.tpls.length ? sc.tpls.length + ' workout' + (sc.tpls.length > 1 ? 's' : '') : ''].filter(Boolean);
+    if (upd.length) msg += ' (' + upd.join(' + ') + ' updated)';
+  }
+  if (objChgHas(wk, 'xord') && Array.isArray(wk.prv.xord))   // a moved exercise keeps showing as moved
+    wk.prv.xord = wk.prv.xord.map(l => l === exLabelOf(c.old) ? exLabelOf(ex) : l);
+  exRenClose(); schedSave(); renderMain(); renderLog(); renderLibrary();
+  showSave(msg);
+}
+// the new code typed in step 2: not empty, not the old identity; a code with a log of its own is allowed (with a warning)
+function exRenCodeHint() {
+  const c = exRenCtx, i = el('exRenCode'), h = el('exRenHint'); if (!c || !i || !h) return null;
+  const code = i.value.trim(), what = wk.type === 'cardio' ? 'segment' : 'exercise';
+  let msg = '', ok = null;
+  if (!code) msg = 'type a code';
+  else if (exIdKey({code}) === exIdKey(c.old)) msg = 'that is the old ' + what + '’s code — pick another one';
+  else {
+    ok = code;
+    const k = exHistoryFor({code}).length;
+    if (k) msg = '⚠ ' + code + ' already has ' + k + ' logged session' + (k > 1 ? 's' : '') + ' — the new ' + what + ' continues that history';
+  }
+  h.textContent = msg;
+  return ok;
+}
+function exRenNewCode() { const code = exRenCodeHint(); if (code != null) exRenApplyNew(code); }
+function exRenApplyNew(code) {
+  const c = exRenCtx; if (!c) return;
+  const ex = c.ex, what = wk.type === 'cardio' ? 'segment' : 'exercise';
+  pushUndo();
+  if (code != null) ex.code = code;
+  // marks about the old exercise mean nothing for the new one — it is listed as new as a whole
+  clearExStructure(ex); clearObjChange(ex); (ex.sets || []).forEach(clearSetChange);
+  ex.nchg = Date.now(); ex.nfrom = exFullLabel(c.old);
+  exRenClose(); schedSave(); renderMain();
+  showSave('✓ new ' + what + ' — its own history from now on');
 }
 const EXH_MAX_GROUPS = 6, EXH_MAX_ROWS = 5;
 let exHistOpen = false;
@@ -2726,16 +3021,16 @@ function renderExSettings() {
       <button class="modal-btn" onclick="exSetMove(1)">↓ move down</button>
     </div>
     ${cardio ? `
-    <div class="jb-field"><label>segment repeats (×)</label>
+    <div class="jb-field"><label>segment repeats (×)${objChgDot(ex, 'repeat')}</label>
       <input type="text" inputmode="numeric" value="${exRepeat(ex)}" onchange="setSegmentRepeat(${exSetEi},this.value);renderExSettings()" title="how many times the whole interval sequence runs back-to-back"></div>`
     : `
-    <label class="modal-item${ex.side ? ' sel' : ''}"><input type="checkbox" ${ex.side ? 'checked' : ''} onchange="toggleExSide(${exSetEi});renderExSettings()"><span>one side at a time (L/R) — the timer runs twice, left then right</span></label>
+    <label class="modal-item${ex.side ? ' sel' : ''}"><input type="checkbox" ${ex.side ? 'checked' : ''} onchange="toggleExSide(${exSetEi});renderExSettings()"><span>one side at a time (L/R) — the timer runs twice, left then right${objChgDot(ex, 'side')}</span></label>
     <label class="modal-item${ex.linked === false ? '' : ' sel'}"><input type="checkbox" ${ex.linked === false ? '' : 'checked'} onchange="toggleExLink(${exSetEi});renderExSettings()"><span>linked sets — reps / weight / time edits mirror into every set</span></label>`}
-    <div class="jb-field"><label>rest between ${cardio ? 'intervals inside this segment' : 'sets of this exercise'} (s) — empty = inherit</label>
+    <div class="jb-field"><label>rest between ${cardio ? 'intervals inside this segment' : 'sets of this exercise'} (s) — empty = inherit${objChgDot(ex, 'innerPauseSec')}</label>
       <input type="text" inputmode="numeric" value="${esc(ex.innerPauseSec != null ? ex.innerPauseSec : '')}" placeholder="${(() => { const v = ex.pauseSec != null ? ex.pauseSec : (wk.setPauseSec != null ? wk.setPauseSec : (wk.pauseSec ?? 0)); return esc(v); })()}" title="rest inserted between the ${cardio ? 'intervals of this segment (and between its repeats)' : 'sets of this exercise'} — the ↳ rest gap under a row can still override it per ${cardio ? 'interval' : 'set'}" onchange="setExPause(${exSetEi},'innerPauseSec',this.value);renderExSettings()"></div>
-    <div class="jb-field"><label>rest after this ${cardio ? 'segment' : 'exercise'} (s) — empty = workout default</label>
+    <div class="jb-field"><label>rest after this ${cardio ? 'segment' : 'exercise'} (s) — empty = workout default${objChgDot(ex, 'pauseSec')}</label>
       <input type="text" inputmode="numeric" value="${esc(ex.pauseSec != null ? ex.pauseSec : '')}" placeholder="${esc(wk.pauseSec ?? '')}" title="rest before the next ${cardio ? 'segment' : 'exercise'}; without the 'between' value above it also applies inside" onchange="setExPause(${exSetEi},'pauseSec',this.value);renderExSettings()"></div>
-    ${ex.side ? `<div class="jb-field"><label>L↔R switch pause (s) — empty = workout default</label>
+    ${ex.side ? `<div class="jb-field"><label>L↔R switch pause (s) — empty = workout default${objChgDot(ex, 'sidePauseSec')}</label>
       <input type="text" inputmode="numeric" value="${esc(ex.sidePauseSec != null ? ex.sidePauseSec : '')}" placeholder="${esc(wk.sidePauseSec ?? 0)}" onchange="setExPause(${exSetEi},'sidePauseSec',this.value);renderExSettings()"></div>` : ''}
     <div class="jb-field"><label>music during this ${cardio ? 'segment' : 'exercise'}</label>
       <select onchange="setExMusic(${exSetEi},this.value)" title="file that plays during the work phases of this ${cardio ? 'segment' : 'exercise'} — rest-kind intervals keep the rest track">${exMusicOptions(ex)}</select></div>
@@ -2751,8 +3046,13 @@ function moveExercise(from, to) {
   if (dest === from) { renderMain(); return; }
   pushUndo();
   const curEx = (wk.run && wk.run.ei != null) ? exs[wk.run.ei] : null;
+  const before = exSeqLabels(exs);
   const [ex] = exs.splice(from, 1);
   exs.splice(dest, 0, ex);
+  // a new sequence is a planned change: keep the ORIGINAL one, drop the mark once it is back
+  if (!objChgHas(wk, 'xord')) stampObjChange(wk, 'xord', before, exSeqLabels(exs));
+  else if (exOrderChange(wk)) wk.pchg = Date.now();
+  else { delete wk.prv.xord; if (Object.keys(wk.prv).length) wk.pchg = Date.now(); else clearObjChange(wk); }
   if (curEx) wk.run.ei = exs.indexOf(curEx);   // the running step follows its exercise
   schedSave(); renderMain();
 }
@@ -3328,7 +3628,7 @@ function addExercise() {
   // strength: a new exercise joins every existing round; cardio: starts with one interval
   const n = (wk.type !== 'cardio' && wk.exercises.length)
     ? Math.max(1, ...wk.exercises.map(ex => (ex.sets || []).length)) : 1;
-  wk.exercises.push({code:'', name:'', note:'', snote:'', linked: true, side: false, repeat: 1, pauseSec: null, innerPauseSec: null, sidePauseSec: null, sets: Array.from({length: n}, () => ({reps:'', weight:'', durSec:null, done:false, snote:'', iname:'', cue:'', restSec:null, lvl:null}))});
+  wk.exercises.push({code:'', name:'', note:'', snote:'', linked: true, side: false, repeat: 1, pauseSec: null, innerPauseSec: null, sidePauseSec: null, nchg: Date.now(), sets: Array.from({length: n}, () => ({reps:'', weight:'', durSec:null, done:false, snote:'', iname:'', cue:'', restSec:null, lvl:null}))});
   schedSave(); renderMain();
 }
 function addRound() {
@@ -3345,6 +3645,7 @@ async function removeRound(si) {
   if (!await customConfirm('Remove round ' + (si + 1) + '?','remove')) return;
   pushUndo();
   wk.exercises.forEach(ex => { if (ex.sets.length > si) { const n = ex.sets.length; ex.sets.splice(si, 1); stampExStructure(ex, n); } });
+  wk.exercises.filter(ex => !ex.sets.length).forEach(markExRemoved);   // its only round went → the exercise is gone
   wk.exercises = wk.exercises.filter(ex => ex.sets.length);
   schedSave(); renderMain();
 }
@@ -3352,6 +3653,7 @@ async function removeExercise(ei) {
   const ex = wk.exercises[ei]; if (!ex) return;
   if ((ex.code || ex.name) && !await customConfirm('Remove exercise "' + (ex.code || ex.name) + '"?','remove')) return;
   pushUndo();
+  markExRemoved(ex);   // planned change until the next session
   wk.exercises.splice(ei, 1);
   schedSave(); renderMain();
 }
@@ -3369,6 +3671,7 @@ function setSegmentRepeat(ei, n) {
   n = Math.max(1, Math.min(99, parseInt(n) || 1));
   if (n === exRepeat(ex)) return;
   pushUndo();
+  stampObjChange(ex, 'repeat', exRepeat(ex), n);   // more / fewer passes = a planned change like a set count
   ex.repeat = n;
   ex.sets.forEach(s => setSetDn(ex, s, Math.min(setDn(s), n)));   // clamp progress to the new count
   schedSave(); renderMain();
@@ -4164,7 +4467,7 @@ function setSetLvl(ei, si, v) {
 function setRestLvl(v) {
   const n = bikeParseLvl(v);
   if ((wk.restLvl ?? null) === n) { renderMain(); return; }
-  pushUndo(); wk.restLvl = n; schedSave(); renderMain();
+  pushUndo(); stampObjChange(wk, 'restLvl', wk.restLvl ?? null, n); wk.restLvl = n; schedSave(); renderMain();   // a planned change → "planned" strip until trained
 }
 function bikeWantLvl() {
   const r = wk.run;
@@ -5360,11 +5663,12 @@ function confirmFinish() {
   saveLive();   // run over → its stored sensor traces go
   // planned times (durSec) stay for next time; a set that WAS trained drops its planned-change
   // mark (the log now carries that value) — a skipped one keeps it, it is still pending
+  clearObjChange(wk); delete wk.rmx;   // the workout's rests / prep / order / sequence were just trained, without the removed exercises
   wk.exercises.forEach(ex => {
     const trained = !anyDone || (ex.sets || []).some(s => s.done);   // read before the done flags are reset
     ex.snote = ''; ex.tech = null; ex.rir = null;
     ex.sets.forEach(s => { if (!anyDone || s.done) clearSetChange(s); s.done = false; s.dn = 0; s.snote = ''; delete s.ivm; });
-    if (trained) clearExStructure(ex);   // this session logged the new set count → the log matches again
+    if (trained) { clearExStructure(ex); clearObjChange(ex); clearExNew(ex); }   // this session logged the new set count / ran the ⚙ settings / trained the added exercise → the log matches again
   });
   schedSave(); renderMain(); renderNotes(); renderLibrary(); updateMusic();   // the weekly badge counts logged sessions
   openLogEntry(entry.id);         // switch to the log tab + expand the entry in the background
@@ -6130,21 +6434,32 @@ function saveLogEdit() {
   closeModal('logEditModal');
   showSave('✓ log entry updated');
 }
-// rebuild a live-workout structure from a log entry; cues/pauses/linked come from the source template if it still exists
-function logEntryToWk(a) {
+// rebuild a live-workout structure from a log entry; cues/pauses/linked come from the source template if it still exists.
+// Every template setting the log does not carry must come back from the template too: "use as workout"
+// keeps the template link, so the next edit saves this object over the template — whatever is missing
+// here (it used to be the set rest, the order, ±step, music, sound) is silently wiped from it.
+// keepGoal: the ×/week goal belongs to THAT template — only "use as workout" (same template) keeps it;
+// "→ template" makes a new one, which would count the same goal twice.
+function logEntryToWk(a, keepGoal) {
   const tpl = library.find(x => x.data && String(x.id) === String(a.tplId));
   const d = tpl ? tpl.data : null;
-  const tplEx = code => d && (d.exercises || []).find(x => x.code === code);
+  const tplEx = e => { const k = exIdKey(e); return d && k !== 'n:' ? (d.exercises || []).find(x => exIdKey(x) === k) : null; };
   return {
     name: a.name || '', type: a.type || (d && d.type) || 'strength',
+    order: d && d.order === 'seq' ? 'seq' : 'circuit',
     pauseSec: (d && d.pauseSec != null) ? +d.pauseSec : 105,
+    setPauseSec: (d && d.setPauseSec != null) ? +d.setPauseSec : null,
     prepSec: (d && d.prepSec != null) ? +d.prepSec : 120,
     sidePauseSec: d ? (+d.sidePauseSec || 0) : 0,
+    adjSec: d ? (+d.adjSec || 30) : 30,
+    weekTarget: keepGoal && d && d.weekTarget != null ? +d.weekTarget : null,
     restLvl: d ? (d.restLvl ?? null) : null,
     bike: !!((d && d.bike) || a.bike),   // an indoor-bike template, or a logged ride (a.bike = its summary)
+    music: d && d.music != null ? JSON.parse(JSON.stringify(d.music)) : null,
+    snd: d && d.snd ? { ...d.snd } : null,
     note: '', run: null,
     exercises: (a.entries || []).map(e => {
-      const te = tplEx(e.code);
+      const te = tplEx(e);
       // rep and the interval names ARE logged — they must come back, otherwise a repeating
       // cardio segment returns as a single unnamed pass; cue/music only live in the template
       const ts = i => (te && (te.sets || [])[i]) || null;
@@ -6152,6 +6467,7 @@ function logEntryToWk(a) {
         linked: te ? te.linked !== false : true, side: !!e.side,
         repeat: +e.rep > 1 ? +e.rep : (te ? exRepeat(te) : 1),
         pauseSec: te ? (te.pauseSec ?? null) : null, innerPauseSec: te ? (te.innerPauseSec ?? null) : null, sidePauseSec: te ? (te.sidePauseSec ?? null) : null,
+        musTrack: te ? (te.musTrack ?? null) : null,
         // the target band is logged → it comes back from the log (a ride logged before it existed falls back to the template)
         sets: (e.sets || []).map((s, i) => withTgt({reps: s.reps ?? '', weight: s.weight ?? '', durSec: s.durSec ?? null, done: false, snote: '',
           iname: s.iname ?? (ts(i) ? (ts(i).iname ?? '') : ''), cue: ts(i) ? (ts(i).cue ?? '') : '', mus: ts(i) ? (ts(i).mus ?? null) : null,
@@ -6164,7 +6480,8 @@ async function useLogAsWorkout(id) {
   if (wk.run && wk.run.startedAt) { customAlert('A workout is running — finish it (■) first.'); return; }
   if (!await customConfirm('Load this logged workout into the main panel? The current setup will be replaced (undo ↩ works).','load')) return;
   pushUndo();
-  wk = logEntryToWk(a);
+  wk = logEntryToWk(a, true);   // same template → its weekly goal stays
+  migrateWkAudio();
   const tpl = library.find(x => String(x.id) === String(a.tplId));
   activeLibId = tpl ? tpl.id : null;   // keep the template link when it still exists
   markSaved();
