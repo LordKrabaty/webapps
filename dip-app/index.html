@@ -649,7 +649,7 @@ html.dark input[type="date"]{color-scheme:dark}
 }
 /* plant setup (modal): the tanks and mixing cycles of the mixing room */
 .pl-list{display:flex;flex-direction:column;gap:.3rem}
-.pl-grid{display:grid;grid-template-columns:4.6rem minmax(0,1fr) 5.4rem 5.4rem 3.4rem 1.3rem;gap:.35rem .5rem;align-items:center}
+.pl-grid{display:grid;grid-template-columns:4.6rem minmax(0,1fr) 5rem 4.6rem 4.6rem 3rem 1.3rem;gap:.35rem .5rem;align-items:center}
 .pl-grid.pl-cyc{grid-template-columns:4.6rem minmax(0,1fr) 1.3rem}
 .pl-grid.pl-def{grid-template-columns:minmax(0,12rem) minmax(0,1fr)}
 .pl-def label{font-size:.8rem;color:var(--dark)}
@@ -660,14 +660,15 @@ html.dark input[type="date"]{color-scheme:dark}
 .pl-grid input[inputmode="decimal"]{font-family:'DM Mono',monospace;text-align:right}
 .pl-grid input:focus{outline:2px solid var(--black);outline-offset:0}
 .pl-empty{font-size:.8rem;color:var(--muted);font-style:italic}
-/* narrow: code + name on the first line, capacity · min · units · ✕ under the name (explicit columns, sparse auto-flow) */
+/* narrow: code + name on the first line, capacity · min · rinse · units · ✕ under the name (explicit columns, sparse auto-flow) */
 @media(max-width:560px){
-  .pl-grid{grid-template-columns:3.6rem repeat(3,minmax(0,1fr)) 1.3rem;gap:.3rem}
+  .pl-grid{grid-template-columns:3.6rem repeat(4,minmax(0,1fr)) 1.3rem;gap:.3rem}
   .pl-grid .pl-nm{grid-column:2 / -1}
   .pl-grid .pl-cap{grid-column:2}
   .pl-grid .pl-mn{grid-column:3}
-  .pl-grid .pl-n{grid-column:4}
-  .pl-grid .pl-x{grid-column:5}
+  .pl-grid .pl-rq{grid-column:4}
+  .pl-grid .pl-n{grid-column:5}
+  .pl-grid .pl-x{grid-column:6}
 }
 
 /* materials modal */
@@ -934,9 +935,9 @@ html.dark input[type="date"]{color-scheme:dark}
 
 <!-- Plant setup: the tanks and mixing cycles of the mixing room (production procedures) — the user's own data, never in the app -->
 <div class="modal-bg" id="plantModal">
-  <div class="modal" style="max-width:600px">
+  <div class="modal" style="max-width:640px">
     <div class="mat-top"><h2>Plant setup</h2><span class="head-btns"><button class="chip help-btn" onclick="toggleHelp('plant',this)" title="how the plant setup works" aria-expanded="false">?</button></span></div>
-    <p id="help-plant" style="display:none">The tanks and mixing cycles of your mixing room, used by the production procedures (tab Production). Code = what a procedure shows (V1, ZN, RF1…). Units = identical tanks sharing the code: ZR1…ZR6 = code ZR with 6 units, each procedure picks the one it uses. Capacity in kg — a procedure warns when its batch would not fit and shows the largest batch that does. Min. kg = the recommended minimum content for mixing (the agitator must be covered) — a mixing step with less in the tank is flagged, and the procedure shows the smallest batch that mixes. Default tanks: where each kind of recipe part is weighed (e.g. the latex part → V1) and where transfers go (the main tank, e.g. ZN) — used by a procedure made from the recipe, by a new weighing, transfer or rinse and by “tanks from plant setup”. Mixing cycles: the number of the program on the mixer and what it does — offered when a mixing step is written. This is your own data: it is stored and synced (end-to-end encrypted) with the dips and travels in the JSON export — nothing of it is part of the app.</p>
+    <p id="help-plant" style="display:none">The tanks and mixing cycles of your mixing room, used by the production procedures (tab Production). Code = what a procedure shows (V1, ZN, RF1…). Units = identical tanks sharing the code: ZR1…ZR6 = code ZR with 6 units, each procedure picks the one it uses. Capacity in kg — a procedure warns when its batch would not fit and shows the largest batch that does. Min. kg = the recommended minimum content for mixing (the agitator must be covered) — a mixing step with less in the tank is flagged, and the procedure shows the smallest batch that mixes. Rinse kg = the fixed rinse of the tank — a new rinse step takes it, and a procedure made from the recipe rinses the tank after each transfer. Default tanks: where each kind of recipe part is weighed (e.g. the latex part → V1) and where transfers go (the main tank, e.g. ZN) — used by a procedure made from the recipe, by a new weighing, transfer or rinse and by “tanks from plant setup”. Mixing cycles: the number of the program on the mixer and what it does — offered when a mixing step is written. This is your own data: it is stored and synced (end-to-end encrypted) with the dips and travels in the JSON export — nothing of it is part of the app.</p>
     <p class="jb-note" style="margin-top:.6rem">Tanks</p>
     <div class="pl-list" id="plantVes"></div>
     <div><button class="btn-add-row" onclick="addPlantVes()">+ tank</button></div>
@@ -2013,16 +2014,17 @@ function normProd(p) {
   const bal = refId(p.bal); if (bal == null) delete out.bal; else out.bal = bal;
   return out;
 }
-// the mixing room (plant setup) — { ves:[{ id, code, name, cap (kg), min (kg — recommended minimum content for mixing), n (identical units
-// sharing the code) }], cyc:[{ id, code, name }], def?: { rf, latex, add, other, main: tank id }, mt }
+// the mixing room (plant setup) — { ves:[{ id, code, name, cap (kg), min (kg — recommended minimum content for mixing), rinse (kg — the
+// fixed rinse of the tank), n (identical units sharing the code) }], cyc:[{ id, code, name }], def?: { rf, latex, add, other, main: tank id }, mt }
 // default tanks (plant.def): where a kind of recipe part (secKind) is weighed, and the main tank transfers go to
 const PLANT_DEF = [['rf', 'RF resin part'], ['latex', 'latex part'], ['add', 'additives part'], ['other', 'other parts'], ['main', 'transfers go to (main tank)']];
 function normPlant(o) {
   o = o && typeof o === 'object' && !Array.isArray(o) ? o : {};
   const obj = x => (x && typeof x === 'object' ? x : {});
   const ves = (Array.isArray(o.ves) ? o.ves : []).map(obj).map(x => {
-    const n = Math.round(+x.n), cap = numOrNull(x.cap), mn = numOrNull(x.min);
-    return { ...x, id: numId(x.id), code: String(x.code ?? ''), name: String(x.name ?? ''), cap: cap > 0 ? cap : null, min: mn > 0 ? mn : null, n: n >= 1 && n <= 99 ? n : 1 };
+    const n = Math.round(+x.n), cap = numOrNull(x.cap), mn = numOrNull(x.min), rq = numOrNull(x.rinse);
+    return { ...x, id: numId(x.id), code: String(x.code ?? ''), name: String(x.name ?? ''), cap: cap > 0 ? cap : null, min: mn > 0 ? mn : null,
+      rinse: rq > 0 ? rq : null, n: n >= 1 && n <= 99 ? n : 1 };
   });
   const cyc = (Array.isArray(o.cyc) ? o.cyc : []).map(obj).map(x => ({ ...x, id: numId(x.id), code: String(x.code ?? ''), name: String(x.name ?? '') }));
   const out = { ...o, ves, cyc, mt: +o.mt || 0 };
@@ -3846,7 +3848,10 @@ function newProd(fromVid) {
       const t = plantDef(secKind(s));
       steps.push({ id: uid(), t: 'head', txt: s.name || '' });
       s.rows.forEach(r => steps.push({ id: uid(), t: 'add', row: r.id, ...(t != null ? { ves: t } : {}) }));
-      if (t != null && main != null && t !== main) steps.push({ id: uid(), t: 'move', ves: t, to: main });
+      if (t != null && main != null && t !== main) {
+        steps.push({ id: uid(), t: 'move', ves: t, to: main });
+        const rq = plantVes(t).rinse; if (rq != null) steps.push({ id: uid(), t: 'rinse', ves: t, to: main, q: rq });   // its fixed rinse
+      }
     });
     v.prod = normProd({ batch: 1000, unit: {}, note: '', steps });
   }
@@ -3904,7 +3909,7 @@ function onProdStepRow(id, val) {
 async function prodNewTank() {
   const code = String((await customPrompt('Code of the new tank, as the procedure shows it — e.g. V1, ZN, RF1. Its capacity, name and identical units (ZR1–ZR6 = code ZR, 6 units) go in plant setup.', 'code')) || '').trim();
   if (!code) return null;
-  const before = JSON.stringify(plant), t = { id: uid(), code, name: '', cap: null, min: null, n: 1 };
+  const before = JSON.stringify(plant), t = { id: uid(), code, name: '', cap: null, min: null, rinse: null, n: 1 };
   plant.ves.push(t); touchPlant(before);
   return t.id;
 }
@@ -3966,6 +3971,7 @@ async function onProdStepVes(id, key, sel) {
   pushUndo();
   const r = val === '' ? null : refId(Number(val));
   if (r == null) delete x[key]; else x[key] = r;
+  if (x.t === 'rinse' && key === 'ves' && x.q == null) { const tk = plantVes(r); if (tk && tk.rinse != null) x.q = tk.rinse; }   // no kg yet → the tank's rinse
   renderMain(); schedSave();
 }
 function onProdStepText(id, key, inp) {
@@ -4002,6 +4008,7 @@ function addProdStep(t) {
   else if (t === 'rinse') {
     const k = lastFrom ?? lastAt; if (k != null) x.ves = k;
     const to = lastTo != null && lastTo !== k ? lastTo : main != null && main !== k ? main : null; if (to != null) x.to = to;
+    const tk = plantVes(k ?? null); if (tk && tk.rinse != null) x.q = tk.rinse;   // the fixed rinse of the tank (plant setup)
   }
   else if (t === 'move') {   // into the main tank, unless it is the main tank that is emptied
     if (lastAt != null) x.ves = lastAt;
@@ -4146,9 +4153,10 @@ function renderPlant() {
   vb.innerHTML = plant.ves.length
     ? '<div class="pl-grid"><span class="pl-h">code</span><span class="pl-h pl-nm">name</span><span class="pl-h pl-cap" title="what the tank takes — the batch is checked against it">capacity kg</span>'
       + '<span class="pl-h pl-mn" title="recommended minimum content for mixing — the agitator must be covered; a mixing step with less in the tank is flagged">min kg</span>'
+      + '<span class="pl-h pl-rq" title="the fixed rinse of this tank — a new rinse step takes it; a procedure made from the recipe rinses the tank after each transfer">rinse kg</span>'
       + '<span class="pl-h pl-n" title="identical tanks sharing the code — ZR1…ZR6 = code ZR, 6 units; the procedure picks which one">units</span><span class="pl-x"></span>'
       + plant.ves.map(t => inp('ves', t, 'code', 'V1') + inp('ves', t, 'name', 'mixing tank', false, 'pl-nm') + inp('ves', t, 'cap', '—', true, 'pl-cap')
-        + inp('ves', t, 'min', '—', true, 'pl-mn') + inp('ves', t, 'n', '1', true, 'pl-n')
+        + inp('ves', t, 'min', '—', true, 'pl-mn') + inp('ves', t, 'rinse', '—', true, 'pl-rq') + inp('ves', t, 'n', '1', true, 'pl-n')
         + `<button class="ib pl-x" onclick="delPlantVes(${jsArg(t.id)})" title="remove tank">✕</button>`).join('') + '</div>'
     : '<div class="pl-empty">No tanks yet.</div>';
   renderPlantDef();
@@ -4160,7 +4168,7 @@ function renderPlant() {
 function plantField(kind, id, key, val) {
   const x = (kind === 'cyc' ? plant.cyc : plant.ves).find(e => e.id === id); if (!x) return;
   const before = JSON.stringify(plant);
-  if (key === 'cap' || key === 'min') { const n = numOrNull(val); x[key] = n > 0 ? n : null; }
+  if (key === 'cap' || key === 'min' || key === 'rinse') { const n = numOrNull(val); x[key] = n > 0 ? n : null; }
   else if (key === 'n') { const n = Math.round(parseNum(val)); x.n = n >= 1 && n <= 99 ? n : 1; }
   else x[key] = val;
   touchPlant(before);
@@ -4182,9 +4190,9 @@ function plantDefSet(k, val) {
   touchPlant(before);
 }
 function addPlantVes() {
-  const before = JSON.stringify(plant), t = { id: uid(), code: '', name: '', cap: null, min: null, n: 1 };
+  const before = JSON.stringify(plant), t = { id: uid(), code: '', name: '', cap: null, min: null, rinse: null, n: 1 };
   plant.ves.push(t); touchPlant(before); renderPlant();
-  const i = el('plantVes').querySelectorAll('input'); if (i.length) i[i.length - 5].focus();
+  const i = el('plantVes').querySelectorAll('input'); if (i.length) i[i.length - 6].focus();
 }
 function addPlantCyc() {
   const before = JSON.stringify(plant), c = { id: uid(), code: '', name: '' };
