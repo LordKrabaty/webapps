@@ -615,7 +615,7 @@ label .set-chg{margin-left:.3em;letter-spacing:0}   /* the planned-change • af
 .le-note:focus{outline:none;border-color:var(--black)}
 .le-note-ex{font-size:.8rem;color:var(--dark);margin-top:.2rem}
 .le-note-set{font-size:.76rem;color:var(--muted);margin:.05rem 0 .2rem 1.4rem;width:auto}
-.log-tools{flex-shrink:0;display:flex;gap:.3rem;margin-bottom:.1rem}
+.log-tools{flex-shrink:0;display:flex;flex-wrap:wrap;gap:.3rem;margin-bottom:.1rem}
 .log-filter{flex-shrink:0;display:flex;gap:.3rem;margin-bottom:.35rem}
 
 /* BODY (Tanita measurements) */
@@ -651,6 +651,8 @@ label .set-chg{margin-left:.3em;letter-spacing:0}   /* the planned-change • af
 /* body chart (single-series monochrome line, inline SVG) */
 .bc-ctrls{display:flex;gap:.3rem;margin:.55rem 0 .3rem;flex-wrap:wrap}
 .bc-ctrls select.bf-in{flex:1;min-width:6em}
+/* the range a ⧉ copy-as-text takes (log & body) — as wide as its text, never stretched (after .bc-ctrls: same specificity) */
+select.bf-in.copy-rng{flex:0 0 auto;width:auto;min-width:0}
 .jb-field .tn-text{max-height:28vh;overflow-y:auto}
 .tn-v{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tn-to{font-size:.74rem;color:var(--muted);white-space:nowrap}
@@ -799,7 +801,8 @@ label .set-chg{margin-left:.3em;letter-spacing:0}   /* the planned-change • af
     <div class="notes-pane active" id="pane-log">
       <div class="log-tools">
         <button class="btn-io" onclick="openActivityModal()" title="log a free activity (bike, swimming…) — duration, description, felt intensity">+ activity</button>
-        <button class="btn-io" onclick="copyLogText()" title="copy the (filtered) log to the clipboard as plain text">⧉ copy log as text</button>
+        <select class="bf-in copy-rng" id="logCopyRange" onchange="setCopyRange('log',this.value)" title="what ⧉ copy as text takes"></select>
+        <button class="btn-io" onclick="copyLogText()" title="copy the log to the clipboard as plain text — the range picked on the left">⧉ copy as text</button>
         <button class="btn-io" id="logAllBtn" onclick="toggleAllLog()" title="expand all entries">▸ all</button>
       </div>
       <div class="log-filter">
@@ -1262,7 +1265,7 @@ label .set-chg{margin-left:.3em;letter-spacing:0}   /* the planned-change • af
 // merge keeps whole objects (identity normalize) → additive fields round-trip
 // losslessly; if you add a whitelisting normalizer, spread the original first
 // ({ ...it, …known }) so it never strips unknown/newer fields.
-const APP_SCHEMA = 16;   // 2: archive merged via LWW · 3: bodyFields collection (configurable body columns) · 4: per-step restSec + per-segment innerPauseSec — older builds whitelist-copy them away (tplFromWk) on push · 5: equipment collection (equip) + per-set eq combo — older builds strip both on push · 6: per-workout music selection (music) + per-exercise musTrack — older builds strip both on push · 7: per-workout sound override (snd) — older builds strip it on push · 8: per-week log notes (weekNotes collection) — older builds drop the whole collection on push · 9: per-set planned-change mark (chg/pw/pr) — older builds whitelist-copy it away (tplFromWk) on push and would then overwrite the untrained plan from the last logged session · 10: the same mark for a planned TIME (pd) and for added/removed sets (per-exercise schg/psn) — same whitelist problem, and without schg the log's index → set mapping reshuffles the times of a changed exercise · 11: exercise-bike resistance per interval (lvl) + during rests (restLvl) — older builds whitelist-copy both away (tplFromWk) on push · 12: the indoor-bike flag on a cardio workout (bike) — same whitelist problem · 13: per-interval heart-rate / cadence target bands (hrLo/hrHi/rpmLo/rpmHi) — older builds whitelist-copy them away (tplFromWk) on push · 14: planned-change marks for the bike level and the HR / cadence band (pl/ph/pc) — older builds whitelist-copy them away (withChg) on push · 15: general notes (general = {text, mt}) — older builds drop it on push · 16: planned-change marks for rests — per-step rest (pt), the ⚙ exercise settings and the workout's rests (pchg/prv on the exercise and on the workout) — plus added / new (nchg/nfrom), removed (rmx) and reordered (prv.xord) exercises — older builds whitelist-copy them away (withChg / tplFromWk) on push
+const APP_SCHEMA = 17;   // 2: archive merged via LWW · 3: bodyFields collection (configurable body columns) · 4: per-step restSec + per-segment innerPauseSec — older builds whitelist-copy them away (tplFromWk) on push · 5: equipment collection (equip) + per-set eq combo — older builds strip both on push · 6: per-workout music selection (music) + per-exercise musTrack — older builds strip both on push · 7: per-workout sound override (snd) — older builds strip it on push · 8: per-week log notes (weekNotes collection) — older builds drop the whole collection on push · 9: per-set planned-change mark (chg/pw/pr) — older builds whitelist-copy it away (tplFromWk) on push and would then overwrite the untrained plan from the last logged session · 10: the same mark for a planned TIME (pd) and for added/removed sets (per-exercise schg/psn) — same whitelist problem, and without schg the log's index → set mapping reshuffles the times of a changed exercise · 11: exercise-bike resistance per interval (lvl) + during rests (restLvl) — older builds whitelist-copy both away (tplFromWk) on push · 12: the indoor-bike flag on a cardio workout (bike) — same whitelist problem · 13: per-interval heart-rate / cadence target bands (hrLo/hrHi/rpmLo/rpmHi) — older builds whitelist-copy them away (tplFromWk) on push · 14: planned-change marks for the bike level and the HR / cadence band (pl/ph/pc) — older builds whitelist-copy them away (withChg) on push · 15: general notes (general = {text, mt}) — older builds drop it on push · 16: planned-change marks for rests — per-step rest (pt), the ⚙ exercise settings and the workout's rests (pchg/prv on the exercise and on the workout) — plus added / new (nchg/nfrom), removed (rmx) and reordered (prv.xord) exercises — older builds whitelist-copy them away (withChg / tplFromWk) on push · 17: the ⧉ copy-as-text marker (copyMarks = the ids the last log / body copy covered) — older builds drop it on push
 // ── STORAGE KEYS ──────────────────────────────────────────────────────────
 const SESSION_KEY = 'workout-v1-session';
 const LIBRARY_KEY = 'workout-v1-library';
@@ -1867,6 +1870,8 @@ async function doImport() {
     general = {...rec.general, text: genIn, mt: Date.now()};
     saveGeneral(); mdRender('gen');
   }
+  // ⧉ copy marker (a gist download carries it): only a later copy is taken — an old backup never moves it back
+  mergeCopyMarks(rec.copyMarks);
   closeModal('importModal');
   showSave('↓ imported: ' + (added + updated) + ' workouts' + (logAdded ? ' +' + logAdded + ' log' : '') + (bodyAdded ? ' +' + bodyAdded + ' body' : '') + (wnAdded ? ' +' + wnAdded + ' week notes' : '') + (genTake ? ' + general notes' : ''));
 }
@@ -1876,7 +1881,7 @@ function init() {
   initFs();
   initDark();
   loadPanelFs();
-  loadLibrary(); loadArchive(); loadBody(); loadBodyFields(); loadEquip(); loadWeekNotes(); loadHrZones(); loadGeneral();
+  loadLibrary(); loadArchive(); loadBody(); loadBodyFields(); loadEquip(); loadWeekNotes(); loadHrZones(); loadGeneral(); loadCopyMarks();
   seedLibrary();
   const restored = loadSession();
   if (restored) restoreLive();   // a reload mid-workout: sensor stats, traces, reconnect
@@ -6059,6 +6064,7 @@ function copyLogGroup(kind, key) {
 }
 function renderLog() {
   if (statsVisible()) renderStats();   // every archive change re-renders the log — the open stats tab follows
+  renderLogCopyRange();
   const c = el('logList'); if (!c) return;
   const items = archive.length ? filteredLog() : [];
   if (logMonthColl === null) {   // first render: only the current month starts expanded
@@ -6604,6 +6610,88 @@ function logGroupedText(items, extraWeeks, withMonths) {
       + weeks.join('\n\n');
   }).filter(Boolean).join('\n\n');
 }
+// ── COPY RANGE — what ⧉ copy as text takes in the log and in body: as shown (log) / the chart's
+// from–to (body), the last 7 / 14 days, or only what is new since the last copy.
+// "New" = records the last copy did not cover: the marker is the set of ids the copying device held
+// then, not a time — a session that syncs in late from the other device still counts as new.
+// Edits of an already copied record do not (an exercise rename re-stamps mt on many log entries).
+// Only a copy that took everything up to now moves the marker — after a text search, ticked
+// months / weeks or a body range ending in the past, the skipped records stay "new".
+// The marker SYNCS (copyMarks, per kind whole-object LWW by mt = the copy time), so "new since
+// copy" continues from the last copy on any device. The picked range is a per-device preference.
+const COPY_RANGE_KEY = 'workout-copy-range';    // { log: 'shown'|'7'|'14'|'new', body: 'chart'|'7'|'14'|'new' } — not synced
+const COPY_MARK_KEY = 'workout-v1-copymarks';   // { log: {mt, ids: [...]}, body: {mt, ids: [...]} } — synced
+let copyMarks = {};
+function copyStore(key) { try { const o = JSON.parse(localStorage.getItem(key) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch(e) { return {}; } }
+function loadCopyMarks() { copyMarks = copyStore(COPY_MARK_KEY); }
+function saveCopyMarks() { try { localStorage.setItem(COPY_MARK_KEY, JSON.stringify(copyMarks)); } catch(e) {} }
+function copyRangeOf(kind) {
+  const v = copyStore(COPY_RANGE_KEY)[kind];
+  return ['7', '14', 'new'].includes(v) ? v : (kind === 'log' ? 'shown' : 'chart');
+}
+function setCopyRange(kind, v) {
+  const s = copyStore(COPY_RANGE_KEY); s[kind] = String(v);
+  try { localStorage.setItem(COPY_RANGE_KEY, JSON.stringify(s)); } catch(e) {}
+}
+// one kind's marker, checked — it comes from the cloud too; spread first → unknown/newer fields survive
+function normCopyMark(m) {
+  return m && typeof m === 'object' && +m.mt > 0 && isFinite(+m.mt) && Array.isArray(m.ids)
+    ? {...m, mt: +m.mt, ids: m.ids.map(String).filter(idOk)} : null;
+}
+function copyMarkOf(kind) { const m = normCopyMark(copyMarks[kind]); return m ? {ts: m.mt, ids: new Set(m.ids)} : null; }
+// recs = everything this device holds now. The previous marker's ids stay too — a copy made on the other
+// device may have taken records that have not synced here yet; once a month old they are dropped
+// (by then they are here, or deleted), so the list does not grow forever.
+function setCopyMark(kind, recs) {
+  const now = Date.now(), cut = now - 30 * 864e5, prev = normCopyMark(copyMarks[kind]);
+  const here = new Set(recs.filter(r => r && r.id != null).map(r => String(r.id)));
+  const keep = prev ? prev.ids.filter(id => !here.has(id) && +id > cut) : [];   // ids are creation times (Date.now())
+  copyMarks = {...copyMarks, [kind]: {...(prev || {}), mt: now, ids: [...here, ...keep]}};
+  saveCopyMarks();   // wrapped by the sync → pushed like any other change
+}
+// a marker from the cloud or an imported file: per kind, the later copy wins → true = ours changed
+function mergeCopyMarks(cm) {
+  if (!cm || typeof cm !== 'object' || Array.isArray(cm)) return false;
+  let changed = false;
+  Object.keys(cm).forEach(k => {
+    if (!/^[a-z]{1,20}$/.test(k)) return;
+    const c = normCopyMark(cm[k]), mine = normCopyMark(copyMarks[k]);
+    if (c && c.mt > (mine ? mine.mt : 0)) { copyMarks = {...copyMarks, [k]: c}; changed = true; }
+  });
+  if (changed) { saveCopyMarks(); refreshCopyRangeTitles(); }
+  return changed;
+}
+function refreshCopyRangeTitles() {
+  renderLogCopyRange();
+  const s = el('bodyCopyRange'); if (s) s.title = copyRangeHtml('body').title;
+}
+function localYmd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+// first day of "the last N days", today included — local midnight, counted in days (setDate, DST-safe)
+function copyFromDay(days) { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (days - 1)); return d; }
+function fmtCopyMark(ts) { const d = new Date(ts); return fmtDate(localYmd(d)) + ' ' + d.toTimeString().slice(0, 5); }
+function copyRangeHtml(kind) {
+  const mode = copyRangeOf(kind), mk = copyMarkOf(kind), log = kind === 'log';
+  const opts = [[log ? 'shown' : 'chart', log ? 'as shown' : 'chart range'], ['7', '7 days'], ['14', '14 days'], ['new', 'new since copy']]
+    .map(([v, t]) => `<option value="${v}"${v === mode ? ' selected' : ''}>${t}</option>`).join('');
+  const title = 'what ⧉ copy as text takes — ' + (log ? 'as shown = what the log shows (search, time range, ▤)' : 'chart range = the from–to dates')
+    + ' · 7 / 14 days = the whole ' + (log ? 'log' : 'body record') + ' of the last 7 / 14 days, today included'
+    + ' · new since copy = ' + (log ? 'entries' : 'measurements') + ' added since the last copy on any device ('
+    + (mk ? fmtCopyMark(mk.ts) : 'none yet — everything') + '; edits of copied ones do not count)';
+  return {opts, title};
+}
+let logCopyRangeHtml = '';   // last options written — a sync re-render must not rebuild an open dropdown
+function renderLogCopyRange() {
+  const s = el('logCopyRange'); if (!s) return;
+  const h = copyRangeHtml('log');
+  if (h.opts !== logCopyRangeHtml) { s.innerHTML = h.opts; logCopyRangeHtml = h.opts; }
+  s.title = h.title;
+}
+// a note-only week counts for "the last N days" when any of its days falls inside them
+function copyWeekIn(wkk, t0) {
+  const mon = weekMonday(wkk); if (isNaN(mon)) return false;
+  const end = new Date(mon); end.setDate(end.getDate() + 7);
+  return end.getTime() > t0 && mon.getTime() <= Date.now();
+}
 function copyLogText(id) {
   if (id != null) {
     const a = archive.find(x => String(x.id) === String(id));
@@ -6611,9 +6699,35 @@ function copyLogText(id) {
     copyText(logEntryText(a), '✓ entry copied as text');
     return;
   }
-  const txt = logGroupedText(filteredLog(), logNoteWeeks(), true);   // the text export honors the active filter
-  if (!txt) { showStatusMsg('⚠ log is empty (or nothing matches the filter)'); return; }
-  copyText(txt, '✓ log copied as text');
+  const mode = copyRangeOf('log');
+  const byDate = () => archive.filter(Boolean).sort((a, b) => (b.date || b.id || 0) - (a.date || a.id || 0));
+  const notes = pick => weekNotes.filter(n => n && n.note && isWeekKey(n.id) && pick(n)).map(n => n.id);
+  let items, extra, head = '', empty, ok, whole = true;   // whole = the copy took everything up to now → it moves the marker
+  if (mode === '7' || mode === '14') {   // the whole log of those days — the search, time range and ▤ do not apply
+    const from = copyFromDay(+mode), t0 = from.getTime();
+    items = byDate().filter(a => (a.date || a.id || 0) >= t0);
+    extra = notes(n => copyWeekIn(n.id, t0));
+    head = 'LOG · last ' + mode + ' days · ' + fmtDate(localYmd(from)) + ' – ' + fmtDate(localYmd(new Date()));
+    empty = '⚠ nothing in the log in the last ' + mode + ' days';
+    ok = '✓ last ' + mode + ' days copied as text (' + items.length + '×)';
+  } else if (mode === 'new') {
+    const mk = copyMarkOf('log');
+    items = byDate().filter(a => !mk || !mk.ids.has(String(a.id)));
+    extra = notes(n => !mk || (+n.mt || 0) > mk.ts);   // week notes written since then come along
+    head = 'LOG · ' + (mk ? 'new since the last copy (' + fmtCopyMark(mk.ts) + ')' : 'everything — no earlier copy');
+    empty = mk ? '⚠ nothing new since the last copy (' + fmtCopyMark(mk.ts) + ')' : '⚠ log is empty';
+    ok = items.length ? '✓ ' + items.length + ' new ' + (items.length === 1 ? 'entry' : 'entries') + ' copied as text' : '✓ new week notes copied as text';
+  } else {   // as shown — honors the active filter
+    items = filteredLog(); extra = logNoteWeeks();
+    whole = !logFilter.trim() && !logPickOn();   // a search or ticked months / weeks skip entries → those stay "new"
+    empty = '⚠ log is empty (or nothing matches the filter)';
+    ok = '✓ log copied as text';
+  }
+  const txt = logGroupedText(items, extra, true);
+  if (!txt) { showStatusMsg(empty); return; }
+  if (whole) setCopyMark('log', archive);
+  copyText((head ? head + (items.length ? ' · ' + items.length + '×' : '') + '\n\n' : '') + txt, ok);
+  renderLogCopyRange();   // the title carries the marker time
 }
 function copyText(txt, okMsg) {
   const done = () => showSave(okMsg || '✓ copied');
@@ -7132,11 +7246,13 @@ function renderBodyChart() {
     const d90 = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10);
     bcFrom = (dates.length && dates[0] > d90) ? dates[0] : d90;
   }
+  const cr = copyRangeHtml('body');
   const ctrls = `<div class="bc-ctrls">
     <select class="bf-in" onchange="bcMetric=this.value;renderBodyChart()" title="metric to plot">${fields.map(f => `<option value="${esc(f.key)}"${f.key === bcMetric ? ' selected' : ''}>${esc(f.label)}</option>`).join('')}</select>
     <input type="date" class="bf-in" value="${esc(bcFrom)}" onchange="bcFrom=this.value;renderBodyChart()" title="from">
     <input type="date" class="bf-in" value="${esc(bcTo)}" onchange="bcTo=this.value;renderBodyChart()" title="to">
-    <button class="btn-io" style="flex:0 0 auto" onclick="copyBodyText()" title="copy every measurement in this from–to range as plain text — all metrics, notes and the change across the range">⧉ text</button>
+    <select class="bf-in copy-rng" id="bodyCopyRange" onchange="setCopyRange('body',this.value)" title="${esc(cr.title)}">${cr.opts}</select>
+    <button class="btn-io" style="flex:0 0 auto" onclick="copyBodyText()" title="copy the measurements as plain text — the range picked on the left; all metrics, notes and the change across the range">⧉ text</button>
   </div>`;
   const pts = body
     .filter(b => valOf(b, bcMetric) != null && b.date >= bcFrom && b.date <= bcTo)
@@ -7238,18 +7354,18 @@ function initBcHover(pts) {
   svg.addEventListener('pointerdown', show);
   svg.addEventListener('pointerleave', hide);
 }
-// ── BODY TEXT EXPORT — the measurements inside the chart's from–to range ────
+// ── BODY TEXT EXPORT — the measurements of the picked copy range (copyRangeOf('body')) ────
 // Every metric (not just the plotted one) + notes, newest first like the table
-// below the chart, closed by the change across the range.
-function bodyRangeText() {
+// below the chart, closed by the change across the range and the months it touches (m0–m1).
+function bodyRangeText(items, title, m0, m1) {
   const fields = bodyFieldList();
-  const items = body.filter(b => b.date && (!bcFrom || b.date >= bcFrom) && (!bcTo || b.date <= bcTo))
+  items = items.slice()
     .sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.time || '').localeCompare(String(a.time || '')) || ((b.id || 0) - (a.id || 0)));
   if (!items.length) return '';
   const n = v => { const x = Math.round(+v * 100) / 100; return isNaN(x) ? String(v) : String(x); };
   const tgs = fields.map(f => { const t = [bodyTgtTxt(f), bodyTgtTxt(f, true) ? 'Δ/month ' + bodyTgtTxt(f, true) : ''].filter(Boolean).join(' · ');
     return t ? f.label + ' ' + t : null; }).filter(Boolean);
-  const lines = ['BODY · ' + fmtDate(bcFrom) + ' – ' + fmtDate(bcTo) + ' · ' + items.length + '×',
+  const lines = ['BODY · ' + title + ' · ' + items.length + '×',
     ...(tgs.length ? ['targets: ' + tgs.join(' | ') + '  (▴ above max · ▾ below min)'] : []), ''];
   items.forEach(b => {
     const vals = fields.map(f => valOf(b, f.key) != null ? f.label + ' ' + n(valOf(b, f.key)) + bodyMark(f, valOf(b, f.key)) : null).filter(Boolean);
@@ -7267,7 +7383,6 @@ function bodyRangeText() {
   }).filter(Boolean);
   if (chg.length) lines.push('', 'change: ' + chg.join(' · '));
   // the months the range touches — whole-month averages, like the monthly table
-  const m0 = (bcFrom || '').slice(0, 7), m1 = (bcTo || '9999').slice(0, 7);
   const months = bodyMonths().filter(r => r.mk >= m0 && r.mk <= m1);
   if (months.length) {
     lines.push('', 'monthly (average · ± vs. the month before):');
@@ -7278,9 +7393,36 @@ function bodyRangeText() {
   return lines.join('\n');
 }
 function copyBodyText() {
-  const t = bodyRangeText();
-  if (!t) { showStatusMsg('⚠ no measurements in this range'); return; }
-  copyText(t, '✓ body measurements copied as text');
+  const mode = copyRangeOf('body'), today = localYmd(new Date()), dated = body.filter(b => b && b.date);
+  let items, title, m0, m1, empty, ok, whole = true;   // whole = the copy took everything up to now → it moves the marker
+  if (mode === '7' || mode === '14') {   // the chart's from–to does not apply
+    const from = localYmd(copyFromDay(+mode));
+    items = dated.filter(b => b.date >= from);
+    title = 'last ' + mode + ' days · ' + fmtDate(from) + ' – ' + fmtDate(today);
+    m0 = from.slice(0, 7); m1 = today.slice(0, 7);
+    empty = '⚠ no measurements in the last ' + mode + ' days';
+    ok = '✓ last ' + mode + ' days of body measurements copied as text';
+  } else if (mode === 'new') {
+    const mk = copyMarkOf('body');
+    items = dated.filter(b => !mk || !mk.ids.has(String(b.id)));
+    title = mk ? 'new since the last copy (' + fmtCopyMark(mk.ts) + ')' : 'everything — no earlier copy';
+    const ds = items.map(b => String(b.date)).sort();
+    m0 = (ds[0] || '').slice(0, 7); m1 = (ds[ds.length - 1] || '').slice(0, 7);
+    empty = mk ? '⚠ no new measurements since the last copy (' + fmtCopyMark(mk.ts) + ')' : '⚠ no measurements';
+    ok = '✓ ' + items.length + ' new measurement' + (items.length === 1 ? '' : 's') + ' copied as text';
+  } else {   // the chart's from–to
+    items = dated.filter(b => (!bcFrom || b.date >= bcFrom) && (!bcTo || b.date <= bcTo));
+    title = fmtDate(bcFrom) + ' – ' + fmtDate(bcTo);
+    m0 = (bcFrom || '').slice(0, 7); m1 = (bcTo || '9999').slice(0, 7);
+    whole = !bcTo || bcTo >= today;   // a range ending in the past skips the newer ones → those stay "new"
+    empty = '⚠ no measurements in this range';
+    ok = '✓ body measurements copied as text';
+  }
+  const t = bodyRangeText(items, title, m0, m1);
+  if (!t) { showStatusMsg(empty); return; }
+  if (whole) setCopyMark('body', body);
+  copyText(t, ok);
+  refreshCopyRangeTitles();   // the title carries the marker time
 }
 // ── BODY MONTHS — each calendar month's average and its change vs. the month before ──
 // Averages, not the last reading: one morning's water swing would otherwise decide the month.
@@ -7959,13 +8101,14 @@ init();
   // lwwMerge, which applies tombstones itself; kept as a no-op extension point
   function applyTombstones() { return 0; }
   // summary signature of the state (incl. mt and tombstones) to detect a cloud↔local difference
-  function sigOf(items, arch, bod, bf, eq, hz, wn, tomb, gn) {
+  function sigOf(items, arch, bod, bf, eq, hz, wn, tomb, gn, cm) {
     const idS  = arr => arr.map(x => String((x && x.id) || '') + '@' + ((x && x.mt) || 0)).sort().join(',') + ':' + arr.length;
     const tS   = o => Object.keys(o || {}).sort().join(',');
-    return [idS(items), idS(arch), idS(bod), 'bf@' + ((bf && bf.mt) || 0), 'eq@' + ((eq && eq.mt) || 0), 'hz@' + ((hz && hz.mt) || 0), idS(wn), tS(tomb), 'gn@' + ((gn && gn.mt) || 0)].join('||');   // archive and week notes with mt — note edits must sync
+    const cmS  = o => Object.keys(o && typeof o === 'object' ? o : {}).sort().map(k => k + '@' + ((o[k] && o[k].mt) || 0)).join(',');   // ⧉ copy marker per kind
+    return [idS(items), idS(arch), idS(bod), 'bf@' + ((bf && bf.mt) || 0), 'eq@' + ((eq && eq.mt) || 0), 'hz@' + ((hz && hz.mt) || 0), idS(wn), tS(tomb), 'gn@' + ((gn && gn.mt) || 0), 'cm:' + cmS(cm)].join('||');   // archive and week notes with mt — note edits must sync
   }
-  function localSig() { return sigOf(library, archive, body, bodyFields, equip, hrZones, weekNotes, tombstones, general); }
-  function cloudSig(r) { return sigOf(r.items || r.teas || [], r.archive || [], r.body || [], r.bodyFields, r.equip, r.hrZones, r.weekNotes || [], r.tombstones || {}, r.general); }
+  function localSig() { return sigOf(library, archive, body, bodyFields, equip, hrZones, weekNotes, tombstones, general, copyMarks); }
+  function cloudSig(r) { return sigOf(r.items || r.teas || [], r.archive || [], r.body || [], r.bodyFields, r.equip, r.hrZones, r.weekNotes || [], r.tombstones || {}, r.general, r.copyMarks); }
 
   // the toolbar button is also a status indicator
   function updateAutoSyncBtn() {
@@ -8006,7 +8149,7 @@ init();
 
   // autosync uploads the whole state + tombstones (not a selection like doCloudUpload)
   function buildAutoPayload() {
-    return { v:1, schema: APP_SCHEMA, items: library, archive: archive, body: body, bodyFields: bodyFields, equip: equip, hrZones: hrZones, weekNotes: weekNotes, general: general, tombstones: tombstones, device: getDeviceName() };
+    return { v:1, schema: APP_SCHEMA, items: library, archive: archive, body: body, bodyFields: bodyFields, equip: equip, hrZones: hrZones, weekNotes: weekNotes, general: general, copyMarks: copyMarks, tombstones: tombstones, device: getDeviceName() };
   }
   function scheduleAutoPush() {
     if (!autosyncEnabled() || !hasToken()) return;
@@ -8139,6 +8282,9 @@ init();
       clearTimeout(generalT); generalT = null;   // nothing of ours is pending any more — the newer text replaced it
       saveGeneral(); updated++; mdRender('gen');
     }
+    // ⧉ copy-as-text marker — per kind (log / body) whole-object LWW by mt; a payload without it (older build)
+    // leaves ours alone. Not counted as an update: a copy on the other device is no news worth a status line.
+    mergeCopyMarks(record.copyMarks);
     // NOTE: the live workout (wk) is intentionally NOT refreshed from a merged template —
     // it is a working copy with the user's in-progress sets; a manual save (LWW, mt=now) wins.
 
@@ -8264,7 +8410,7 @@ init();
     const items    = library.filter(e => exportSelected.has(e.id));
     const archItems = archive.filter(e => exportArchSelected.has(e.id));
     if (!items.length && !archItems.length) { customAlert('Nothing is selected.'); return; }
-    const payload = {v:1, schema: APP_SCHEMA, items, archive: archItems, body, bodyFields, equip, hrZones, weekNotes, general};
+    const payload = {v:1, schema: APP_SCHEMA, items, archive: archItems, body, bodyFields, equip, hrZones, weekNotes, general, copyMarks};
     if (gistId && !await manualUploadOk(gistId, token)) return;   // newer / unreadable cloud → ask first (the export modal stays open on "cancel")
     closeModal('exportModal');
     showSyncTooltip('↑ uploading…');
@@ -8481,7 +8627,7 @@ init();
   window.autoSyncOnSave       = autoSyncOnSave;   // hook after a synced collection changes (the wrapped save functions call it themselves)
   loadTombstones(); loadKnownIds();
   // wrap the persistent save functions so deletions also trigger reconcile (tombstone) + push
-  ['saveLibrary','saveArchive','saveBody','saveBodyFields','saveEquip','saveHrZones','saveWeekNotes','saveGeneral'].forEach(fn => {
+  ['saveLibrary','saveArchive','saveBody','saveBodyFields','saveEquip','saveHrZones','saveWeekNotes','saveGeneral','saveCopyMarks'].forEach(fn => {
     const orig = window[fn];
     if (typeof orig === 'function') window[fn] = function() { const r = orig.apply(this, arguments); try { autoSyncOnSave(); } catch(e) {} return r; };
   });
