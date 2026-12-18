@@ -31,6 +31,8 @@ tokeny i data jsou falešné. Návratový kód 0 = vše zelené.
 | hidden page | skrytá stránka s čekajícím pushem ho pošle hned (telefon může tab zmrazit) |
 | delete | smazání na A (tombstone) zmizí i na B |
 | rate limit | při 403 na čtení se nic nenahraje naslepo, appka nezkouší čtení dokola, odložený push odejde po uvolnění limitu |
+| item history (jen `todo`) | ⏱ historie položky najde v revizích gistu její tři verze (nejnovější první), revize bez změny položky přeskočí nečtené (60 „cizích“ revizí → čte se zlomek), podruhé nečte z GitHubu nic (cache v IndexedDB), obnovená verze se nahraje a dorazí na druhé zařízení |
+| deleted items (jen `todo`) | 🗑 koš drží položku na zařízení, které ji smazalo, i na tom, kam smazání dorazilo syncem („removed by sync“); obnova z koše ji vrátí a projde i přes tombstone na druhé zařízení; blok jde do koše i zpět se svými úkoly |
 | newer schema | starší build nenahraje nic, když v cloudu je `schema` novější verze |
 
 `dip-app` má gist šifrovaný → kontroly obsahu gistu se u něj přeskakují a ověřuje se stav zařízení;
@@ -45,8 +47,10 @@ nastavení jde přes skutečný ⚙ flow s testovací passphrase.
   (`window.__t.st()` = `pushing` / `pulling` / čekající push…) a driver, který běží příkazy od skriptu.
 - Zařízení zůstávají otevřená celou dobu; příkazy jdou přes long-poll (`/__cmd`), výsledky zpět (`/__res`).
   „Idle“ = žádný gist request, push, pull ani naplánovaný push 5 vzorků po sobě.
-- Server loguje každý gist request (zařízení se pozná podle tokenu), umí vrátit 304 na `If-None-Match`
-  a vstříknout chybu (403 s `Retry-After`).
+- Server loguje každý gist request (zařízení se pozná podle tokenu, druh čtení `k`: gist / `commits` / `rev`),
+  umí vrátit 304 na `If-None-Match` a vstříknout chybu (403 s `Retry-After`). Jako GitHub drží obsah každé revize
+  (`GET /gists/{id}/{version}`) a celý seznam revizí po stránkách (`GET /gists/{id}/commits?per_page&page`);
+  do samotného gistu vkládá jen nejnovějších 30.
 - Test pracuje s kolekcí `library` přes `saveLibrary()` (obalená sync funkce ve všech appkách). Když appka
   přejmenuje `library` / `saveLibrary`, nebo změní tvar položky, uprav `APPS` v `sync_test.py`.
 
@@ -60,3 +64,8 @@ nastavení jde přes skutečný ⚙ flow s testovací passphrase.
 
 Ověřeno 2026-12-18 (84 kontrol): pracovní kopie vše zelené; kontrolní běh před opravou sync čtení
 (`0842118` workout, `0f564e1` ostatní) 34 selhání; aktuální kód bez `cache:'no-cache'` 48 selhání.
+
+Historie položky + koš (todo, 12 kontrol navíc, 2026-12-18): zelené (historie přečetla 12 ze 72 revizí); kontrolní
+běhy — bez přeskakování úseků se stejným `mt` (`--mutate "if (ihSame(ka, kb)) s.cur.oldest = b; =>if (false) s.cur.oldest = b; "`)
+historie po 30 čteních stojí a nenajde starší verze; bez čtení z cache (`revCacheGet` → `null`) druhé otevření čte 12 revizí;
+bez štítku syncu (`_trashSync = true;` → `;`) se smazání ze syncu tváří jako místní.

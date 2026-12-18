@@ -37,7 +37,8 @@ APPS = {
     'vision':   dict(dir='vision-app', prefix='vision-',
                      mk="{ id: %ID%, name: %NAME%, mt: Date.now(), data: JSON.parse(JSON.stringify(getSessionData())) }"),
     'todo':     dict(dir='todo-app', prefix='todo-app-',
-                     mk="{ id: %ID%, name: %NAME%, type: 'day', data: (d => (d.items = stripDone(d.items), d))(getSessionData()), mt: Date.now() }"),
+                     mk="{ id: %ID%, name: %NAME%, type: 'day', data: (d => (d.items = stripDone(d.items), d))(getSessionData()), mt: Date.now() }",
+                     itemhist=True),   # ⏱ item history (reads gist revisions) + 🗑 deleted items
     'dip':      dict(dir='dip-app', prefix='dip-app-',
                      mk="normSolution({ id: %ID%, name: %NAME%, desc: '', note: '', vars: [defaultVariant()], mt: Date.now() })",
                      encrypted=True),
@@ -175,14 +176,14 @@ class Hub:
         with self.cv:
             return len(self.log)
 
-    def entries(self, dev, methods, since=0):
+    def entries(self, dev, methods, since=0, kind=None):
         if isinstance(methods, str):
             methods = (methods,)
         with self.cv:
-            return [e for e in self.log[since:] if e['dev'] == dev and e['m'] in methods]
+            return [e for e in self.log[since:] if e['dev'] == dev and e['m'] in methods and (kind is None or e.get('k') == kind)]
 
-    def count(self, dev, methods, since=0):
-        return len(self.entries(dev, methods, since))
+    def count(self, dev, methods, since=0, kind=None):
+        return len(self.entries(dev, methods, since, kind))
 
     def record(self, gid):
         with self.cv:
@@ -203,8 +204,13 @@ class Hub:
             self._version(g)
 
     def _version(self, g):
-        g['history'].insert(0, {'version': secrets.token_hex(20), 'committed_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
-                                'change_status': {}, 'user': {'login': 'test'}})
+        """A new revision of the gist as it stands now. GitHub embeds only the newest ones in the gist itself;
+        the whole list is at /gists/{id}/commits and each revision's content at /gists/{id}/{version}."""
+        v = {'version': secrets.token_hex(20), 'committed_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+             'change_status': {}, 'user': {'login': 'test'}}
+        g.setdefault('commits', []).insert(0, v)
+        g.setdefault('revs', {})[v['version']] = dict(g['files'])
+        g['history'].insert(0, v)
         del g['history'][30:]
 
     def add_rule(self, dev, m, status, left, headers=None):
@@ -343,10 +349,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
         parts = path.strip('/').split('/')
         gid = parts[1] if len(parts) > 1 else ''
         body = self.body()
+        # what a GET reads: the gist ('') / its revision list ('commits') / one old revision ('rev')
+        kind = ('commits' if parts[2] == 'commits' else 'rev') if len(parts) == 3 else ''
 
         def done(code, out=b'', headers=None):
             with hub.cv:
-                hub.log.append({'t': time.time(), 'dev': dev, 'm': m, 'gid': gid, 'st': code})
+                hub.log.append({'t': time.time(), 'dev': dev, 'm': m, 'gid': gid, 'st': code, 'k': kind})
                 hub.cv.notify_all()
             self.send(code, out, headers=headers)
 
@@ -372,6 +380,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
             g = hub.gists.get(gid)
         if not g:
             return done(404, '{"message":"Not Found"}')
+        if m == 'GET' and kind == 'commits':
+            qs = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
+            per, page = max(1, min(100, int(qs.get('per_page') or 30))), max(1, int(qs.get('page') or 1))
+            with hub.cv:
+                out = json.dumps(g['commits'][(page - 1) * per:page * per])
+            return done(200, out)
+        if m == 'GET' and kind == 'rev':
+            with hub.cv:
+                files = g['revs'].get(parts[2])
+                out = self.gist_json(gid, dict(g, files=files)) if files is not None else None
+            return done(200, out) if out else done(404, '{"message":"Not Found"}')
         if m == 'GET' and len(parts) <= 3:
             with hub.cv:
                 out = self.gist_json(gid, g)
@@ -689,6 +708,10 @@ class AppRun:
         self.check('rate limit: the held-back upload goes out after the limit clears', sent and (enc or c2 == 'after 403'),
                    'uploaded: %s, cloud item 2 %r' % (sent, c2))
 
+        # 8b · todo-app: ⏱ item history (from the gist's revisions) and 🗑 deleted items
+        if self.app.get('itemhist'):
+            self.item_history(gid, base)
+
         # 9 · the cloud was written by a newer app version → this (older) build must not upload
         if not enc:
             self.say('newer schema')
@@ -699,6 +722,106 @@ class AppRun:
             time.sleep(5.5)
             n = hub.count(B.name, ('PATCH', 'POST'), m)
             self.check('newer app version in the cloud: no upload from the older build', n == 0, '%d upload(s)' % n)
+
+    def item_history(self, gid, base):
+        """todo-app: the versions of an Inbox item are found in the gist's revisions (stretches where it did not
+        change are skipped unread, a second look comes from the local cache), one is put back and syncs; a
+        deleted item is kept on the device that deleted it and on the one the deletion reached by sync, and
+        put back from there (past the tombstone); a block goes into the trash with its tasks and comes back so."""
+        A, B, hub = self.A, self.B, self.hub
+        X, H = base + 50, base + 60
+        inb = 'const x = inbox.find(x => x.id === %d); return x ? x.text + "|" + x.note : null;' % X
+
+        self.say('item history')
+        for i, (text, note) in enumerate((('h1', 'v1'), ('h1', 'v2'), ('h1b', 'v2'))):   # three versions, each uploaded
+            m = hub.mark()
+            if i == 0:
+                A.js('inbox.push(normItem({ id: %d, text: %s, note: %s })); INBOXCTX.save(); renderInbox(); return 1;'
+                     % (X, js_str(text), js_str(note)))
+            else:
+                A.js('const x = inbox.find(x => x.id === %d); x.text = %s; x.note = %s; INBOXCTX.save(); renderInbox(); return 1;'
+                     % (X, js_str(text), js_str(note)))
+            self.wait_write(A, m)
+            A.idle()
+        for k in range(60):                     # then 60 revisions in which the item does not change
+            hub.edit_record(gid, lambda r, k=k: r.__setitem__('filler', k))
+        self.pull(B)
+        total = len(hub.gists[gid]['commits'])
+        hist = ('const i = inbox.findIndex(x => x.id === %d); if (i < 0) throw new Error("no item on this device");'
+                ' openItemEdit(INBOXCTX, i); await openItemHistory(); return 1;') % X
+        done = 'return !!_ih && !_ih.running && (!_ih.stack.length || _ih.paused || !!_ih.err);'
+        state = ('return { err: _ih.err, paused: _ih.paused,'
+                 ' vers: ihRuns(_ih).filter(r => r.k.ok && r.k.present).map(r => r.k.item.text + "|" + r.k.item.note) };')
+        m = hub.mark()
+        B.js(hist)
+        self.wait(lambda: B.js(done), 60, 'the item history on B')
+        st = B.js(state)
+        nread = hub.count(B.name, 'GET', m, kind='rev')
+        self.check('item history: the three versions, newest first', st['vers'] == ['h1b|v2', 'h1|v2', 'h1|v1'] and not st['err'],
+                   'B lists %r (error %r, paused %r)' % (st['vers'], st['err'], st['paused']))
+        self.check('item history: revisions where the item did not change are skipped unread', 0 < nread <= total // 3,
+                   '%d of %d revisions read' % (nread, total))
+        time.sleep(1)                           # the cache writes are not awaited
+        B.js('closeModal("itemHistModal"); closeModal("itemEditModal"); return 1;')
+        m = hub.mark()
+        B.js(hist)
+        self.wait(lambda: B.js(done), 60, 'the item history on B, second look')
+        n2, st2 = hub.count(B.name, 'GET', m, kind='rev'), B.js(state)
+        self.check('item history: a second look reads no revision from GitHub (local cache)', n2 == 0 and st2['vers'] == st['vers'],
+                   '%d revision(s) read, lists %r' % (n2, st2['vers']))
+        m = hub.mark()
+        B.js('const i = ihRuns(_ih).findIndex(r => r.k.ok && r.k.present && r.k.item.note === "v1"); await ihRestore(i); return 1;')
+        v = B.js(inb)
+        back = B.js('return el("itemEditModal").classList.contains("open") && !el("itemHistModal").classList.contains("open");')
+        self.check('item history: restore puts the old version back, the detail opens again', v == 'h1|v1' and back,
+                   'B has %r, detail open again: %s' % (v, back))
+        B.js('closeModal("itemEditModal"); return 1;')
+        self.wait_write(B, m)
+        B.idle()
+        self.pull(A)
+        v = A.js(inb)
+        self.check('item history: the restored version reaches the other device', v == 'h1|v1', 'A has %r' % v)
+
+        self.say('deleted items')
+        trash = ('await __sleep(50); await trashFlush();'
+                 ' return (await trashAll()).filter(e => e.item && e.item.id === %d).map(e => e.via + ":" + e.kind);')
+        put_back = ('await openTrash(); const i = _trashList.findIndex(e => e.item.id === %d); if (i < 0) throw new Error("not in the trash");'
+                    ' await restoreTrash(i); closeModal("trashModal"); return 1;')
+        m = hub.mark()
+        B.js('iDeleteItem(inbox.findIndex(x => x.id === %d)); return 1;' % X)
+        ok = self.poll(lambda: B.js(trash % X) == [':inbox'], 6)
+        self.check('deleted items: the device that deleted the item keeps it', ok, 'B has %r' % B.js(trash % X))
+        self.wait_write(B, m)
+        B.idle()
+        self.pull(A)
+        ok = self.poll(lambda: A.js(trash % X) == ['sync:inbox'], 6)
+        v = A.js(inb)
+        self.check('deleted items: a deletion that came by sync is kept too, marked so', ok and v is None,
+                   'A has %r in the trash, %r in the Inbox' % (A.js(trash % X), v))
+        m = hub.mark()
+        A.js(put_back % X)
+        v, left = A.js(inb), A.js(trash % X)
+        self.check('deleted items: restore puts it back and takes it off the list', v == 'h1|v1' and left == [],
+                   'A has %r, trash %r' % (v, left))
+        self.wait_write(A, m)
+        A.idle()
+        self.pull(B)
+        v = B.js(inb)
+        self.check('deleted items: the restored item is back on the other device (past its tombstone)', v == 'h1|v1', 'B has %r' % v)
+        A.js(('items.push(normItem({ id: %d, text: "Blk", blockType: "TASK" }), normItem({ id: %d, text: "s1", isSubtask: true }),'
+              ' normItem({ id: %d, text: "s2", isSubtask: true })); DAYCTX.save(); renderAll(); return 1;') % (H, H + 1, H + 2))
+        time.sleep(1)                           # flushed into the day (300 ms) and seen by the trash (250 ms)
+        A.js('deleteItem(items.findIndex(x => x.id === %d)); return 1;' % H)
+        blk = ('await trashFlush(); const e = (await trashAll()).find(e => e.item && e.item.id === %d);'
+               ' return e ? e.kind + ":" + e.subs.map(s => s.text).join(",") : null;') % H
+        ok = self.poll(lambda: A.js(blk) == 'day:s1,s2', 6)
+        self.check('deleted items: a deleted block goes in as one entry with its tasks', ok, 'A has %r' % A.js(blk))
+        A.js(put_back % H)
+        order = A.js('const i = items.findIndex(x => x.id === %d); return i < 0 ? null : items.slice(i, i + 3).map(x => x.text + (x.isSubtask ? "*" : ""));' % H)
+        self.check('deleted items: the block comes back with its tasks under it', order == ['Blk', 's1*', 's2*'], 'A has %r' % order)
+        A.idle()
+        errs = [e for d in (A, B) for e in (d.js('return window.__errs || [];') or [])]
+        self.check('item history / deleted items: no page errors', not errs, ' | '.join(errs)[:300])
 
 
 # ── main ──────────────────────────────────────────────────────────────────────────────────────────

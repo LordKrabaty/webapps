@@ -74,6 +74,22 @@ html.dark .modal-bg{background:rgba(255,255,255,.25)}
 .gh-day:first-child{padding-top:0}
 .gh-filters{display:flex;gap:.4rem;flex-wrap:wrap}
 .gh-filters select{flex:1 1 45%;min-width:0;font-family:'DM Sans',sans-serif;font-size:.8rem;padding:.3rem .4rem;border:var(--b);border-radius:var(--r);background:var(--w);color:var(--black);outline:none}
+/* item history (#itemHistModal) + deleted items (#trashModal): the rows are .gh-rev, the modal scrolls
+   (not the list) so a long one keeps its close button at hand */
+.ih-list{max-height:none}
+.ih-list .gh-rev{align-items:flex-start}
+.ih-list .gh-rev-meta{flex:1 1 12rem}
+.ih-text{font-size:.84rem;color:var(--black);word-break:break-word}
+.ih-tag{font-family:'DM Mono',monospace;font-size:.7rem;color:var(--black);border:var(--b);border-radius:var(--r);padding:0 .3rem;margin-left:.35rem;white-space:nowrap}
+.ih-gone{font-size:.76rem;color:var(--muted);font-style:italic;padding:calc(.15rem/var(--pzc,1)) calc(.55rem/var(--pzc,1))}
+.ih-body{flex:1 1 100%;min-width:0;border-top:var(--b);padding-top:calc(.4rem/var(--pzc,1));display:flex;flex-direction:column;gap:calc(.3rem/var(--pzc,1));font-size:.82rem;color:var(--black);line-height:1.5}
+.ih-name{font-weight:500;word-break:break-word}
+.ih-note{white-space:pre-wrap;word-break:break-word;background:var(--off);border-radius:var(--r);padding:calc(.35rem/var(--pzc,1)) calc(.5rem/var(--pzc,1))}
+.ih-task{word-break:break-word;color:var(--dark)}
+.ih-status{font-size:.78rem;color:var(--muted);line-height:1.5;display:flex;flex-wrap:wrap;align-items:center;gap:calc(.4rem/var(--pzc,1))}
+.ih-status:empty{display:none}
+.ih-status .btn-io{flex:0 0 auto;padding:.28rem .65rem}
+.trash-filter{font-family:'DM Sans',sans-serif;font-size:.82rem;padding:.35rem .5rem;border:var(--b);border-radius:var(--r);background:var(--w);color:var(--black);outline:none;width:100%}
 .modal-item{display:flex;align-items:center;gap:.5rem;padding:.35rem .5rem;border-radius:var(--r);border:var(--b);font-size:.83rem;cursor:pointer;user-select:none}
 @media(hover:hover){.modal-item:hover{background:var(--off)}}
 .modal-item.sel{background:var(--black);border-color:var(--black);color:var(--w)}
@@ -345,6 +361,9 @@ textarea::placeholder{color:var(--mid)}
 #undoBtn,#redoBtn{font-family:'DM Sans',sans-serif;font-size:.78rem;color:var(--muted);background:var(--w);border:var(--b);border-radius:var(--r);padding:.33rem .65rem;cursor:pointer;letter-spacing:.02em}
 @media(hover:hover){#undoBtn:not(:disabled):hover,#redoBtn:not(:disabled):hover{background:var(--light);color:var(--black);border-color:var(--dark)}}
 #undoBtn:disabled,#redoBtn:disabled{opacity:.3;cursor:default}
+#trashBtn{font-family:'DM Sans',sans-serif;font-size:.78rem;color:var(--muted);background:var(--w);border:var(--b);border-radius:var(--r);padding:.33rem .65rem;cursor:pointer;display:inline-flex;align-items:center}
+@media(hover:hover){#trashBtn:hover{background:var(--light);color:var(--black);border-color:var(--dark)}}
+#trashBtn .bar-ico{width:1.15em;height:1.15em}   /* as tall as the ↩ ↪ text next to it */
 .fs-ctrl{display:flex;align-items:center;border:var(--bh);border-radius:var(--r);overflow:hidden;flex-shrink:0}
 .fs-btn{width:28px;height:28px;border:none;background:var(--w);color:var(--black);cursor:pointer;font-size:1rem;line-height:1;display:flex;align-items:center;justify-content:center;flex-shrink:0}
 .fs-btn:active{background:var(--light)}
@@ -884,6 +903,7 @@ textarea::placeholder{color:var(--mid)}
     <button id="libToggleBtn" onclick="toggleLibPanel()" title="library">☰</button>
     <button id="undoBtn" onclick="undo()" disabled title="undo (Ctrl+Z)">↩</button>
     <button id="redoBtn" onclick="redo()" disabled title="redo (Ctrl+Y)">↪</button>
+    <button id="trashBtn" onclick="openTrash()" title="deleted items — put back what was deleted by mistake (this device, 60 days)"><svg class="bar-ico" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button>
     <label id="autoSaveLbl" class="btn-sm" style="display:none;align-items:center;gap:.35rem;cursor:pointer;padding:.28rem .65rem" title="Automatically save changes">
       <input type="checkbox" id="autoSaveChk" style="width:12px;height:12px;accent-color:var(--black);cursor:pointer;flex-shrink:0" onchange="toggleAutoSave(this.checked)">
       ⟳
@@ -1466,6 +1486,9 @@ textarea::placeholder{color:var(--mid)}
       </div>
       <div class="modal-row" id="itemEditBlockRow" style="display:none;justify-content:flex-start;gap:.4rem">
         <button class="btn-io" onclick="saveDayBlockAsType()" title="take this block as it stands here — its tasks, times and descriptions — into Blocks: update the type it came from, or save it as a new one">⇪ save as block type</button>
+      </div>
+      <div class="modal-row" id="itemEditHistRow" style="display:none;justify-content:flex-start;gap:.4rem">
+        <button class="btn-io" onclick="openItemHistory()" title="earlier versions of this item, found in the gist's history — look at one, put it back">⏱ history</button>
       </div>
     </div>
     <div class="modal-row" style="margin-top:.1rem">
@@ -3095,6 +3118,8 @@ function openItemEdit(ctx, idx) {
   // a whole block (header + its tasks) can become a block type — only on cards that HAVE blocks
   // (day, Done record, template preview); Inbox and Later are flat single-line lists
   el('itemEditBlockRow').style.display = (!foreign && !item.isSubtask && isBlockCard(ctx)) ? '' : 'none';
+  // ⏱ history: an item of this window's Inbox / day / Later, once there is a gist to look in
+  el('itemEditHistRow').style.display = (ihHome(ctx) && typeof window.revHistoryReady === 'function' && window.revHistoryReady()) ? '' : 'none';
   syncItemPinUi();
   el('itemEditModal').classList.add('open');
   const nameEl = el('itemEditName');
@@ -6099,6 +6124,7 @@ function renderWindowTabs() {
 
 // loads the target window into the global variables and re-renders (WITHOUT saving the outgoing one)
 function activateWindow(id) {
+  trashFlush();                 // the outgoing window's last deletions go to ITS trash, before the globals change
   activeWin = id;
   // The collections below are swapped one by one, so until the last load() the globals are a MIX of both
   // windows. Freeze the sync hook for that stretch — a reconcile against a half-swapped state tombstones
@@ -6128,6 +6154,7 @@ function activateWindow(id) {
   // keep the currently open card when switching windows (e.g. stay on "Later", do not jump back to "Week")
   const keepTab = ['tyden','pristi','pozdeji','inbox','upkeep','hotovo'].find(n => el('tab-' + n)?.classList.contains('active')) || 'tyden';
   switchNotesTab(keepTab);
+  trashRebase();                // the trash compares against this window's items from here on
   // one reconcile now that everything belongs to this window (the saves during the load were frozen);
   // any push it schedules waits for the cloud check below (pull-before-push gate)
   if (typeof window.autoSyncOnSave === 'function') { try { window.autoSyncOnSave(); } catch(e) {} }
@@ -7784,6 +7811,7 @@ function askLoadConflict(conflicts, singular) {
 function closeModal(id) {
   el(id).classList.remove('open');
   if (id === 'itemEditModal') { closeNoteToc(); const f = _ieOnClose; _ieOnClose = null; if (f) f(); }
+  if (id === 'itemHistModal') itemHistClosed();   // stops the search, goes back to the item's detail
 }
 document.addEventListener('click', e => {
   closeBlockMenu();
@@ -10009,6 +10037,7 @@ function deleteSentSources() {
   _sendSources.forEach(src => {
     const idset = new Set((src.ids || []).map(String));
     if (!idset.size) return;
+    idset.forEach(id => _trashSkip.add(id));   // moved, not deleted — the copy at the target has a new id
     if (src.kind === 'day') {
       if (src.date === activePlanDate) {     // source = the currently shown day → delete from the live buffer
         const b = items.length;
@@ -12147,6 +12176,609 @@ function migrateJsonbinToGist() {
   } catch(e) {}
 }
 
+// ── LOCAL STORE (IndexedDB): deleted items + cached gist revisions ───────────────
+// This device only, never synced. Not localStorage: its ~5 MB is shared by every app on this origin, and a
+// deleted note or a cached revision can be big. Without IndexedDB (private mode) the trash lasts only for
+// the session and revisions are read from GitHub every time — nothing else depends on it.
+const LOCAL_DB = 'todo-app-local';
+let _localDb = null;
+function localDb() {
+  if (_localDb) return _localDb;
+  _localDb = new Promise(resolve => {
+    let req;
+    try { req = indexedDB.open(LOCAL_DB, 1); } catch(e) { resolve(null); return; }
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains('trash')) db.createObjectStore('trash', { keyPath: 'k', autoIncrement: true });
+      if (!db.objectStoreNames.contains('revs')) db.createObjectStore('revs', { keyPath: 'k' }).createIndex('at', 'at');
+    };
+    req.onsuccess = () => { const db = req.result; db.onversionchange = () => db.close(); resolve(db); };
+    req.onerror = () => resolve(null);
+  });
+  return _localDb;
+}
+// one transaction: fn(store) makes the requests; resolves with the result of the request it returns
+// (null when it returns none, and on any failure)
+async function localTx(store, mode, fn) {
+  const db = await localDb();
+  if (!db) return null;
+  return new Promise(resolve => {
+    let out = null;
+    try {
+      const tx = db.transaction(store, mode);
+      const r = fn(tx.objectStore(store));
+      if (r) r.onsuccess = () => { out = r.result; };
+      tx.oncomplete = () => resolve(out);
+      tx.onerror = tx.onabort = () => resolve(null);
+    } catch(e) { resolve(null); }
+  });
+}
+// A gist revision never changes (its id is a commit hash): once read, it is kept here gzipped and the item
+// history / version history take it from here instead of from GitHub (rate limit, mobile data).
+const REV_CACHE_MAX = 200;   // revisions kept — the ones stored first go first
+async function gzipText(s) {
+  if (typeof CompressionStream !== 'function') return s;
+  try { return await new Response(new Blob([s]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer(); }
+  catch(e) { return s; }
+}
+async function gunzipText(v) {
+  if (typeof v === 'string') return v;
+  return new Response(new Blob([v]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+}
+async function revCacheGet(gistId, version) {
+  const row = await localTx('revs', 'readonly', st => st.get(gistId + ':' + version));
+  if (!row || row.data == null) return null;
+  try { return await gunzipText(row.data); } catch(e) { return null; }
+}
+async function revCachePut(gistId, version, text) {
+  const data = await gzipText(text);
+  await localTx('revs', 'readwrite', st => { st.put({ k: gistId + ':' + version, at: Date.now(), data }); });
+  const n = await localTx('revs', 'readonly', st => st.count());
+  if (!(n > REV_CACHE_MAX)) return;
+  await localTx('revs', 'readwrite', st => {
+    let left = n - REV_CACHE_MAX;
+    const cur = st.index('at').openKeyCursor();
+    cur.onsuccess = () => { const c = cur.result; if (!c || left-- <= 0) return; st.delete(c.primaryKey); c.continue(); };
+  });
+}
+
+// ── shared by the trash and the item history ─────────────────────────────────────
+function placeLabel(kind, key) {
+  if (kind === 'inbox') return 'Inbox';
+  if (kind === 'month') return 'Later · ' + monthLabel(key).toLowerCase();
+  if (kind === 'plan') return 'plan · ' + formatDateCz(key);
+  return formatDateCz(key);
+}
+function itemLine(it) { const ic = it.isSubtask ? '' : itemIcon(it); return (ic ? ic + ' ' : '') + String(it.text || '').trim(); }
+// "description 5 lines · 2/6 ☑ · 3 tasks" — tells versions / deleted items apart at a glance
+function itemSummary(it, subs) {
+  const out = [], note = String(it.note || '').trim();
+  if (note) { const n = note.split('\n').length; out.push('description ' + n + (n === 1 ? ' line' : ' lines')); }
+  const { done, total } = chkCounts({ note }); if (total) out.push(done + '/' + total + ' ☑');
+  if (subs && subs.length) { const d = subs.filter(x => x && x.done).length; out.push(subs.length + (subs.length === 1 ? ' task' : ' tasks') + (d ? ' · ' + d + ' done' : '')); }
+  return out;
+}
+// the whole item, read-only: name, description (rendered like everywhere else), its tasks
+function itemBodyHtml(it, subs) {
+  const note = String(it.note || '');
+  return '<div class="ih-body">'
+    + '<div class="ih-name">' + (it.done ? '✓ ' : '') + esc(itemLine(it) || '—') + (it.urgent ? ' !' : '') + '</div>'
+    + (note.trim() ? '<div class="md ih-note">' + noteDisplay(note) + '</div>' : '')
+    + (subs || []).map(x => '<div class="ih-task">' + (x && x.done ? '☑ ' : '☐ ') + esc(String((x && x.text) || '')) + '</div>').join('')
+    + '</div>';
+}
+const hhmm = t => String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0');
+
+// ── 🗑 DELETED ITEMS (this device only) ───────────────────────────────────────────
+// Whatever leaves the Inbox, a day or a Later month — ✕, delete in the detail, a cleared week, a day a
+// template replaced, tasks a restored version dropped, and a deletion that came in by sync — is kept
+// here for TRASH_DAYS, long after ↩ stops reaching it. It works by comparison, not by hooking each way of
+// deleting: after a save of those lists, the items that are gone everywhere (by id — a move keeps it) are
+// stored with the place they left. "→ … .del" gives the moved copy a new id, so its sources are told apart
+// (_trashSkip). Plans and templates are copies and are not watched. Per window; never synced — putting an
+// item back is an ordinary edit, and that syncs.
+const TRASH_MAX = 300, TRASH_DAYS = 60;
+let _trashIdx = null;            // { win, map: id → { kind, key, pos, parent, item } } as of the last check
+let _trashTimer = null, _trashSync = false;
+const _trashSkip = new Set();    // ids that left by a move (→ … .del): they live on at the target
+let _trashMem = [], _trashMemK = 0;   // without IndexedDB: kept for this session only
+function trashSnapshot() {
+  const map = new Map();
+  const add = (list, kind, key) => {
+    let parent = null;
+    (Array.isArray(list) ? list : []).forEach((it, pos) => {
+      if (!it || it.isGhost || it.id == null) return;
+      if (!it.isSubtask) parent = it.id;
+      map.set(String(it.id), { kind, key, pos, parent: it.isSubtask ? parent : null, item: it });
+    });
+  };
+  add(inbox, 'inbox', '');
+  weekDays.forEach(d => { if (d) add(d.items, 'day', d.date); });   // the open day too — its edits are flushed here before saveWeek
+  later.forEach(b => { if (b) add(b.items, 'month', b.ym); });
+  return map;
+}
+function trashRebase() { _trashIdx = { win: activeWin, map: trashSnapshot() }; _trashSkip.clear(); }
+// after a save of a watched list (see the wrappers below); a burst of saves → one comparison
+function trashSchedule() {
+  if (typeof window.syncApplyingRemote === 'function' && window.syncApplyingRemote()) _trashSync = true;
+  clearTimeout(_trashTimer);
+  _trashTimer = setTimeout(trashCheck, 250);
+}
+// the comparison still waiting, now — before a window switch / a sync merge / opening the trash
+function trashFlush() { if (!_trashTimer) return null; clearTimeout(_trashTimer); return trashCheck(); }
+function trashCheck() {
+  _trashTimer = null;
+  const prev = _trashIdx, via = _trashSync ? 'sync' : '';
+  _trashSync = false;
+  if (!prev || prev.win !== activeWin) { trashRebase(); return null; }
+  const now = trashSnapshot();
+  _trashIdx = { win: activeWin, map: now };
+  const gone = [];
+  prev.map.forEach((v, id) => { if (!now.has(id) && !_trashSkip.has(id)) gone.push(v); });
+  _trashSkip.clear();
+  if (!gone.length) return null;
+  const goneIds = new Set(gone.map(v => String(v.item.id)));
+  const withBlock = v => v.item.isSubtask && v.parent != null && goneIds.has(String(v.parent));
+  const clone = x => { const c = JSON.parse(JSON.stringify(x)); delete c.isGhost; return c; };
+  const at = Date.now(), entries = [];
+  gone.forEach(v => {
+    if (withBlock(v)) return;                                 // goes along with its block
+    const subs = v.item.isSubtask ? [] : gone.filter(s => withBlock(s) && String(s.parent) === String(v.item.id)).sort((a, b) => a.pos - b.pos);
+    entries.push({ win: activeWin, at, via, kind: v.kind, key: v.key, pos: v.pos, parent: v.item.isSubtask ? v.parent : null,
+                   item: clone(v.item), subs: subs.map(s => clone(s.item)) });
+  });
+  return trashAdd(entries);
+}
+async function trashAdd(entries) {
+  if (!(await localDb())) { entries.forEach(e => _trashMem.push({ ...e, k: ++_trashMemK })); _trashMem = _trashMem.slice(-TRASH_MAX); return; }
+  await localTx('trash', 'readwrite', st => { entries.forEach(e => st.add(e)); });
+  await trashPrune();
+}
+async function trashAll() {
+  if (!(await localDb())) return _trashMem.slice();
+  return (await localTx('trash', 'readonly', st => st.getAll())) || [];
+}
+async function trashRemove(keys) {
+  const ks = new Set(keys);
+  if (!(await localDb())) { _trashMem = _trashMem.filter(e => !ks.has(e.k)); return; }
+  await localTx('trash', 'readwrite', st => { ks.forEach(k => st.delete(k)); });
+}
+// older than TRASH_DAYS, and past the newest TRASH_MAX (all windows together)
+async function trashPrune() {
+  const all = (await trashAll()).sort((a, b) => (a.at - b.at) || (a.k - b.k));
+  const cutoff = Date.now() - TRASH_DAYS * 864e5;
+  const drop = all.filter((e, i) => !(e.at > cutoff) || i < all.length - TRASH_MAX).map(e => e.k);
+  if (drop.length) await trashRemove(drop);
+}
+// the saves of the watched lists (the sync wraps them too, later — both run)
+['saveInbox', 'saveWeek', 'saveLater'].forEach(fn => {
+  const orig = window[fn];
+  if (typeof orig === 'function') window[fn] = function() { const r = orig.apply(this, arguments); try { trashSchedule(); } catch(e) {} return r; };
+});
+
+let _trashList = [];             // this window's entries, newest first, as listed
+const _trashOpen = new Set();    // entries shown whole (by key)
+async function openTrash() {
+  await trashFlush();            // a deletion of the last moment belongs in the list
+  el('trashFilter').value = ''; _trashOpen.clear(); _trashList = [];
+  el('trashList').innerHTML = '<p style="color:var(--muted);font-size:.82rem">loading…</p>';
+  el('trashModal').classList.add('open');
+  await trashPrune();
+  await trashReload();
+}
+async function trashReload() {
+  const all = await trashAll();
+  _trashList = all.filter(e => e && e.win === activeWin && e.item && typeof e.item === 'object').sort((a, b) => (b.at - a.at) || (b.k - a.k));
+  renderTrash();
+}
+function renderTrash() {
+  const q = (el('trashFilter').value || '').trim().toLowerCase();
+  let lastDay = null;
+  const rows = _trashList.map((e, i) => {
+    const it = e.item, subs = Array.isArray(e.subs) ? e.subs.filter(x => x && typeof x === 'object') : [];
+    if (q && ![it, ...subs].some(x => (String(x.text || '') + '\n' + String(x.note || '')).toLowerCase().includes(q))) return '';
+    const t = new Date(e.at), ok = !isNaN(t), day = ok ? isoOfDate(t) : '';
+    let head = '';
+    if (day !== lastDay) { lastDay = day; head = '<div class="gh-day">deleted ' + esc(day ? formatDateCz(day) : '— unknown date') + '</div>'; }
+    const sum = [placeLabel(e.kind, e.key)].concat(itemSummary(it, subs), e.via === 'sync' ? ['removed by sync'] : []).join(' · ');
+    const open = _trashOpen.has(e.k);
+    return head + '<div class="gh-rev"><div class="gh-rev-meta">'
+      + '<span class="gh-rev-date">' + esc(ok ? hhmm(t) : '') + '</span>'
+      + '<span class="ih-text">' + (it.done ? '✓ ' : '') + esc(itemLine(it) || '—') + '</span>'
+      + '<span class="gh-rev-sum">' + esc(sum) + '</span></div>'
+      + '<div class="gh-rev-btns"><button class="btn-io" onclick="toggleTrashOpen(' + i + ')">' + (open ? 'hide' : 'show') + '</button>'
+      + '<button class="btn-io" onclick="restoreTrash(' + i + ')" title="put it back where it was">restore</button>'
+      + '<button class="btn-io" onclick="forgetTrash(' + i + ')" title="delete for good">✕</button></div>'
+      + (open ? itemBodyHtml(it, subs) : '') + '</div>';
+  }).join('');
+  el('trashList').innerHTML = rows || '<p style="color:var(--muted);font-size:.82rem">'
+    + (q ? 'Nothing deleted matches the filter.' : 'Nothing deleted here in the last ' + TRASH_DAYS + ' days.') + '</p>';
+}
+function toggleTrashOpen(i) {
+  const e = _trashList[i]; if (!e) return;
+  if (_trashOpen.has(e.k)) _trashOpen.delete(e.k); else _trashOpen.add(e.k);
+  renderTrash();
+}
+async function restoreTrash(i) {
+  const e = _trashList[i]; if (!e) return;
+  if (!trashPutBack(e)) return;
+  await trashRemove([e.k]);
+  await trashReload();
+  showStatusMsg('🗑 put back · ' + placeLabel(e.kind, e.key), 2600);
+}
+async function forgetTrash(i) {
+  const e = _trashList[i]; if (!e) return;
+  await trashRemove([e.k]);
+  await trashReload();
+}
+async function emptyTrash() {
+  if (!_trashList.length) return;
+  const n = _trashList.length;
+  if (!await customConfirm('Delete the ' + n + (n === 1 ? ' deleted item' : ' deleted items') + ' of this window for good?', 'empty')) return;
+  await trashRemove(_trashList.map(e => e.k));
+  await trashReload();
+}
+// back where it was: the same list (a day / month that is gone is made again), the same spot — never in
+// the middle of a block; a task whose block is gone becomes a plain item. An id that is in use again
+// (put back twice, or it came back by sync) gets a new one. An ordinary edit → its record is stamped and syncs.
+function trashPutBack(e) {
+  let ctx;
+  if (e.kind === 'inbox') ctx = INBOXCTX;
+  else if (e.kind === 'month') { if (!e.key) return false; laterBucket(e.key); ctx = MCTX(e.key); }
+  else if (e.kind === 'day' && e.key) {
+    if (e.key === activePlanDate) ctx = DAYCTX;
+    else {
+      let rec = weekDays.find(d => d && d.date === e.key);
+      if (!rec) { rec = { id: Date.now() + Math.random(), date: e.key, items: [], windowStart, windowEnd, note: '', mt: Date.now() }; weekDays.push(rec); }
+      ctx = DNCTX('weekDay', rec.id);
+    }
+  } else return false;
+  const list = ctx.list, used = new Set(trashSnapshot().keys());
+  items.forEach(x => { if (x && x.id != null) used.add(String(x.id)); });   // the open day's buffer, not flushed yet
+  const fresh = x => {
+    const c = normItem(JSON.parse(JSON.stringify(x)));
+    delete c.isGhost;
+    if (used.has(String(c.id)) || !idOk(c.id)) c.id = Date.now() + Math.random();
+    used.add(String(c.id));
+    return c;
+  };
+  const it = fresh(e.item);
+  const subs = (Array.isArray(e.subs) ? e.subs : []).filter(x => x && typeof x === 'object').map(fresh);
+  subs.forEach(c => { c.isSubtask = true; });
+  let at = null;
+  if (it.isSubtask) {
+    const p = e.parent != null ? list.findIndex(x => x && !x.isSubtask && String(x.id) === String(e.parent)) : -1;
+    if (p >= 0) at = blockSpanEnd(list, p);
+    else { it.isSubtask = false; it.blockType = 'TASK'; }    // its block is gone → a plain item
+  }
+  if (at == null) {
+    at = Math.max(0, Math.min(list.length, +e.pos || 0));
+    while (at < list.length && list[at] && list[at].isSubtask) at++;
+  }
+  // a recurring occurrence: its delete wrote a "skip" on the rule — take it back, or the item and the
+  // rule would disagree; a rule that is gone leaves a plain item
+  let recT = false;
+  [it].concat(subs).forEach(x => {
+    if (x.recurId == null) return;
+    const rec = recurrences.find(r => r.id === x.recurId);
+    if (!rec) { x.recurId = null; return; }
+    const k = e.kind === 'month' ? laterSkipKey(x, e.key) : e.kind === 'day' ? e.key : null;
+    if (k && rec.exceptions && rec.exceptions[k] === 'skip') { delete rec.exceptions[k]; rec.mt = Date.now(); recT = true; }
+  });
+  if (recT) saveRecur();
+  ctx.undo();
+  list.splice(at, 0, it, ...subs);
+  ctx.save(); ctx.render();
+  if (ctx.kind === 'done' && el('pane-hotovo')?.classList.contains('active')) renderWeekTab();
+  return true;
+}
+
+// ── ⏱ ITEM HISTORY (the versions of one item, from the gist's revisions) ───────────
+// Every upload of this window's gist is a revision GitHub keeps, so an item's past versions are stored
+// already — nothing extra is written or synced for this. The history finds them: it reads revisions
+// (window.revLoad — from the local cache when it can) and halves the stretch between two of them until
+// the item's changes are pinned down. Where the record holding the item carries the same mt at both ends,
+// nothing in it changed in between (every edit stamps a newer one), so that stretch is skipped unread — a
+// few dozen reads cover hundreds of revisions. Restoring a version is an ordinary edit of the item, so it
+// syncs like any other; the version it replaced stays in the history once uploaded.
+const IH_BATCH = 30;   // revisions read from GitHub per run (cached ones are free) — then "continue"
+const IH_PAGES = 3;    // pages of the revision list (100 each) per reach back
+let _ih = null;        // the open history (openItemHistory)
+// where the item of a detail lives, as a key into a payload; null = no history (another window's item, a
+// template draft, a stand-in like an evaluation)
+function ihHome(ctx) {
+  if (!ctx || ctx.standIn) return null;
+  if (ctx.kind === 'inbox') return { kind: 'inbox', key: '' };
+  if (ctx.kind === 'month') return ctx.ym ? { kind: 'month', key: ctx.ym } : null;
+  if (ctx.kind === 'day') return activePlanDate ? { kind: 'day', key: activePlanDate } : null;
+  if (ctx.kind === 'done') {
+    const rec = getInlinePreviewRecord(ctx.type, ctx.id);
+    return rec && rec.date ? { kind: ctx.type === 'weekPlan' ? 'plan' : 'day', key: rec.date } : null;
+  }
+  return null;
+}
+// the item as it is here now → { ctx, idx } (null = gone)
+function ihResolve(home, id) {
+  const sid = String(id), find = list => (Array.isArray(list) ? list : []).findIndex(it => it && !it.isGhost && String(it.id) === sid);
+  let i;
+  if (home.kind === 'inbox') return (i = find(inbox)) < 0 ? null : { ctx: INBOXCTX, idx: i };
+  if (home.kind === 'month') { const b = later.find(x => x.ym === home.key); return (i = find(b && b.items)) < 0 ? null : { ctx: MCTX(home.key), idx: i }; }
+  if (home.kind === 'day' && home.key === activePlanDate) return (i = find(items)) < 0 ? null : { ctx: DAYCTX, idx: i };
+  const rec = (home.kind === 'plan' ? weekPlans : weekDays).find(d => d && d.date === home.key);
+  return (i = find(rec && rec.items)) < 0 ? null : { ctx: DNCTX(home.kind === 'plan' ? 'weekPlan' : 'weekDay', rec.id), idx: i };
+}
+// the tasks under a block (none for a task)
+function ihSubs(list, i) {
+  const out = [], it = list[i];
+  if (!it || it.isSubtask) return out;
+  for (let j = i + 1; j < list.length && list[j] && list[j].isSubtask; j++) if (!list[j].isGhost) out.push(list[j]);
+  return out;
+}
+// JSON with sorted keys — the same content gives the same text whatever order its fields were written in
+function canonJson(v) {
+  if (Array.isArray(v)) return '[' + v.map(canonJson).join(',') + ']';
+  if (v && typeof v === 'object') return '{' + Object.keys(v).sort().filter(k => v[k] !== undefined).map(k => JSON.stringify(k) + ':' + canonJson(v[k])).join(',') + '}';
+  return JSON.stringify(v === undefined ? null : v);
+}
+// the content of a version: normalized (an older build's copy lacks the defaulted fields), without the id,
+// the edit stamp and the pin (pinning is not part of a version)
+function ihStrip(it) { const o = normItem({ ...it, id: 0 }) || {}; delete o.id; delete o.mt; delete o.pin; delete o.isGhost; return o; }
+function ihSig(item, subs) { return canonJson([ihStrip(item), subs.map(ihStrip)]); }
+// the item in one payload: its home first; a move keeps the id (Later → a day), so then anywhere —
+// plans copy their day's ids, so only a plan's item looks in plans
+function ihFindIn(rec, kind, key, sid) {
+  const at = list => Array.isArray(list) ? list.findIndex(it => it && typeof it === 'object' && String(it.id) === sid) : -1;
+  if (kind === 'inbox') { const i = at(rec.inbox); return i < 0 ? null : { kind, key: '', list: rec.inbox, i, rmt: 0 }; }
+  const arr = kind === 'day' ? rec.weekDays : kind === 'plan' ? rec.weekPlans : rec.later;
+  for (const r of (Array.isArray(arr) ? arr : [])) {
+    if (!r || typeof r !== 'object') continue;
+    const k = kind === 'month' ? r.ym : r.date;
+    if (key != null && k !== key) continue;
+    const i = at(r.items);
+    if (i >= 0) return { kind, key: k, list: r.items, i, rmt: +r.mt || 0 };
+  }
+  return null;
+}
+// → { ok, present, loc, rmt, item, subs, sig, device }; rmt = the mt of what holds the item (an Inbox item:
+// its own and its tasks'; a day / plan / month: the record's)
+function ihKeyOf(rec, home, sid) {
+  if (!rec || typeof rec !== 'object') return { ok: false };
+  const device = typeof rec.device === 'string' ? rec.device : '';
+  let f = ihFindIn(rec, home.kind, home.key, sid);
+  if (!f) for (const k of (home.kind === 'plan' ? ['plan', 'day', 'month', 'inbox'] : ['day', 'month', 'inbox'])) if ((f = ihFindIn(rec, k, null, sid))) break;
+  if (!f) return { ok: true, present: false, device };
+  const item = f.list[f.i], subs = ihSubs(f.list, f.i);
+  const rmt = f.kind === 'inbox' ? [item].concat(subs).reduce((m, x) => Math.max(m, +x.mt || 0), 0) : f.rmt;
+  return { ok: true, present: true, loc: f.kind + ':' + f.key, rmt, item, subs, sig: ihSig(item, subs), device };
+}
+// nothing changed between the two revisions / the item reads the same at both
+const ihSame = (a, b) => a.ok && b.ok && a.present === b.present && (!a.present || (a.loc === b.loc && a.rmt === b.rmt && a.sig === b.sig));
+const ihSameVersion = (a, b) => a.present === b.present && (!a.present || a.sig === b.sig);
+
+async function openItemHistory() {
+  const ctx = _itemEditCtx, item = _itemEditItem, home = ihHome(ctx);
+  if (!item || !home || !(typeof window.revHistoryReady === 'function' && window.revHistoryReady())) return;
+  saveItemEdit();            // what was typed is the current version (this closes the detail — closing the history reopens it)
+  const s = { id: item.id, sid: String(item.id), home, win: activeWin, revs: [], seen: new Set(), page: 1, allPages: false,
+              keys: new Map(), stack: [], cur: null, vers: [], running: false, paused: false, err: '', fails: 0, batch: 0, open: new Set() };
+  _ih = s;
+  el('ihSub').textContent = (itemLine(item) || '—') + ' · ' + placeLabel(home.kind, home.key);
+  el('ihList').innerHTML = '<p style="color:var(--muted);font-size:.82rem">looking for versions…</p>';
+  el('ihStatus').innerHTML = '';
+  el('itemHistModal').classList.add('open');
+  ihContinue();
+}
+// the revision list, newest first — a revision pushed meanwhile shifts the pages, so one seen already is skipped
+async function ihMorePages(s) {
+  for (let n = 0; n < IH_PAGES && !s.allPages; n++) {
+    const batch = await window.revCommitsPage(s.page);
+    if (_ih !== s) return;
+    s.page++;
+    batch.forEach(r => { if (!s.seen.has(r.version)) { s.seen.add(r.version); s.revs.push(r); } });
+    if (batch.length < 100) s.allPages = true;
+  }
+}
+async function ihKey(s, i) {
+  if (s.keys.has(i)) return s.keys.get(i);
+  let k;
+  try {
+    const { rec, net } = await window.revLoad(s.revs[i].version);
+    if (net) s.batch++;
+    k = ihKeyOf(rec, s.home, s.sid);
+    s.fails = 0;
+  } catch(e) {
+    // offline / rate limit / one failing after another → stop and offer "try again"; a single bad revision is passed over
+    if (e.rate || !e.http || ++s.fails >= 3) throw e;
+    k = { ok: false };
+  }
+  s.keys.set(i, k);
+  return k;
+}
+// the run of revisions s.cur holds one version of the item; b is the next older revision read
+function ihStep(s, b, kb) {
+  const cur = s.cur;
+  if (!kb.ok) { cur.oldest = b; return; }                                         // unreadable → passed over
+  if (!cur.k.ok) { s.cur = { k: kb, newest: cur.newest, oldest: b }; return; }
+  if (ihSameVersion(cur.k, kb)) { cur.oldest = b; return; }
+  s.vers.push(cur);
+  s.cur = { k: kb, newest: b, oldest: b };
+}
+async function ihRun(s) {
+  if (s.running || _ih !== s) return;
+  s.running = true; s.paused = false; s.err = ''; s.batch = 0;
+  ihStatus();
+  let shown = -1;
+  try {
+    if (!s.cur && s.revs.length) s.cur = { k: await ihKey(s, 0), newest: 0, oldest: 0 };
+    while (s.stack.length && _ih === s) {
+      if (s.batch >= IH_BATCH) { s.paused = true; break; }
+      const [a, b] = s.stack[s.stack.length - 1];
+      const ka = await ihKey(s, a), kb = await ihKey(s, b);
+      if (_ih !== s) return;
+      s.stack.pop();
+      if (ihSame(ka, kb)) s.cur.oldest = b;                                       // unchanged in between → skipped unread
+      else if (b - a <= 1) ihStep(s, b, kb);                                      // neighbours: it changed exactly at b
+      else { const m = (a + b) >> 1; s.stack.push([m, b], [a, m]); }              // the newer half first → newest versions show first
+      if (s.vers.length !== shown) { shown = s.vers.length; ihRender(); } else ihStatus();
+    }
+  } catch(e) { if (_ih === s) s.err = e && e.rate ? 'rate' : 'net'; }
+  finally { s.running = false; if (_ih === s) ihRender(); }
+}
+// first open, "continue", "try again"
+async function ihContinue() {
+  const s = _ih; if (!s || s.running) return;
+  if (!s.revs.length && !s.allPages) {
+    s.running = true; s.err = ''; ihStatus();
+    try { await ihMorePages(s); }
+    catch(e) { if (_ih === s) s.err = e && e.rate ? 'rate' : 'list'; }
+    finally { s.running = false; }
+    if (_ih !== s) return;
+    if (s.err || !s.revs.length) { ihRender(); return; }
+    s.stack.push([0, s.revs.length - 1]);
+  }
+  ihRun(s);
+}
+// the oldest version read still exists at the end of the list → the next pages of revisions
+async function ihOlder() {
+  const s = _ih; if (!s || s.running || s.allPages) return;
+  const n0 = s.revs.length;
+  s.running = true; s.err = ''; ihStatus();
+  try { await ihMorePages(s); }
+  catch(e) { if (_ih === s) s.err = e && e.rate ? 'rate' : 'list'; }
+  finally { s.running = false; }
+  if (_ih !== s) return;
+  if (s.revs.length > n0) s.stack.push([n0 - 1, s.revs.length - 1]);
+  if (s.err || !s.stack.length) { ihRender(); return; }
+  ihRun(s);
+}
+function ihWhen(s, idx) {
+  const rev = s.revs[idx], t = rev && rev.committed_at ? new Date(rev.committed_at) : null, ok = t && !isNaN(t);
+  return { day: ok ? isoOfDate(t) : '', time: ok ? hhmm(t) : '??:??', device: (s.keys.get(idx) || {}).device || '' };
+}
+// what changed against the next older version
+function ihDiff(a, b) {
+  const x = ihStrip(a.item), y = ihStrip(b.item), out = [];
+  if (x.text !== y.text) out.push('name');
+  if (x.note !== y.note) out.push('description');
+  if (x.done !== y.done) out.push(x.done ? 'ticked off' : 'unticked');
+  if (x.urgent !== y.urgent) out.push(x.urgent ? 'urgent' : 'not urgent');
+  if (x.duration !== y.duration) out.push('length');
+  if (x.isEvent !== y.isEvent || x.eventStart !== y.eventStart || x.eventEnd !== y.eventEnd) out.push('time');
+  if (x.dayLabel !== y.dayLabel || x.dayEnd !== y.dayEnd) out.push('day');
+  if (x.icon !== y.icon) out.push('icon');
+  if (x.blockType !== y.blockType) out.push('type');
+  if (canonJson(a.subs.map(ihStrip)) !== canonJson(b.subs.map(ihStrip))) out.push('tasks');
+  return out.length ? out.join(', ') : 'other details';
+}
+function ihRuns(s) { return s.cur ? s.vers.concat([s.cur]) : s.vers.slice(); }
+function ihRender() {
+  const s = _ih; if (!s) return;
+  const runs = ihRuns(s), t = ihResolve(s.home, s.id);
+  const nowSig = t ? ihSig(t.ctx.list[t.idx], ihSubs(t.ctx.list, t.idx)) : null;
+  const finished = !s.stack.length && !s.running && !s.err;
+  let html = '', lastDay = null, any = false;
+  const first = runs.find(r => r.k.ok);
+  if (nowSig != null && first && first.k.present && first.k.sig !== nowSig)
+    html += '<div class="ih-gone">changed here since the last upload — the newest entry below is the copy in the cloud</div>';
+  runs.forEach((run, i) => {
+    const k = run.k, isLast = i === runs.length - 1;
+    if (!k.ok) return;
+    if (!k.present && isLast && finished) return;              // before the item existed
+    const w = ihWhen(s, run.oldest), early = isLast && !finished ? ' or earlier' : '';
+    if (w.day !== lastDay) { lastDay = w.day; html += '<div class="gh-day">' + esc(w.day ? formatDateCz(w.day) : 'unknown date') + '</div>'; }
+    if (!k.present) { html += '<div class="ih-gone">' + esc(w.time + early) + ' — not in the cloud (deleted, or not uploaded yet)</div>'; return; }
+    any = true;
+    const older = runs.slice(i + 1).find(r => r.k.ok);
+    const chg = older ? (older.k.present ? 'changed: ' + ihDiff(k, older.k) : 'created') : (isLast && finished && s.allPages ? 'oldest version kept' : '');
+    const now = k.sig === nowSig;
+    const open = s.open.has(run.newest);
+    html += '<div class="gh-rev"><div class="gh-rev-meta">'
+      + '<span class="gh-rev-date">' + esc(w.time + early) + (w.device ? ' · ' + esc(w.device) : '') + (now ? '<span class="ih-tag">= now</span>' : '') + '</span>'
+      + '<span class="ih-text">' + (k.item.done ? '✓ ' : '') + esc(itemLine(k.item) || '—') + '</span>'
+      + '<span class="gh-rev-sum">' + esc((chg ? [chg] : []).concat(itemSummary(k.item, k.subs)).join(' · ')) + '</span></div>'
+      + '<div class="gh-rev-btns"><button class="btn-io" onclick="ihToggle(' + i + ')">' + (open ? 'hide' : 'show') + '</button>'
+      + (now ? '' : '<button class="btn-io" onclick="ihRestore(' + i + ')" title="put this version back">restore</button>') + '</div>'
+      + (open ? itemBodyHtml(k.item, k.subs) : '') + '</div>';
+  });
+  if (!any) {
+    const msg = s.err ? '' : !s.revs.length && !s.running ? 'This window\'s gist has no history yet.'
+      : finished ? 'No version of this item in the cloud yet — it shows up here after its first upload.' : 'looking for versions…';
+    if (msg) html += '<p style="color:var(--muted);font-size:.82rem">' + esc(msg) + '</p>';
+  }
+  el('ihList').innerHTML = html;
+  ihStatus();
+}
+function ihStatus() {
+  const s = _ih; if (!s) return;
+  const n = s.revs.length, read = s.keys.size;
+  const again = '<button class="btn-io" onclick="ihContinue()">try again</button>';
+  let h = '';
+  if (s.err === 'rate') h = '⚠ GitHub is pausing requests for a moment. ' + again;
+  else if (s.err === 'list') h = '⚠ The list of revisions did not load. ' + again;
+  else if (s.err === 'net') h = '⚠ Reading the history stopped (offline?). ' + again;
+  else if (s.running) h = n ? 'reading revisions… ' + read + ' of ' + n : 'loading the list of revisions…';
+  else if (s.paused) h = read + ' of ' + n + ' revisions read · <button class="btn-io" onclick="ihContinue()">continue</button>';
+  else if (n && s.cur && s.cur.k.ok && s.cur.k.present && !s.stack.length) {
+    const w = ihWhen(s, n - 1);
+    h = s.allPages ? 'The gist\'s history starts here.'
+      : 'Searched back to ' + esc(w.day ? formatDateCz(w.day) : '?') + '. <button class="btn-io" onclick="ihOlder()">search older</button>';
+  }
+  el('ihStatus').innerHTML = h;
+}
+function ihToggle(i) {
+  const s = _ih, run = s && ihRuns(s)[i]; if (!run) return;
+  if (s.open.has(run.newest)) s.open.delete(run.newest); else s.open.add(run.newest);
+  ihRender();
+}
+async function ihRestore(i) {
+  const s = _ih, run = s && ihRuns(s)[i];
+  if (!run || !run.k.ok || !run.k.present || activeWin !== s.win) return;
+  const t = ihResolve(s.home, s.id);
+  if (!t) { await customAlert('The item is not here anymore — if it was deleted, it is in 🗑 deleted items (header).'); return; }
+  const w = ihWhen(s, run.oldest), when = (w.day ? formatDateCz(w.day) + ' ' : '') + w.time;
+  const cur = t.ctx.list[t.idx], nNow = ihSubs(t.ctx.list, t.idx).length, nThen = run.k.subs.length;
+  const tasks = !cur.isSubtask && (nNow || nThen) ? ' Its tasks are put back too (' + nNow + ' now → ' + nThen + ') — the ones that go end up in 🗑 deleted items.' : '';
+  if (!await customConfirm('Put back the version from ' + when + '?' + tasks, 'restore')) return;
+  if (_ih !== s) return;
+  const t2 = ihResolve(s.home, s.id); if (!t2) return;            // gone while the question was open
+  ihApplyVersion(t2.ctx, t2.idx, run.k);
+  closeModal('itemHistModal');                                    // → the detail opens again, with the version in it
+  showStatusMsg('⏱ version from ' + when + ' put back', 2600);
+}
+// the version replaces the item in place: its id, its place in a block, the occurrence link and the pin stay
+// as they are now; a block gets its tasks of that version (a task id that sits elsewhere now gets a new one)
+function ihApplyVersion(ctx, idx, k) {
+  const list = ctx.list, cur = list[idx];
+  const it = normItem({ ...JSON.parse(JSON.stringify(k.item)), id: cur.id, isSubtask: !!cur.isSubtask, recurId: cur.recurId != null ? cur.recurId : null, mt: +cur.mt || 0 });
+  delete it.isGhost;
+  if (cur.isSubtask) it.blockType = cur.blockType;               // a task belongs to the block it sits under now
+  if (cur.pin) it.pin = cur.pin; else delete it.pin;
+  const end = cur.isSubtask ? idx + 1 : blockSpanEnd(list, idx);
+  const repl = [it];
+  if (!cur.isSubtask) {
+    const elsewhere = new Set(list.filter((x, j) => x && (j < idx || j >= end)).map(x => String(x.id)));
+    const pins = new Map(list.slice(idx + 1, end).filter(x => x && x.pin).map(x => [String(x.id), x.pin]));
+    (k.subs || []).forEach(x => {
+      const c = normItem(JSON.parse(JSON.stringify(x)));
+      if (!c) return;
+      delete c.isGhost; c.isSubtask = true;
+      if (elsewhere.has(String(c.id)) || !idOk(c.id)) c.id = Date.now() + Math.random();
+      const p = pins.get(String(c.id)); if (p) c.pin = p; else delete c.pin;
+      repl.push(c);
+    });
+  }
+  ctx.undo();
+  list.splice(idx, end - idx, ...repl);
+  ctx.save(); ctx.render();
+}
+// closing the history (button, Esc, after a restore) stops the search and goes back to the item's detail
+function itemHistClosed() {
+  const s = _ih; _ih = null;
+  if (!s || activeWin !== s.win) return;
+  const t = ihResolve(s.home, s.id);
+  if (t) openItemEdit(t.ctx, t.idx);
+}
+
 function init() {
   migrateJsonbinToGist();   // old JSONBin keys → Gist slots (before the first read of sync keys)
   initAutoSave(); initFs(); initDark(); loadPanelFs();
@@ -12223,6 +12855,7 @@ function init() {
   setInterval(() => renderUpkeep(), 10 * 60000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') renderUpkeep(); });
   updateQuickInputPlaceholder();
+  trashRebase();    // what is here now is the baseline the trash compares against
   loadHolidays();   // async, without await — must not block startup; after loading it re-renders affected views
 }
 init();
@@ -12330,15 +12963,22 @@ window.addEventListener('resize', updateAppGrid);
     // no-cache revalidates with the ETag instead (304 when unchanged — cheap, not counted against the rate limit).
     return fetch(gistUrl(gistId), { mode:'cors', credentials:'omit', cache:'no-cache', headers: ghHeaders(token, false) });
   }
-  // extracts the stored data (GIST_FILE content) from the GET response as an object; null = cannot read
-  async function gistRecord(res) {
+  // the GIST_FILE text of a GET response (a gist or one of its revisions); null = cannot read
+  async function gistFileText(res) {
     let json; try { json = await res.json(); } catch(e) { return null; }
     const file = json && json.files && json.files[GIST_FILE];
     if (!file) return null;
     let content = file.content;
-    if (file.truncated && file.raw_url) {   // GitHub truncates content > ~1 MB → fetch it via raw_url
-      try { content = await (await fetch(file.raw_url, { mode:'cors', credentials:'omit' })).text(); } catch(e) {}
+    if (file.truncated) {                   // GitHub truncates content > ~1 MB → fetch it via raw_url
+      if (!file.raw_url) return null;       // a cut-off text is never handed on (it would be cached for good)
+      try { const r = await fetch(file.raw_url, { mode:'cors', credentials:'omit' }); if (!r.ok) return null; content = await r.text(); }
+      catch(e) { return null; }
     }
+    return content || null;
+  }
+  // extracts the stored data (GIST_FILE content) from the GET response as an object; null = cannot read
+  async function gistRecord(res) {
+    const content = await gistFileText(res);
     if (!content) return null;
     try { return JSON.parse(content); } catch(e) { return null; }
   }
@@ -12986,6 +13626,7 @@ window.addEventListener('resize', updateAppGrid);
     if (!record || typeof record !== 'object') return;
     record = cleanIncoming(record);   // a record with an unusable id / date / key never gets in (see idOk)
     ensureSyncState();          // merge against THIS window's tombstones, never a leftover foreign map
+    try { if (typeof trashFlush === 'function') trashFlush(); } catch(e) {}   // deletions made here so far are not "removed by sync"
     applyingRemote = true;
     try {
     mergeCloudTombstones(record.tombstones);
@@ -13308,15 +13949,16 @@ window.addEventListener('resize', updateAppGrid);
     const next = async () => {
       while (k < todo.length && !historyRateLimited && run === metaRunId) {
         const rev = gistRevs[todo[k++]];
-        const cached = !!gistRevCache[rev.version];
+        let net = true;
         try {
-          const rec = await fetchGistRevision(rev.version);
-          gistRevMeta[rev.version] = { device: (rec && rec.device) || '', summary: revSummary(rec), loaded: true };
+          const r = await loadRevision(rev.version, true);
+          net = r.net;
+          gistRevMeta[rev.version] = { device: (r.rec && r.rec.device) || '', summary: revSummary(r.rec), loaded: true };
         } catch(e) { gistRevMeta[rev.version] = { device: '', summary: '', loaded: true }; }
         if (run !== metaRunId) return;          // filter changed mid-flight → let the newer pass render
         updateDevFilter();
         renderGistHistory();
-        if (!cached) await sleep(150);   // space requests so we don't trip GitHub's secondary rate limit
+        if (net) await sleep(150);   // space requests so we don't trip GitHub's secondary rate limit (cached ones are free)
       }
     };
     await Promise.all([next(), next()]);   // 2 gentle workers (was 5 — bursts can trip the secondary rate limit)
@@ -13337,20 +13979,30 @@ window.addEventListener('resize', updateAppGrid);
     sel.style.display = '';
   }
   function onGhDevFilter() { ghDevFilter = (el('ghDevFilter').value) || ''; refreshHistory(); }
-  // downloads the content of a specific revision → record (object) or null (cached per version)
-  async function fetchGistRevision(version) {
-    if (gistRevCache[version]) return gistRevCache[version];
+  // the content of one revision → { rec, net }: rec = the record (null = unreadable), net = it really went to
+  // GitHub (callers pace only those). A revision never changes, so it is kept in the local cache
+  // (revCacheGet / revCachePut — IndexedDB, this device) and read from GitHub once. memo = also keep the parsed
+  // record in memory for this session (the version history list; the item history reads too many for that).
+  // Throws: .rate on 403/429, .http on another HTTP error, plain on a network error.
+  async function loadRevision(version, memo) {
+    if (gistRevCache[version]) return { rec: gistRevCache[version], net: false };
+    if (!/^[0-9a-f]{6,64}$/i.test(String(version || ''))) { const e = new Error('not a revision id'); e.http = 400; throw e; }   // it goes into the URL
     const token = localStorage.getItem(GHTOKEN), gistId = historyGistId();
-    const res = await fetch(gistUrl(gistId) + '/' + version, { mode:'cors', credentials:'omit', headers: ghHeaders(token, false) });
-    if (res.status === 403 || res.status === 429) { historyRateLimited = true; throw new Error('HTTP ' + res.status); }
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const json = await res.json();
-    const file = json && json.files && json.files[GIST_FILE];
-    if (!file || !file.content) return null;
-    const rec = JSON.parse(file.content);
-    gistRevCache[version] = rec;
-    return rec;
+    let text = await revCacheGet(gistId, version), net = false;
+    if (text == null) {
+      net = true;
+      const res = await fetch(gistUrl(gistId) + '/' + version, { mode:'cors', credentials:'omit', headers: ghHeaders(token, false) });
+      if (res.status === 403 || res.status === 429) { historyRateLimited = true; const e = new Error('HTTP ' + res.status); e.rate = true; throw e; }
+      if (!res.ok) { const e = new Error('HTTP ' + res.status); e.http = res.status; throw e; }
+      text = await gistFileText(res);
+      if (text) revCachePut(gistId, version, text).catch(() => {});   // not awaited — caching never holds up the list
+    }
+    let rec = null;
+    if (text) { try { rec = JSON.parse(text); } catch(e) { rec = null; } }
+    if (rec && memo) gistRevCache[version] = rec;
+    return { rec, net };
   }
+  async function fetchGistRevision(version) { return (await loadRevision(version, true)).rec; }
   // open the revision in the import modal as a read-only-style preview (apply = LWW merge, newer wins)
   async function gistHistoryPreview(i) {
     const rev = gistRevs[i]; if (!rev) return;
@@ -13390,6 +14042,21 @@ window.addEventListener('resize', updateAppGrid);
   window.onGhDevFilter        = onGhDevFilter;
   window.onGhDaySel           = onGhDaySel;
   window.ghRetryMeta          = ghRetryMeta;
+  // ── for the ⏱ item history (main script): this window's gist revisions, read only ──
+  window.revHistoryReady = function() { return hasKeys(); };
+  // one page (100) of the revision list, newest first; throws .rate on 403/429
+  window.revCommitsPage = async function(page) {
+    const token = localStorage.getItem(GHTOKEN), gistId = historyGistId();
+    const res = await fetch(gistUrl(gistId) + '/commits?per_page=100&page=' + (+page || 1),
+                            { mode:'cors', credentials:'omit', cache:'no-cache', headers: ghHeaders(token, false) });   // no-cache: a push of a minute ago is in the list
+    if (res.status === 403 || res.status === 429) { const e = new Error('HTTP ' + res.status); e.rate = true; throw e; }
+    if (!res.ok) { const e = new Error('HTTP ' + res.status); e.http = res.status; throw e; }
+    const batch = await res.json();
+    return Array.isArray(batch) ? batch.filter(r => r && typeof r.version === 'string') : [];
+  };
+  window.revLoad = function(version) { return loadRevision(version, false); };
+  // a sync merge is being applied right now (the trash marks what it removes "removed by sync")
+  window.syncApplyingRemote = function() { return applyingRemote; };
   window.openJsonBinSettings  = openJsonBinSettings;
   window.saveJsonBinSettings  = saveJsonBinSettings;
   window.copySyncLink         = copySyncLink;
@@ -13494,6 +14161,33 @@ window.addEventListener('resize', updateAppGrid);
     <div class="modal-list" id="gistHistoryList"></div>
     <div class="modal-row" style="margin-top:.1rem">
       <button class="modal-btn" onclick="closeModal('gistHistoryModal')">close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Item history — the versions of one item, found in the gist's revisions (⏱ in the item's detail) -->
+<div class="modal-bg" id="itemHistModal">
+  <div class="modal" style="max-width:520px;gap:.6rem">
+    <h2>Item history</h2>
+    <p id="ihSub"></p>
+    <div class="modal-list ih-list" id="ihList"></div>
+    <div class="ih-status" id="ihStatus"></div>
+    <div class="modal-row" style="margin-top:.1rem">
+      <button class="modal-btn" onclick="closeModal('itemHistModal')">close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Deleted items — 🗑 in the header (this device only) -->
+<div class="modal-bg" id="trashModal">
+  <div class="modal" style="max-width:520px;gap:.6rem">
+    <h2>Deleted items</h2>
+    <p>What was deleted from the Inbox, the days and Later in this window — kept on this device for 60 days, also when the deletion came from another device by sync. <b>restore</b> puts the item back where it was.</p>
+    <input type="text" class="trash-filter" id="trashFilter" placeholder="filter…" oninput="renderTrash()" spellcheck="false" autocomplete="off">
+    <div class="modal-list ih-list" id="trashList"></div>
+    <div class="modal-row" style="margin-top:.1rem">
+      <button class="modal-btn danger" onclick="emptyTrash()">empty</button>
+      <button class="modal-btn" onclick="closeModal('trashModal')">close</button>
     </div>
   </div>
 </div>
