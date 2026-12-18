@@ -2471,6 +2471,25 @@ function renderCompare(snap, cur, meta) {
   const PUSH_MIN_INTERVAL = 4000;             // max 1 push / 4 s
   let pushTimer = null, lastPushTs = 0, pushing = false, pushAgain = false, stateTimer = null, pulling = false;
   let pushCooldownUntil = 0;                   // set when GitHub rate-limits us → don't push again until then (avoids hammering a secondary limit)
+  // READ BEFORE OVERWRITE: a PATCH replaces the whole gist file (GitHub has no server-side merge), so a push
+  // built on an old read drops what the other devices wrote since — a phone waking up with a push still
+  // pending is the classic case. lastPullOkTs = the last successful cloud read (0 = none since this page
+  // loaded → the first push always reads first); older than PUSH_PULL_MAX_AGE → doAutoPush pulls + merges first.
+  let lastPullOkTs = 0;
+  const PUSH_PULL_MAX_AGE = 30000;            // reads revalidate by ETag (gistGet) → a fresh one before a push is cheap
+  let pushDeferred = false;                   // a push held back because the cloud could not be read → the next good read flushes it
+  function pullDone(fromPush) {               // a successful cloud read (startup, focus / interval pull, or the one before a push)
+    lastPullOkTs = Date.now();
+    if (!pushDeferred) return;
+    pushDeferred = false;
+    if (!fromPush && autosyncEnabled() && hasToken()) scheduleAutoPush();
+  }
+  // a rate-limited READ backs off too — no pull or push until it clears (never hammer a limit)
+  function readBackoff(res) {
+    if (res.status !== 403 && res.status !== 429) return;
+    const ra = parseInt(res.headers.get('retry-after') || '', 10);
+    pushCooldownUntil = Math.max(pushCooldownUntil, Date.now() + Math.min(Math.max((ra || 60) * 1000, 10000), 3600000));
+  }
   let applyingRemote = false;                 // true during a silent merge → suppresses the save-hook (no recursion)
   let cloudSchemaAhead = false;               // cloud written by a newer app version → pause our push so we can't overwrite it
   let schemaWarnShown = false;                // the blocking warning is shown at most once per session
@@ -2534,6 +2553,7 @@ function renderCompare(snap, cur, meta) {
       if (id)    localStorage.setItem(GISTID, id);  else localStorage.removeItem(GISTID);
     } catch(e) {}
     if (idChanged) {   // newly entered ID → download the cloud right away (otherwise only after reload)
+      lastPullOkTs = 0;   // a read of the OLD gist says nothing about the new one → the next push reads it first
       try { sessionStorage.removeItem('vision-cloud-checked'); } catch(e) {}
       try { checkCloudOnStartup(); } catch(e) {}
     }
@@ -2569,7 +2589,10 @@ function renderCompare(snap, cur, meta) {
   function isCorsErr(e) { return (e instanceof TypeError) && /fetch/i.test(e.message); }
   // GET the gist — returns the raw Response (the caller checks res.ok)
   async function gistGet(gistId, token) {
-    return fetch(gistUrl(gistId), { mode:'cors', credentials:'omit', headers: ghHeaders(token, false) });
+    // no-cache: GitHub answers with Cache-Control max-age=60, so the browser would hand back a copy up to a
+    // minute old without asking — a pull right after the other device's push then sees nothing new.
+    // no-cache revalidates with the ETag instead (304 when unchanged — cheap, not counted against the rate limit).
+    return fetch(gistUrl(gistId), { mode:'cors', credentials:'omit', cache:'no-cache', headers: ghHeaders(token, false) });
   }
   // extracts the stored data (GIST_FILE content) from the GET response as an object; null = cannot read
   async function gistRecord(res) {
@@ -2696,8 +2719,18 @@ function renderCompare(snap, cur, meta) {
     if (!token) return;
     let gistId = localStorage.getItem(GISTID);
     let creating = !gistId;        // the gist does not exist yet → autosync creates it (POST)
+    const stale = !creating && Date.now() - lastPullOkTs > PUSH_PULL_MAX_AGE;   // see lastPullOkTs
+    if (stale && pulling) { pushDeferred = true; return; }   // a read is already on its way — it flushes this push
     pushing = true; setSyncState('syncing');
     try {
+      if (stale) {   // READ BEFORE OVERWRITE: pull + merge first, so the push carries the other devices' changes
+        if (!await silentPull(true)) {   // blind → postpone rather than clobber (the finally clears `pushing`)
+          if (!pushDeferred) showStatusMsg('⚠ sync: cloud unreachable — upload postponed (your changes are saved locally)', 4000);   // once, not on every save
+          pushDeferred = true; setSyncState('err');
+          return;
+        }
+        if (cloudSchemaAhead) { setSyncState('err'); return; }   // that read found a newer app version → never overwrite it
+      }
       const payload = buildAutoPayload();
       let res = await fetch(gistUrl(gistId), gistWriteInit(token, creating, payload));
       if (!creating && res.status === 404) {   // migrated/deleted gist → create a new one
@@ -2846,32 +2879,43 @@ function renderCompare(snap, cur, meta) {
 
   // silent PULL (focus / visibilitychange / interval): download the cloud and merge if it differs — no spinner
   let lastPullTs = 0;
-  const PULL_MIN_INTERVAL = 30000;            // max 1 pull / 30 s (focus + visibility fire together)
-  async function silentPull() {
-    if (Date.now() - lastPullTs < PULL_MIN_INTERVAL) return;
-    lastPullTs = Date.now();
+  // focus + visibility fire together → a short window dedupes them; a longer one would skip the pull when
+  // you switch back within it — exactly when something was just written on the other device
+  const PULL_MIN_INTERVAL = 10000;
+  // force = called from doAutoPush to refresh a stale read before overwriting the gist (skips the throttle
+  // and the "a push is running" guard, and does not schedule another push). Returns true when the cloud was read.
+  async function silentPull(force) {
+    if (!force && Date.now() - lastPullTs < PULL_MIN_INTERVAL) return false;
     const token = localStorage.getItem(GHTOKEN), gistId = localStorage.getItem(GISTID);
-    if (!token || !gistId) return;             // without a token and Gist ID there is nowhere to download from
-    if (pushing) return;                       // a push is in progress → let it finish
-    if (pulling) return;                       // a pull is already running → do not start a second
+    if (!token || !gistId) return false;       // without a token and Gist ID there is nowhere to download from
+    if (!force && pushing) return false;       // a push is in progress → it reads the cloud itself when its read is stale
+    if (pulling) return false;                 // a pull is already running → do not start a second
+    if (Date.now() < pushCooldownUntil) return false;   // rate limited → let it clear
+    lastPullTs = Date.now();                   // only once we really go online — a skipped attempt must not burn the window
     pulling = true;
     const sBtn = el('syncDownBtn');
     if (sBtn) { sBtn.disabled = true; sBtn.classList.add('syncing'); }
-    let changed = false;
+    let changed = false, pullOk = false;
     try {
-      const res = await gistGet(gistId, token); if (!res.ok) return;
+      const res = await gistGet(gistId, token);
+      if (!res.ok) { readBackoff(res); if (res.status === 404) pullOk = true; return pullOk; }   // 404 = gist gone → the push re-creates it
       const record = await gistRecord(res);
-      if (typeof record !== 'object' || record === null) return;
+      if (typeof record !== 'object' || record === null) return false;
+      pullOk = true;
       checkCloudSchema(record);   // newer cloud schema → pause our push (still safe to read/merge below)
       if (localSig() !== cloudSig(record)) {
         const before = localSig();
         autoImportSilent(record);
         changed = localSig() !== before;
       }
-      if (autosyncEnabled()) scheduleAutoPush();
-    } catch(e) { console.warn('[silentPull] selhal:', (e && e.message) ? e.message : e); }
+      // push only what the cloud lacks: a push right after every pull rewrote the gist with what was just
+      // read — and wiped a change the other device uploaded in those few seconds
+      if (autosyncEnabled() && !force && localSig() !== cloudSig(record)) scheduleAutoPush();
+      return true;
+    } catch(e) { console.warn('[silentPull] selhal:', (e && e.message) ? e.message : e); return false; }
     finally {
       pulling = false;
+      if (pullOk) pullDone(force);
       if (sBtn) {
         sBtn.disabled = false;
         sBtn.classList.remove('syncing');
@@ -2982,19 +3026,28 @@ function renderCompare(snap, cur, meta) {
       if (autosyncEnabled() && hasToken() && (library.length || archive.length)) scheduleAutoPush();
       return;
     }
-    if (sessionStorage.getItem('vision-cloud-checked')) return;
-    sessionStorage.setItem('vision-cloud-checked','1');
+    // autosync pulls on EVERY page load: a reload keeps sessionStorage (F5, a phone restoring a tab it had
+    // dropped), and skipping the pull then showed this device's old data until the next focus / interval.
+    // The once-per-session mark only keeps the manual import offer (autosync off) from popping up on each reload.
+    const auto = autosyncEnabled();
+    if (!auto && sessionStorage.getItem('vision-cloud-checked')) return;
+    if (pulling) return;               // a pull is already running — it merges the same data
     const btn = el('syncDownBtn'); const origTitle = btn.title;
     btn.disabled = true; btn.title = 'kontroluji cloud…';
+    pulling = true;
+    let pullOk = false;
     try {
       const token = localStorage.getItem(GHTOKEN);
-      const res = await gistGet(gistId, token); if (!res.ok) return;
+      const res = await gistGet(gistId, token);
+      if (!res.ok) { readBackoff(res); if (res.status === 404) pullOk = true; return; }   // 404 = gist gone → the push re-creates it
       const record = await gistRecord(res);
       if (typeof record !== 'object' || record === null) return;
+      pullOk = true;
+      try { sessionStorage.setItem('vision-cloud-checked','1'); } catch(e) {}   // only a cloud we actually read counts
       checkCloudSchema(record);   // newer cloud schema → pause our push (still safe to read/merge below)
-      // AUTOSYNC: silent two-way merge (incl. deletions and edits)
-      if (autosyncEnabled()) {
-        if (localSig() !== cloudSig(record)) { autoImportSilent(record); scheduleAutoPush(); }
+      // AUTOSYNC: silent two-way merge (incl. deletions and edits); push only what the cloud lacks
+      if (auto) {
+        if (localSig() !== cloudSig(record)) { autoImportSilent(record); if (localSig() !== cloudSig(record)) scheduleAutoPush(); }
         return;
       }
       // otherwise (autosync off): offer a manual import if the data differs
@@ -3007,7 +3060,11 @@ function renderCompare(snap, cur, meta) {
       el('importModal').querySelector('h2').textContent = 'Import z Gistu';
       parseImportJson(JSON.stringify(record));
       showSyncTooltip('☁ cloud has different data — check the selection');
-    } catch(e) {} finally { btn.disabled = false; btn.title = origTitle; }
+    } catch(e) {} finally {
+      pulling = false;
+      btn.disabled = false; btn.title = origTitle;
+      if (pullOk) pullDone(false);
+    }
   }
 
   /* ── VERSION HISTORY (Gist revisions) ─────────────────────────────
@@ -3156,6 +3213,13 @@ function renderCompare(snap, cur, meta) {
   });
   // PULL ON FOCUS — returning to the tab/window immediately downloads changes from another device
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && autosyncEnabled()) silentPull(); });
+  // LEAVING THE PAGE — a push still waiting out PUSH_MIN_INTERVAL goes now: a phone freezes the timers of a
+  // hidden page, so an edit made just before locking the screen would otherwise stay here until it is opened again.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'hidden' || !pushTimer || !autosyncEnabled()) return;
+    clearTimeout(pushTimer); pushTimer = null;
+    doAutoPush();
+  });
   window.addEventListener('focus', () => { if (autosyncEnabled()) silentPull(); });
   // PULL every 5 minutes (only when the tab is visible)
   setInterval(() => { if (autosyncEnabled() && document.visibilityState === 'visible') silentPull(); }, 5 * 60 * 1000);

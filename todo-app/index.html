@@ -12325,7 +12325,10 @@ window.addEventListener('resize', updateAppGrid);
   function isCorsErr(e) { return (e instanceof TypeError) && /fetch/i.test(e.message); }
   // GET the gist — returns the raw Response (the caller checks res.ok)
   async function gistGet(gistId, token) {
-    return fetch(gistUrl(gistId), { mode:'cors', credentials:'omit', headers: ghHeaders(token, false) });
+    // no-cache: GitHub answers with Cache-Control max-age=60, so the browser would hand back a copy up to a
+    // minute old without asking — a pull right after the other device's push then sees nothing new.
+    // no-cache revalidates with the ETag instead (304 when unchanged — cheap, not counted against the rate limit).
+    return fetch(gistUrl(gistId), { mode:'cors', credentials:'omit', cache:'no-cache', headers: ghHeaders(token, false) });
   }
   // extracts the stored data (GIST_FILE content) from the GET response as an object; null = cannot read
   async function gistRecord(res) {
@@ -12473,7 +12476,10 @@ window.addEventListener('resize', updateAppGrid);
   async function checkCloudOnStartup() {
     const winAtStart = activeWin;              // the window we are checking the cloud for (activeWin may switch during fetch)
     const checkedKey = 'todo-app-cloud-checked::' + winAtStart;
-    if (sessionStorage.getItem(checkedKey)) { initialPullDone.add(winAtStart); return; }   // already pulled this session
+    // autosync pulls on EVERY page load: a reload keeps sessionStorage (F5, a phone restoring a tab it had
+    // dropped), and skipping the pull then showed this device's old data until the next focus / interval.
+    // The once-per-session mark only keeps the manual import offer (autosync off) from popping up on each reload.
+    if (!autosyncEnabled() && sessionStorage.getItem(checkedKey)) { initialPullDone.add(winAtStart); return; }   // already pulled this session
     let gistId = localStorage.getItem(WK(GISTID));
     if (!gistId && winAtStart !== 'main') {    // maybe we just never learned this window's gist id — ask the registry first
       await ensureRegistryFresh(winAtStart);
@@ -12496,7 +12502,7 @@ window.addEventListener('resize', updateAppGrid);
       const res = await gistGet(gistId, token);
       // 404 = the gist was deleted/migrated → there is nothing to protect, doAutoPush re-creates it.
       // Anything else (403 rate limit, 5xx, auth) = we are blind → keep the gate shut, never overwrite.
-      if (!res.ok) { if (res.status === 404) pullOk = true; return; }
+      if (!res.ok) { readBackoff(res); if (res.status === 404) pullOk = true; return; }
       const record = await gistRecord(res);
       if (typeof record !== 'object' || record === null) return;   // unreadable/truncated → do NOT allow an overwrite
       // HYBRID: the window registry (carried only by the main gist) is always merged — global (not per-window), safe even after a window switch
@@ -12505,9 +12511,9 @@ window.addEventListener('resize', updateAppGrid);
       if (activeWin !== winAtStart) return;    // pullOk stays false → the gate is re-armed for this window
       pullOk = true;
       checkCloudSchema(record);   // newer cloud schema → pause our push (still safe to read/merge below)
-      // AUTOSYNC: silent two-way merge (incl. deletions) — full state comparison
+      // AUTOSYNC: silent two-way merge (incl. deletions) — full state comparison; push only what the cloud lacks
       if (autosyncEnabled()) {
-        if (localSig() !== cloudSig(record)) { autoImportSilent(record); scheduleAutoPush(); }
+        if (localSig() !== cloudSig(record)) { autoImportSilent(record); if (localSig() !== cloudSig(record)) scheduleAutoPush(); }
         return;
       }
       const cloudItems = record.items || record.teas || [];
@@ -12543,6 +12549,12 @@ window.addEventListener('resize', updateAppGrid);
   const PUSH_MIN_INTERVAL = 4000;             // max 1 push / 4 s
   let pushTimer = null, lastPushTs = 0, pushing = false, pushAgain = false, stateTimer = null, pulling = false;
   let pushCooldownUntil = 0;                   // set when GitHub rate-limits us → don't push again until then (avoids hammering a secondary limit)
+  // a rate-limited READ backs off too — no pull or push until it clears (never hammer a limit)
+  function readBackoff(res) {
+    if (res.status !== 403 && res.status !== 429) return;
+    const ra = parseInt(res.headers.get('retry-after') || '', 10);
+    pushCooldownUntil = Math.max(pushCooldownUntil, Date.now() + Math.min(Math.max((ra || 60) * 1000, 10000), 3600000));
+  }
   // PULL-BEFORE-PUSH gate: window ids whose initial cloud check has completed (merged) this session.
   // Until a window is in here, doAutoPush() defers — a push before the first pull would PATCH the gist
   // with a stale full-file snapshot and clobber newer cloud data (no server-side merge). Reset on every
@@ -12553,7 +12565,7 @@ window.addEventListener('resize', updateAppGrid);
   // (GitHub has no server-side merge), so pushing on top of a stale read silently drops everything the
   // other devices wrote since. Anything older than PUSH_PULL_MAX_AGE gets re-pulled + merged first.
   const lastPullOkTs = new Map();
-  const PUSH_PULL_MAX_AGE = 120000;   // 2 min — a tab left open all day must not push a morning-old snapshot
+  const PUSH_PULL_MAX_AGE = 30000;    // 30 s — reads revalidate by ETag (gistGet), so a fresh one before a push is cheap; two devices in use at once must not overwrite each other
   const registryPulled = new Set();   // windows whose gist id was verified against the main gist registry this session
   let windowLoading = false;    // true while activateWindow() swaps collections → no reconcile against half-loaded data
   let applyingRemote = false;   // true during a silent merge → suppresses the save-hook (no recursion)
@@ -12742,9 +12754,12 @@ window.addEventListener('resize', updateAppGrid);
       // wipes everything the other devices wrote since (a tab left open in the background is the classic
       // case — nothing pulls while it is hidden). Refresh + merge first whenever our read is stale.
       if (gistId && Date.now() - (lastPullOkTs.get(winAtStart) || 0) > PUSH_PULL_MAX_AGE) {
+        if (pulling) { pushDeferred = true; setSyncState(); return; }   // a read is already on its way — it flushes this push
         const ok = await silentPull(true);      // (the finally below clears `pushing`)
-        if (!ok) { pushDeferred = true; setSyncState('err');   // blind → defer rather than clobber
-          showStatusMsg('⚠ sync: cloud unreachable — upload postponed (your changes are saved locally)', 4000); return; }
+        if (!ok) {   // blind → defer rather than clobber
+          if (!pushDeferred) showStatusMsg('⚠ sync: cloud unreachable — upload postponed (your changes are saved locally)', 4000);   // once, not on every save
+          pushDeferred = true; setSyncState('err'); return; }
+        if (cloudSchemaAhead) { setSyncState('err'); return; }   // that read found a newer app version → never overwrite it
         if (activeWin !== winAtStart) { setSyncState(); return; }   // switched window → its own push takes over
       }
       const payload = buildAutoPayload();
@@ -13093,7 +13108,9 @@ window.addEventListener('resize', updateAppGrid);
 
   // silent PULL (focus / visibilitychange / interval): download the cloud and merge if it differs — no spinner
   let lastPullTs = 0;
-  const PULL_MIN_INTERVAL = 30000;            // max 1 pull / 30 s (focus + visibility fire together)
+  // focus + visibility fire together → a short window dedupes them; a longer one would skip the pull when
+  // you switch back within it — exactly when something was just written on the other device
+  const PULL_MIN_INTERVAL = 10000;
   // force = called from doAutoPush to refresh a stale read before overwriting the gist (skips the throttle
   // and the "a push is running" guard, and does not schedule another push). Returns true when the cloud was read.
   async function silentPull(force) {
@@ -13101,6 +13118,7 @@ window.addEventListener('resize', updateAppGrid);
     if (!hasKeys()) return false;              // without a token and Gist ID there is nowhere to download from
     if (!force && pushing) return false;       // a push is in progress → let it finish
     if (pulling) return false;                 // a pull is already running → do not start a second
+    if (Date.now() < pushCooldownUntil) return false;   // rate limited → let it clear
     lastPullTs = Date.now();                   // only once we really go online (a skipped attempt must not burn the window)
     pulling = true;
     const sBtn = el('syncDownBtn');
@@ -13110,7 +13128,7 @@ window.addEventListener('resize', updateAppGrid);
     try {
       const token = localStorage.getItem(GHTOKEN), gistId = localStorage.getItem(WK(GISTID));
       const res = await gistGet(gistId, token);
-      if (!res.ok) { if (res.status === 404) pullOk = true; return pullOk; }   // 404 = gist gone → the push may re-create it
+      if (!res.ok) { readBackoff(res); if (res.status === 404) pullOk = true; return pullOk; }   // 404 = gist gone → the push may re-create it
       const record = await gistRecord(res);
       if (typeof record !== 'object' || record === null) return false;
       // the window registry (carried only by the main gist) is merged even without data changes → new windows from other devices appear immediately.
@@ -13125,7 +13143,9 @@ window.addEventListener('resize', updateAppGrid);
         autoImportSilent(record);
         changed = localSig() !== before;
       }
-      if (autosyncEnabled() && !force) scheduleAutoPush();
+      // push only what the cloud lacks: a push right after every pull rewrote the gist with what was just
+      // read — and wiped a change the other device uploaded in those few seconds
+      if (autosyncEnabled() && !force && localSig() !== cloudSig(record)) scheduleAutoPush();
       return true;
     } catch(e) { console.warn('[silentPull] selhal:', (e && e.message) ? e.message : e); return false; }
     finally {
@@ -13410,6 +13430,13 @@ window.addEventListener('resize', updateAppGrid);
   });
   // PULL ON FOCUS — returning to the tab/window immediately downloads changes from another device
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && autosyncEnabled()) silentPull(); });
+  // LEAVING THE PAGE — a push still waiting out PUSH_MIN_INTERVAL goes now: a phone freezes the timers of a
+  // hidden page, so an edit made just before locking the screen would otherwise stay here until it is opened again.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'hidden' || !pushTimer || !autosyncEnabled()) return;
+    clearTimeout(pushTimer); pushTimer = null;
+    doAutoPush();
+  });
   window.addEventListener('focus', () => { if (autosyncEnabled()) silentPull(); });
   // PULL every 5 minutes (only when the tab is visible)
   setInterval(() => { if (autosyncEnabled() && document.visibilityState === 'visible') silentPull(); }, 5 * 60 * 1000);

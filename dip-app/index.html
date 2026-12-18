@@ -6709,7 +6709,11 @@ document.addEventListener('keydown', e => {
   function isCorsErr(e) { return (e instanceof TypeError) && /fetch/i.test(e.message); }
   // GET the gist — returns the raw Response (the caller checks res.ok)
   async function gistGet(gistId, token) {
-    return fetch(gistUrl(gistId), { mode:'cors', credentials:'omit', headers: ghHeaders(token, false) });
+    // no-cache: GitHub answers with Cache-Control max-age=60, so the browser would hand back a copy up to a
+    // minute old without asking — a pull right after the other device's push then sees nothing new, and the read
+    // before an upload (pullAndMerge) could merge a stale copy and overwrite that push. no-cache revalidates with
+    // the ETag instead (304 when unchanged — cheap, not counted against the rate limit). The body is the sealed envelope.
+    return fetch(gistUrl(gistId), { mode:'cors', credentials:'omit', cache:'no-cache', headers: ghHeaders(token, false) });
   }
   // parsed JSON of the GIST_FILE content of a gist (or revision) JSON; null = cannot read
   async function fileContent(json) {
@@ -7060,14 +7064,17 @@ document.addEventListener('keydown', e => {
 
   // silent PULL (focus / visibilitychange / interval): download the cloud and merge if it differs — no spinner
   let lastPullTs = 0;
-  const PULL_MIN_INTERVAL = 30000;            // max 1 pull / 30 s (focus + visibility fire together)
+  // focus + visibility fire together → a short window dedupes them; a longer one would skip the pull when
+  // you switch back within it — exactly when something was just written on the other device
+  const PULL_MIN_INTERVAL = 10000;
   async function silentPull() {
     if (Date.now() - lastPullTs < PULL_MIN_INTERVAL) return;
-    lastPullTs = Date.now();
     const token = localStorage.getItem(GHTOKEN), gistId = localStorage.getItem(GISTID);
     if (!token || !gistId) return;             // without a token and Gist ID there is nowhere to download from
-    if (pushing) return;                       // a push is in progress → let it finish
+    if (pushing) return;                       // a push is in progress → it reads + merges the cloud itself
     if (pulling) return;                       // a pull is already running → do not start a second
+    if (Date.now() < pushCooldownUntil) return;   // rate limited → let it clear
+    lastPullTs = Date.now();                   // only once we really go online — a skipped attempt must not burn the window
     pulling = true;
     const sBtn = el('syncDownBtn');
     if (sBtn) { sBtn.disabled = true; sBtn.classList.add('syncing'); }
@@ -7197,7 +7204,10 @@ document.addEventListener('keydown', e => {
       if (autosyncEnabled() && hasToken() && (library.length || materials.some(m => m.mt))) scheduleAutoPush();
       return;
     }
-    if (sessionStorage.getItem('dip-app-cloud-checked')) return;
+    // autosync pulls on EVERY page load: a reload keeps sessionStorage (F5, a phone restoring a tab it had
+    // dropped), and skipping the pull then showed this device's old data until the next focus / interval.
+    // The once-per-session mark only keeps the manual import offer (autosync off) from popping up on each reload.
+    if (!autosyncEnabled() && sessionStorage.getItem('dip-app-cloud-checked')) return;
     sessionStorage.setItem('dip-app-cloud-checked','1');
     const btn = el('syncDownBtn'); const origTitle = btn.title;
     btn.disabled = true; btn.title = 'checking cloud…';
@@ -7405,6 +7415,15 @@ document.addEventListener('keydown', e => {
   });
   // PULL ON FOCUS — returning to the tab/window immediately downloads changes from another device
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && autosyncEnabled()) silentPull(); });
+  // LEAVING THE PAGE — a push still waiting out PUSH_MIN_INTERVAL goes now: a phone freezes the timers of a
+  // hidden page, so an edit made just before locking the screen would otherwise stay here until it is opened again.
+  // (Registered after the hidden handler that flushes the open solution / mix logs → their push is pending.)
+  // doAutoPush still reads + merges the gist first and seals the upload as always.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'hidden' || !pushTimer || !autosyncEnabled()) return;
+    clearTimeout(pushTimer); pushTimer = null;
+    doAutoPush();
+  });
   window.addEventListener('focus', () => { if (autosyncEnabled()) silentPull(); });
   // PULL every 5 minutes (only when the tab is visible)
   setInterval(() => { if (autosyncEnabled() && document.visibilityState === 'visible') silentPull(); }, 5 * 60 * 1000);
