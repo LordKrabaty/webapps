@@ -9,6 +9,7 @@ C:\dev\webapps\
 ├── _template\index.html   ← základ pro každou novou app
 ├── tea-app\index.html
 ├── workout-app\index.html
+├── tests\sync\           ← regresní test syncu (viz „Regresní test syncu")
 └── ...
 ```
 
@@ -333,6 +334,15 @@ Cíl: staré zařízení (stará cache appky), zapnuté po dlouhé době, **nesm
 
 **Stav:** základ je v `_template/index.html` (LWW pro `library`, append-only pro `archive`, tombstones, `lwwMerge`, `autoImportSilent`, `sigOf`, `☁` tlačítko, bezpečný bootstrap pull→merge→push, 🔗 sync odkaz pro nové zařízení, **forward-compat guard** `APP_SCHEMA` + `checkCloudSchema` — viz výše). Rozšiřovací body jsou označené `// APP LOGIC` — při přidání kolekce uprav: `currentKeySet()`, `buildAutoPayload()`, `autoImportSilent()`, `sigOf()`, `applyTombstones()` (jen append-only), seznam obalených save-funkcí a u object-map (bloky) přidej vlastní `mergeBlocksLww`. **Plný příklad se všemi typy kolekcí:** `todo-app/index.html` (dny, plány, šablony, inbox = LWW; bloky = LWW object-mapa; archiv = union). Ochrany z pastí 8–10 (brána jen po úspěšném pullu, dopull při zastaralém čtení, registr pro vedlejší okna, `windowLoading`) jsou úplné v `todo-app`. Past 8 bez oken mají `_template`, `workout-app`, `tea-app` a `vision-app` (`lastPullOkTs` + `pushDeferred`: první push po načtení stránky a každý push nad čtením starším než 30 s si cloud nejdřív přečte a sloučí; `PUSH_PULL_MAX_AGE` je 30 s i v `todo-app`), `dip-app` čte a slučuje před **každým** uploadem (`pullAndMerge`). Pasti 11 a 12 dodržují všechny appky; navíc ve všech autosync pulluje při **každém** načtení stránky (session flag `…cloud-checked` hlídá jen nabídku ručního importu), čekající push odejde hned při skrytí stránky a pull běží nejvýš jednou za 10 s (přeskočený pokus okno nespotřebuje, při rate limitu se nečte).
 
+### Regresní test syncu (`tests/sync/`) — po každém zásahu do syncu
+
+`py tests/sync/sync_test.py` (~2 min, všechny appky; `workout tea` = jen některé, `-v` = průběh) — falešný GitHub Gist API (s GitHubovými hlavičkami `ETag` + `Cache-Control: max-age=60`) a dva headless Chromy jako dvě zařízení: založení gistu, připojení, čerstvé čtení (ne z HTTP cache), žádný push po pullu bez lokální změny, pull po F5, čtení před pushem nad zastaralým stavem, push při skrytí stránky, tombstone, 403 na čtení, novější `schema` v cloudu. Popis a rozšíření: `tests/sync/README.md`.
+
+- **Kdy:** sám, bez vyzvání, po každé změně sync kódu (sync IIFE s `GIST_API`, merge / `sigOf` / tombstony / payload, obalené save-funkce, start appky) — před commitem musí být zelený. Výjimka z pravidla „smoke testy jen na pokyn“.
+- **Oprava chyby syncu = nová kontrola** v `story()` + důkaz, že bez opravy selže: `--rev <commit před opravou>` nebo `--mutate "OLD=>NEW"` (vyndá opravu z aktuálního kódu). Zelený běh bez kontrolního běhu nic nedokazuje.
+- Test jede přes kolekci `library` / `saveLibrary()`; přejmenování nebo nová appka se syncem → uprav `APPS` v `sync_test.py`.
+- **Proč na tom záleží:** Chrome drží odpověď GitHubu 60 s v cache i přes F5 a vlastní PATCH ji zneplatní — starý „push po každém pullu“ tak cache chybu maskoval a projevila se až po jeho odstranění (bez `cache:'no-cache'` padne 48 z 84 kontrol).
+
 ---
 
 ## Version history (Gist revize) — obnova
@@ -411,7 +421,7 @@ Při otevírání URL, spouštění preview nebo jakémkoliv příkazu vyžaduj�
 - Node.js není nainstalován — nepouštěj syntax check přes `node`
 - Prohlížeč pro headless testy: Chrome (`C:\Program Files\Google\Chrome\Application\chrome.exe`)
 - Edge není funkční — nikdy nepoužívej msedge
-- Smoke testy přes headless Chrome jsou volitelné — spusť je pouze pokud o to výslovně požádám
+- Smoke testy přes headless Chrome jsou volitelné — spusť je pouze pokud o to výslovně požádám. **Výjimka:** regresní test syncu (`tests/sync/`) po zásahu do sync kódu — viz „Regresní test syncu"
 - PowerShell je dostupný, ale preferuj přímé souborové operace kde to jde
 
 ### Víceřádkové zprávy commitu — syntaxe podle shellu, ve kterém příkaz běží

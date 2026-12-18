@@ -1,0 +1,62 @@
+# Sync test (dvě zařízení + falešný GitHub Gist API)
+
+Regresní test autosyncu ve všech appkách (`workout`, `tea`, `vision`, `todo`, `dip`, `template`).
+Lokální server hraje GitHub Gist API včetně hlaviček, které posílá GitHub (`ETag`, `Cache-Control: max-age=60`),
+dva headless Chromy s vlastními profily hrají dvě zařízení jednoho uživatele a skript je provede stejným příběhem.
+
+```sh
+py tests/sync/sync_test.py                 # všechny appky, pracovní kopie (~2 min)
+py tests/sync/sync_test.py workout tea     # jen některé
+py tests/sync/sync_test.py -j 1 -v         # po jedné appce, s průběhem
+py tests/sync/sync_test.py --rev HEAD~1    # stejné kontroly nad starším commitem (kontrolní běh)
+py tests/sync/sync_test.py --mutate "cache:'no-cache',=>"   # vyndat opravu → musí selhat
+```
+
+Jen standardní knihovna Pythonu a Chrome (`C:\Program Files\Google\Chrome\Application\chrome.exe`, jinak env `CHROME`).
+Profily vznikají v `C:\Temp\claude-test-profile\sync-tests\` a po běhu se smažou; Chromy se zavírají přes
+`taskkill /PID` (jen ty, které test spustil). Ven z `127.0.0.1` se nic nedostane (`--host-resolver-rules`),
+tokeny i data jsou falešné. Návratový kód 0 = vše zelené.
+
+## Co se kontroluje
+
+| Krok | Kontrola |
+|---|---|
+| bootstrap | A zapne sync, založí gist (POST) a nahraje položku |
+| join | B se připojí ke stejnému gistu a při startu data stáhne |
+| fresh read | B po editaci na A čte opravdu ze serveru (ne z HTTP cache prohlížeče) a změnu vidí hned |
+| no echo | pull, který přinesl jen data z cloudu, nic nenahrává (jinak přepíše, co mezitím nahrálo druhé zařízení) |
+| general notes | text obecných poznámek z A dorazí na B (`workout`, `tea` — původně nahlášený případ) |
+| reload | B načte cloud i po F5 (sessionStorage přežije reload) |
+| read before push | B po zastaralém čtení nejdřív stáhne a sloučí, teprve pak nahraje — editace z A v cloudu zůstane |
+| hidden page | skrytá stránka s čekajícím pushem ho pošle hned (telefon může tab zmrazit) |
+| delete | smazání na A (tombstone) zmizí i na B |
+| rate limit | při 403 na čtení se nic nenahraje naslepo, appka nezkouší čtení dokola, odložený push odejde po uvolnění limitu |
+| newer schema | starší build nenahraje nic, když v cloudu je `schema` novější verze |
+
+`dip-app` má gist šifrovaný → kontroly obsahu gistu se u něj přeskakují a ověřuje se stav zařízení;
+nastavení jde přes skutečný ⚙ flow s testovací passphrase.
+
+## Jak to funguje
+
+- Skript si postaví **testovací kopii** každé appky (nic v repu nemění): `GIST_API` → `location.origin + '/gists'`,
+  `PULL_MIN_INTERVAL` → 0, `PUSH_PULL_MAX_AGE` → 2 s (čtení zastará rychle), `PUSH_MIN_INTERVAL` zůstává 4 s.
+  Vloží seed (token, autosync, jméno zařízení — jen při prvním načtení profilu), hook před sync skript
+  (tichý `customAlert` / `customConfirm` / `showStatusMsg`, počítadlo gist requestů), sondu do sync IIFE
+  (`window.__t.st()` = `pushing` / `pulling` / čekající push…) a driver, který běží příkazy od skriptu.
+- Zařízení zůstávají otevřená celou dobu; příkazy jdou přes long-poll (`/__cmd`), výsledky zpět (`/__res`).
+  „Idle“ = žádný gist request, push, pull ani naplánovaný push 5 vzorků po sobě.
+- Server loguje každý gist request (zařízení se pozná podle tokenu), umí vrátit 304 na `If-None-Match`
+  a vstříknout chybu (403 s `Retry-After`).
+- Test pracuje s kolekcí `library` přes `saveLibrary()` (obalená sync funkce ve všech appkách). Když appka
+  přejmenuje `library` / `saveLibrary`, nebo změní tvar položky, uprav `APPS` v `sync_test.py`.
+
+## Když měníš sync
+
+1. Spusť test před změnou i po ní (`py tests/sync/sync_test.py`) — musí být zelený.
+2. Opravuješ chybu? Přidej do `story()` kontrolu, která ji zachytí, a ověř, že **selže bez opravy**:
+   `--rev <commit před opravou>`, nebo `--mutate "OLD=>NEW"` (vyndá opravu z aktuálního kódu).
+   Zelený běh bez kontrolního běhu nic nedokazuje.
+3. Nová appka se syncem → přidej ji do `APPS` (složka, prefix klíčů, výraz pro platnou položku knihovny).
+
+Ověřeno 2026-12-18 (84 kontrol): pracovní kopie vše zelené; kontrolní běh před opravou sync čtení
+(`0842118` workout, `0f564e1` ostatní) 34 selhání; aktuální kód bez `cache:'no-cache'` 48 selhání.
