@@ -284,7 +284,7 @@ textarea::placeholder{color:var(--mid)}
 }
 
 /* NOTES TABS (optional — keep for multi-pane notes) */
-.notes-tabs{display:flex;border-bottom:var(--bh);margin-bottom:calc(.75rem/var(--pzc,1));gap:0}
+.notes-tabs{display:flex;flex-wrap:wrap;border-bottom:var(--bh);margin-bottom:calc(.75rem/var(--pzc,1));gap:0}
 .notes-tab{font-family:'DM Sans',sans-serif;font-size:.78rem;font-weight:500;letter-spacing:.04em;text-transform:uppercase;padding:.4rem .85rem;border:none;background:none;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1.5px;transition:color .1s}
 .notes-tab.active{color:var(--black);border-bottom-color:var(--black)}
 @media(hover:hover){.notes-tab:hover:not(.active){color:var(--dark)}}
@@ -381,6 +381,37 @@ input.proj-done-date{border:none;border-bottom:1px dotted var(--mid);border-radi
 input.proj-done-date:focus-visible{color:var(--black);border-bottom:1.5px solid var(--black)}
 .proj-done-outcome{font-size:.76rem;color:var(--muted);line-height:1.4;margin-top:.3rem;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;word-break:break-word;white-space:pre-wrap}
 .proj-done-hint{font-size:.72rem;color:var(--mid);font-style:italic;margin-top:.25rem}
+/* project categories: chips on a card (a tap opens the picker), the filter row of the Projects tab, the Categories tab */
+.proj-cats{display:flex;flex-wrap:wrap;gap:calc(.25rem/var(--pzc,1));cursor:pointer}
+.proj-cats.ro{cursor:default}
+.proj-card.done .proj-cats{margin-top:calc(.3rem/var(--pzc,1))}
+.cat-chip{font-size:.68rem;line-height:1.35;color:var(--dark);border:var(--b);border-radius:999px;padding:.05rem .5rem;background:var(--off);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.proj-card.done .cat-chip{background:var(--w)}
+.proj-btn.proj-cat-btn{font-family:'DM Mono',monospace;font-size:.78rem}
+.proj-btn:disabled{opacity:.3;cursor:default;background:var(--w)}
+.cat-bar{display:flex;flex-wrap:wrap;gap:calc(.3rem/var(--pzc,1));margin-bottom:calc(.6rem/var(--pzc,1))}
+.cat-filter{font-family:'DM Sans',sans-serif;font-size:.74rem;padding:.2rem .6rem;border:var(--b);border-radius:999px;background:var(--w);color:var(--dark);cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cat-filter:active{background:var(--off)}
+@media(hover:hover){.cat-filter:hover{border-color:var(--dark)}}
+.cat-filter.on{background:var(--black);border-color:var(--black);color:var(--w)}
+.cat-filter .n{font-family:'DM Mono',monospace;font-size:.66rem;opacity:.7;margin-left:.3rem}
+.cat-in{flex:1;min-width:0;font-family:'DM Sans',sans-serif;font-size:.86rem;padding:.4rem .55rem;border:var(--b);border-radius:var(--r);background:var(--w);color:var(--black);outline:none;box-sizing:border-box}
+.cat-in:focus{border-color:var(--black)}
+.cat-add{display:flex;gap:calc(.4rem/var(--pzc,1));margin-bottom:calc(.8rem/var(--pzc,1))}
+.cat-row{border:var(--b);border-radius:var(--r);padding:calc(.5rem/var(--pzc,1)) calc(.6rem/var(--pzc,1));margin-bottom:calc(.45rem/var(--pzc,1));display:flex;flex-direction:column;gap:calc(.3rem/var(--pzc,1));background:var(--w)}
+.cat-row.sum{background:var(--off)}
+.cat-row-head{display:flex;align-items:center;gap:.3rem}
+.cat-name{flex:1;min-width:0;font-weight:600;font-size:.9rem;color:var(--black);cursor:pointer;overflow-wrap:anywhere}
+.cat-row.sum .cat-name{font-weight:500;color:var(--dark)}
+@media(hover:hover){.cat-name:hover{text-decoration:underline}}
+.cat-nums{font-family:'DM Mono',monospace;font-size:.72rem;color:var(--muted);line-height:1.45}
+.cat-prog{display:flex;align-items:center;gap:.5rem}
+.cat-track{flex:1;height:8px;border:var(--b);border-radius:2px;background:var(--w);overflow:hidden}
+.cat-fill{height:100%;background:var(--black)}
+.cat-pct{font-family:'DM Mono',monospace;font-size:.72rem;color:var(--black);min-width:3.4em;text-align:right}
+.cat-sum-h{font-size:.66rem;font-weight:600;color:var(--muted);letter-spacing:.07em;text-transform:uppercase;margin:calc(.8rem/var(--pzc,1)) 0 calc(.4rem/var(--pzc,1))}
+.cat-new{display:flex;gap:.4rem}
+.cat-pick-list .check-item{padding:.4rem .6rem}
 /* current projects (read-only) on the Vision tab */
 .cur-proj{border:var(--b);border-radius:var(--r);padding:.5rem .65rem;margin-bottom:.85rem;background:var(--off);cursor:pointer}
 .cur-proj-h{font-size:.66rem;font-weight:600;color:var(--muted);letter-spacing:.07em;text-transform:uppercase;margin-bottom:.3rem}
@@ -736,6 +767,7 @@ input.proj-done-date:focus-visible{color:var(--black);border-bottom:1.5px solid 
         <button class="notes-tab active" id="mtab-vision" onclick="switchMainTab('vision')">Vision</button>
         <button class="notes-tab" id="mtab-strengths" onclick="switchMainTab('strengths')">Strengths</button>
         <button class="notes-tab" id="mtab-projects" onclick="switchMainTab('projects')">Projects</button>
+        <button class="notes-tab" id="mtab-cats" onclick="switchMainTab('cats')">Categories</button>
         <button class="notes-tab" id="mtab-memento" onclick="switchMainTab('memento')">Life</button>
       </div>
 
@@ -752,11 +784,22 @@ input.proj-done-date:focus-visible{color:var(--black);border-bottom:1.5px solid 
       <!-- PROJECTS TAB -->
       <div class="notes-pane" id="mpane-projects">
         <p class="q-hint" style="margin-bottom:.6rem">Pool of project ideas to consider for the next vision. Weigh each one, then mark it <b>current</b> (shows on the Vision tab) or <b>done</b>.</p>
+        <div class="cat-bar" id="projCatBar" style="display:none"></div>   <!-- show one category (renderProjCatBar) -->
         <div class="collapse-bar"><button class="collapse-all-btn" id="collapseAllProjects" onclick="toggleCollapseAll('projects')" style="display:none">⊟ collapse all</button></div>
         <div id="projCurrentSec"></div>
         <div id="projPoolSec"></div>
         <button class="btn-lib edit-only" onclick="addProject()">+ add project</button>
         <div id="projDoneSec"></div>
+      </div>
+
+      <!-- CATEGORIES TAB — the vision's own project categories and how many projects each has / has done -->
+      <div class="notes-pane" id="mpane-cats">
+        <p class="q-hint" style="margin-bottom:.6rem">Your own categories for projects — a project can be in several (tag it with <b>#</b> on its card). A project in more categories counts in each. Tap a category to see its projects.</p>
+        <div class="cat-add edit-only">
+          <input type="text" class="cat-in" id="catNewName" maxlength="40" placeholder="New category — e.g. Health, Work, Family…" onkeydown="if(event.key==='Enter'){event.preventDefault();addCategory()}">
+          <button class="btn-sm" onclick="addCategory()">+ add</button>
+        </div>
+        <div id="catStats"></div>
       </div>
 
       <!-- STRENGTHS TAB -->
@@ -865,6 +908,34 @@ input.proj-done-date:focus-visible{color:var(--black);border-bottom:1.5px solid 
       <button class="modal-btn primary" onclick="copyVisionText()">📋 copy</button>
       <button class="modal-btn" id="visTextDlBtn" onclick="downloadVisionText()">↓ download .txt</button>
       <button class="modal-btn" onclick="closeModal('visTextModal')">close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Categories of one project: tick / untick (applies at once), or add a new one -->
+<div class="modal-bg" id="catPickModal">
+  <div class="modal" style="max-width:380px">
+    <h2>Categories</h2>
+    <p id="catPickFor"></p>
+    <div class="modal-list cat-pick-list" id="catPickList"></div>
+    <div class="cat-new">
+      <input type="text" class="cat-in" id="catPickNew" maxlength="40" placeholder="New category…" onkeydown="if(event.key==='Enter'){event.preventDefault();catPickAdd()}">
+      <button class="btn-sm" onclick="catPickAdd()">+ add</button>
+    </div>
+    <div class="modal-row">
+      <button class="modal-btn primary" onclick="closeModal('catPickModal')">done</button>
+    </div>
+  </div>
+</div>
+
+<!-- Rename a category -->
+<div class="modal-bg" id="catNameModal">
+  <div class="modal" style="max-width:360px">
+    <h2>Rename category</h2>
+    <input type="text" class="cat-in" id="catNameIn" maxlength="40" onkeydown="if(event.key==='Enter'){event.preventDefault();saveCatName()}">
+    <div class="modal-row">
+      <button class="modal-btn" onclick="closeModal('catNameModal')">cancel</button>
+      <button class="modal-btn primary" onclick="saveCatName()">save</button>
     </div>
   </div>
 </div>
@@ -1066,7 +1137,8 @@ input.proj-done-date:focus-visible{color:var(--black);border-bottom:1.5px solid 
 // merge keeps whole objects (identity normalize) → additive fields round-trip
 // losslessly; if you add a whitelisting normalizer, spread the original first
 // ({ ...it, …known }) so it never strips unknown/newer fields.
-const APP_SCHEMA = 5;   // v5: date of birth (mmbirth) synced as a single LWW object — older clients lack it and would drop it on push
+const APP_SCHEMA = 6;   // v6: vision data carries project categories (data.cats, a project's cats) — older clients rebuild data without data.cats and would drop it on push
+                        // v5: date of birth (mmbirth) synced as a single LWW object — older clients lack it and would drop it on push
                         // v4: vision data carries a per-vision project pool (data.projects) — older clients rebuild data without it and would drop it on push
                         // v3: editable guide synced as a single LWW object — older clients lack it and would drop it on push
                         // v2: archive (versions) is LWW-merged incl. name/note — older append-only clients would clobber version edits on push
@@ -1086,7 +1158,13 @@ let autoSave = false;
 const UNDO_MAX = 40;
 // ── VISION STATE (declared before init() runs to avoid TDZ) ──
 let blocks = [];                 // live blocks of the active vision: [{id, heading, text}]
-let projects = [];               // live project pool of the active vision: [{id, name, whyNow, whyPostpone, nextStep, status, doneAt}]
+let projects = [];               // live project pool of the active vision: [{id, name, whyNow, whyPostpone, nextStep, status, doneAt, cats}]
+let cats = [];                   // the active vision's project categories, in their order: [{id, name}] (a project's cats = their ids)
+let projCatFilter = null;        // the Projects tab shows one category (its id), no category (''), or all (null) — this device only
+// the vision data's fields this build doesn't know (a newer build wrote them) and the stored key order: kept as they are,
+// so a save never strips them (preserve-unknown) nor reorders the record (that would look like a change and stamp mt)
+const VIS_KEYS = ['title', 'strengths', 'blocks', 'projects', 'cats'];
+let visExtra = {}, visKeyOrder = [];
 const collapsed = new Set();      // ids of blocks/projects collapsed to just their name (per-device, persisted locally, not synced)
 function loadCollapsed() { try { (JSON.parse(localStorage.getItem(COLLAPSED_KEY) || '[]') || []).forEach(x => collapsed.add(String(x))); } catch(e) {} }
 function saveCollapsed() { try { localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...collapsed])); } catch(e) {} }
@@ -1562,7 +1640,7 @@ function closeModal(id) {
 }
 document.addEventListener('click', e => {
   closeNewMenu();
-  ['exportModal','importModal','exportCopyModal','clearStorageModal','jsonbinModal','gistHistoryModal'].forEach(id => {
+  ['exportModal','importModal','exportCopyModal','clearStorageModal','jsonbinModal','gistHistoryModal','catPickModal'].forEach(id => {
     const m = el(id); if (m && m.classList.contains('open') && e.target === m) m.classList.remove('open');
   });
   const cm = el('confirmModal');
@@ -3948,7 +4026,7 @@ document.addEventListener('keydown', e => {
         mdEdCancel();
       }
     }
-    else if (top.id === 'mdHelpModal' || top.id === 'itemHistModal' || top.id === 'trashModal') closeModal(top.id);
+    else if (top.id === 'mdHelpModal' || top.id === 'itemHistModal' || top.id === 'trashModal' || top.id === 'catPickModal' || top.id === 'catNameModal') closeModal(top.id);
     else return;
     id = top.id;
   }
@@ -4477,12 +4555,25 @@ function seedDefaultVision() {
 
 // ── session data <-> form ──
 function getSessionData() {
-  return {
+  const known = {
     title: el('visTitle') ? el('visTitle').value : '',
     strengths: { q1: strengths.q1, q2: strengths.q2, q3: strengths.q3 },
     blocks: blocks.map(b => ({ id:b.id, heading:b.heading, text:b.text })),
-    projects: projects.map(p => ({ ...p }))
+    projects: projects.map(p => Array.isArray(p.cats) ? { ...p, cats: p.cats.slice() } : { ...p })
   };
+  // categories go in once there are some (or the record already has the field): an older record stays as it was
+  if (cats.length || visKeyOrder.includes('cats')) known.cats = cats.map(c => ({ ...c }));
+  const d = {};
+  visKeyOrder.forEach(k => { if (k in known) d[k] = known[k]; else if (k in visExtra) d[k] = JSON.parse(JSON.stringify(visExtra[k])); });
+  Object.keys(known).forEach(k => { if (!(k in d)) d[k] = known[k]; });
+  return d;
+}
+// the category list as stored: objects with an id, each id once (preserve-unknown)
+function normCats(a) {
+  const seen = new Set();
+  return (Array.isArray(a) ? a : [])
+    .filter(c => c && typeof c === 'object' && c.id != null && !seen.has(String(c.id)) && seen.add(String(c.id)))
+    .map(c => ({ ...c, name: String(c.name == null ? '' : c.name) }));
 }
 function normProject(p) {
   p = p || {};
@@ -4493,7 +4584,11 @@ function applySessionData(d) {
   d = d || {};
   // deep copy — the live buffer must never share a reference with the stored record (sync change-detection)
   blocks = (d.blocks || []).map(b => ({ id:b.id || uid(), heading:String(b.heading || ''), text:String(b.text || '') }));
-  projects = (d.projects || []).map(normProject);
+  projects = JSON.parse(JSON.stringify(Array.isArray(d.projects) ? d.projects : [])).map(normProject);   // incl. each one's cats array
+  cats = normCats(d.cats);
+  visKeyOrder = Object.keys(d);
+  visExtra = {};
+  visKeyOrder.forEach(k => { if (!VIS_KEYS.includes(k) && d[k] !== undefined) visExtra[k] = JSON.parse(JSON.stringify(d[k])); });
   if (el('visTitle')) el('visTitle').value = d.title || '';
   const s = d.strengths || {};
   strengths = { q1:String(s.q1 || ''), q2:String(s.q2 || ''), q3:String(s.q3 || '') };
@@ -4562,15 +4657,16 @@ function projFind(id) { return projects.find(p => String(p.id) === String(id)); 
 // hoisted (not a const) — projCardHTML runs during init() before a const at this line would be initialized → TDZ
 function projGrip() { return '<span class="proj-grip" title="drag to reorder"><svg viewBox="0 0 8 12" aria-hidden="true"><circle cx="2" cy="2" r="1.1"/><circle cx="6" cy="2" r="1.1"/><circle cx="2" cy="6" r="1.1"/><circle cx="6" cy="6" r="1.1"/><circle cx="2" cy="10" r="1.1"/><circle cx="6" cy="10" r="1.1"/></svg></span>'; }
 // the texts are shown rendered — a tap opens the project in the text editor, on the tapped line
-function projCardHTML(p, ro) {
+function projCardHTML(p, ro, catList) {
   const cur = p.status === 'current', col = collapsed.has(p.id), id = jsArg(String(p.id));
-  const name = String(p.name || '').trim();
+  const name = String(p.name || '').trim(), chips = catChipsHTML(p, catList || []);
   // a saved version: shown as it was, nothing to edit or move (only collapsed / expanded)
   if (ro) return `<div class="proj-card${col?' collapsed':''}" data-id="${esc(p.id)}">
     <div class="proj-head">
       <div class="proj-name${name ? '' : ' empty'}">${esc(name || 'Untitled project')}</div>
       <button class="proj-btn" title="${col?'expand':'collapse'}" onclick="toggleCollapse(${id})">${col?'▸':'▾'}</button>
     </div>
+    ${chips ? `<div class="proj-cats ro">${chips}</div>` : ''}
     ${PROJ_FIELDS.filter(f => String(p[f.key] || '').trim()).map(f => `<label class="proj-lbl">${esc(f.label)}</label>
     <div class="proj-body md md-view">${mdRender(p[f.key])}</div>`).join('')}
   </div>`;
@@ -4579,47 +4675,57 @@ function projCardHTML(p, ro) {
       ${projGrip()}
       <div class="proj-name md-click${name ? '' : ' empty'}" tabindex="0" title="edit" onclick="openProjEditor(${id},'name',null)">${esc(name || 'Project name…')}</div>
       <button class="proj-btn" title="${col?'expand':'collapse'}" onclick="toggleCollapse(${id})">${col?'▸':'▾'}</button>
+      <button class="proj-btn proj-cat-btn" title="categories" onclick="openProjCats(${id})">#</button>
       <button class="proj-btn${cur?' on':''}" title="${cur?'currently focused — click to return to pool':'mark as current'}" onclick="setProjStatus(${id},'${cur?'pool':'current'}')">★</button>
       <button class="proj-btn" title="mark as done" onclick="setProjStatus(${id},'done')">✓</button>
       <button class="proj-btn danger" title="delete project" onclick="delProject(${id})">✕</button>
     </div>
+    ${chips ? `<div class="proj-cats" title="change categories" onclick="openProjCats(${id})">${chips}</div>` : ''}
     ${PROJ_FIELDS.filter(f => f.key !== 'outcome' || String(p.outcome || '').trim()).map(f => `<label class="proj-lbl">${esc(f.label)}</label>
     <div class="proj-body md md-view md-click" tabindex="0" onclick="if(!mdLinkTapped(event))openProjEditor(${id},${jsArg(f.key)},mdLineAt(event))">${mdViewHtml(p[f.key], f.placeholder)}</div>`).join('')}
   </div>`;
 }
-function projDoneHTML(p, ro) {
+function projDoneHTML(p, ro, catList) {
   const d = p.doneAt ? new Date(p.doneAt).toLocaleDateString('cs-CZ',{day:'2-digit',month:'2-digit',year:'numeric'}) : '';
-  const outcome = String(p.outcome || '').trim(), id = jsArg(String(p.id));
+  const outcome = String(p.outcome || '').trim(), id = jsArg(String(p.id)), chips = catChipsHTML(p, catList || []);
   if (ro) return `<div class="proj-card done" data-id="${esc(p.id)}">
     <div class="proj-head">
       <span class="proj-done-name">${esc(String(p.name || '').trim() || 'Untitled project')}</span>
       ${d ? `<span class="proj-done-date">${esc(d)}</span>` : ''}
     </div>
+    ${chips ? `<div class="proj-cats ro">${chips}</div>` : ''}
     ${outcome ? `<div class="proj-done-outcome md">${mdRender(outcome)}</div>` : ''}
   </div>`;
   return `<div class="proj-card done" data-id="${esc(p.id)}" tabindex="0" onclick="if(!mdLinkTapped(event))openProjEditor(${id},'outcome',null)" title="open details">
     <div class="proj-head">
       <span class="proj-done-name">${esc(String(p.name || '').trim() || 'Untitled project')}</span>
       <input type="date" class="proj-done-date" value="${esc(projDoneDay(p))}" max="${esc(isoOfDate(new Date()))}" title="when it was done — click to change" onclick="event.stopPropagation()" onchange="setProjDoneDate(${id},this.value)">
+      <button class="proj-btn proj-cat-btn" title="categories" onclick="event.stopPropagation();openProjCats(${id})">#</button>
       <button class="proj-btn" title="reopen (back to pool)" onclick="event.stopPropagation();setProjStatus(${id},'pool')">↩</button>
       <button class="proj-btn danger" title="delete project" onclick="event.stopPropagation();delProject(${id})">✕</button>
     </div>
+    ${chips ? `<div class="proj-cats" title="change categories" onclick="event.stopPropagation();openProjCats(${id})">${chips}</div>` : ''}
     ${outcome ? `<div class="proj-done-outcome md">${mdRender(outcome)}</div>` : '<div class="proj-done-hint">+ add an outcome note</div>'}
   </div>`;
 }
 function renderProjects() {
   const curSec = el('projCurrentSec'), poolSec = el('projPoolSec'), doneSec = el('projDoneSec');
   if (!curSec || !poolSec || !doneSec) return;
-  const v = viewSrc(), all = v.projects, card = p => projCardHTML(p, v.ro), doneCard = p => projDoneHTML(p, v.ro);
+  const v = viewSrc();
+  renderProjCatBar(v);                             // first: it drops a filter whose category is gone
+  const all = projShown(v), card = p => projCardHTML(p, v.ro, v.cats), doneCard = p => projDoneHTML(p, v.ro, v.cats);
   const cur = all.filter(p => p.status === 'current');
   const pool = all.filter(p => p.status === 'pool');
   const done = all.filter(p => p.status === 'done');
   curSec.innerHTML  = cur.length  ? `<div class="proj-sec-h">Current focus</div>` + cur.map(card).join('') : '';
   poolSec.innerHTML = pool.length ? `<div class="proj-sec-h">Pool</div>` + pool.map(card).join('')
-                    : (all.length ? '' : '<p class="lib-empty">' + (v.ro ? 'No projects in this version.' : 'No projects yet — click "add project" to start.') + '</p>');
+                    : (all.length ? '' : '<p class="lib-empty">' + (v.projects.length ? 'No projects in this category.'
+                       : v.ro ? 'No projects in this version.' : 'No projects yet — click "add project" to start.') + '</p>');
   doneSec.innerHTML = done.length ? `<div class="proj-sec-h">Done</div>` + done.map(doneCard).join('') : '';
   initProjDnd(curSec); initProjDnd(poolSec);
   updateCollapseAllBtn('projects');
+  renderCats();                                    // the counts follow every change of the projects
+  const pm = el('catPickModal'); if (pm && pm.classList.contains('open')) renderCatPick();
 }
 function renderCurrentProjects() {
   const wrap = el('currentProjects'); if (!wrap) return;
@@ -4660,7 +4766,11 @@ function saveProjEdit(vid, pid, v, isNew) {
   const ok = editVision(vid, d => {
     d.projects = d.projects || [];
     let p = d.projects.find(x => String(x.id) === String(pid));
-    if (!p) { p = normProject({ id: pid, status: 'pool' }); d.projects.push(p); }   // new — or deleted meanwhile: back with its id
+    if (!p) {                                      // new — or deleted meanwhile: back with its id
+      p = normProject({ id: pid, status: 'pool' }); d.projects.push(p);
+      // made while one category is shown → it is in that category (else it would vanish from view at once)
+      if (isNew && projCatFilter && normCats(d.cats).some(c => String(c.id) === String(projCatFilter))) p.cats = [String(projCatFilter)];
+    }
     Object.keys(v).forEach(k => { p[k] = v[k]; });
   }, '✓ saved');
   if (!ok) lostText(Object.keys(v).map(k => v[k]).filter(Boolean).join('\n\n'));
@@ -4673,7 +4783,7 @@ function toggleCollapse(id) {
 // collapsible items of a tab: all blocks / all projects that have a body (not done)
 function collapsibleIds(kind) {
   const v = viewSrc();
-  return (kind === 'blocks' ? v.blocks : v.projects.filter(p => p.status !== 'done')).map(x => String(x.id));
+  return (kind === 'blocks' ? v.blocks : projShown(v).filter(p => p.status !== 'done')).map(x => String(x.id));
 }
 function toggleCollapseAll(kind) {
   const ids = collapsibleIds(kind); if (!ids.length) return;
@@ -4728,6 +4838,174 @@ async function delProject(id) {
   return true;
 }
 function projHasText(p) { return !!p && ['name'].concat(PROJ_FIELDS.map(f => f.key)).some(k => String(p[k] || '').trim()); }
+
+// ── project categories ──
+// Per vision: data.cats = [{id, name}] in the user's order, a project's cats = [category id, …] (it can be in several).
+// They travel with the vision record (LWW) and its saved versions. An id that is not in the list anymore (the category
+// was deleted elsewhere, a project put back from 🗑) is just not shown; the next change of that project drops it.
+function projCatIds(p) { return Array.isArray(p && p.cats) ? p.cats.map(String) : []; }
+function projCatsOf(p, list) { const ids = new Set(projCatIds(p)); return list.filter(c => ids.has(String(c.id))); }
+function catFind(id) { return cats.find(c => String(c.id) === String(id)); }
+function catNameClean(s) { return String(s || '').replace(/\s+/g, ' ').trim().slice(0, 40); }
+function catByName(name) { const n = name.toLocaleLowerCase(); return cats.find(c => String(c.name).toLocaleLowerCase() === n); }
+function newCatId() { return 'c' + uid().slice(1); }
+function catChipsHTML(p, list) { return projCatsOf(p, list).map(c => `<span class="cat-chip">${esc(c.name)}</span>`).join(''); }
+// a project's categories, kept in the list's order; none → the field goes
+function setProjCats(p, ids) {
+  const want = new Set(ids.map(String)), order = cats.map(c => String(c.id)).filter(x => want.has(x));
+  if (order.length) p.cats = order; else delete p.cats;
+}
+function catsChanged() { schedSave(); renderProjects(); }   // renderProjects draws the counts and an open picker too
+
+// the Projects tab for one category: null = all, '' = the projects without one, else a category id
+function projInCat(p, list, key) {
+  if (key == null) return true;
+  const mine = projCatsOf(p, list);
+  return key === '' ? !mine.length : mine.some(c => String(c.id) === String(key));
+}
+function projShown(v) { return v.projects.filter(p => projInCat(p, v.cats, projCatFilter)); }
+function renderProjCatBar(v) {
+  const bar = el('projCatBar'); if (!bar) return;
+  if (projCatFilter && !v.cats.some(c => String(c.id) === String(projCatFilter))) projCatFilter = null;   // gone
+  if (!v.cats.length) { projCatFilter = null; bar.innerHTML = ''; bar.style.display = 'none'; return; }
+  const n = key => v.projects.filter(p => projInCat(p, v.cats, key)).length, none = n('');
+  const chip = (key, label, title) => `<button class="cat-filter${projCatFilter === key ? ' on' : ''}" title="${esc(title)}" onclick="setProjCatFilter(${jsArg(key)})">${esc(label)}<span class="n">${n(key)}</span></button>`;
+  bar.innerHTML = chip(null, 'all', 'all projects')
+    + v.cats.map(c => chip(String(c.id), c.name, 'only “' + c.name + '”')).join('')
+    + (none || projCatFilter === '' ? chip('', 'no category', 'projects without a category') : '');
+  bar.style.display = '';
+}
+function setProjCatFilter(key) { projCatFilter = key; renderProjects(); }
+function showCatProjects(key) { projCatFilter = key; switchMainTab('projects'); renderProjects(); }
+
+// the categories of one project: a dialog with a tick per category (applies at once) and a field for a new one
+let catPickId = null;
+function openProjCats(id) {
+  if (previewId != null || !projFind(id)) return;
+  catPickId = id;
+  el('catPickNew').value = '';
+  renderCatPick();
+  el('catPickModal').classList.add('open');
+  if (!cats.length) setTimeout(() => { const i = el('catPickNew'); if (i) i.focus(); }, 0);
+}
+function renderCatPick() {
+  const list = el('catPickList'); if (!list) return;
+  const p = previewId == null ? projFind(catPickId) : null;
+  if (!p) { closeModal('catPickModal'); return; }  // gone meanwhile (sync, undo), or a version is shown
+  el('catPickFor').textContent = String(p.name || '').trim() || 'Untitled project';
+  const on = new Set(projCatIds(p));
+  list.innerHTML = cats.length ? cats.map(c => `<div class="check-item${on.has(String(c.id)) ? ' checked' : ''}" onclick="toggleProjCat(${jsArg(String(c.id))})">
+      <span class="check-box"><span class="check-mark"></span></span><span>${esc(c.name)}</span></div>`).join('')
+    : '<p class="lib-empty">No categories yet — add the first one below.</p>';
+}
+function toggleProjCat(cid) {
+  const p = projFind(catPickId); if (!p || !catFind(cid) || previewId != null) return;
+  const ids = projCatIds(p), has = ids.includes(String(cid));
+  pushUndo();
+  setProjCats(p, has ? ids.filter(x => x !== String(cid)) : ids.concat(String(cid)));
+  catsChanged();
+}
+function catPickAdd() {
+  const inp = el('catPickNew'), name = catNameClean(inp.value);
+  if (!name) { inp.focus(); return; }
+  const p = projFind(catPickId); if (!p || previewId != null) return;
+  const c = catByName(name);
+  if (c && projCatIds(p).includes(String(c.id))) { inp.value = ''; inp.focus(); return; }   // already ticked
+  pushUndo();
+  const cat = c || { id: newCatId(), name };
+  if (!c) cats.push(cat);
+  setProjCats(p, projCatIds(p).concat(String(cat.id)));
+  inp.value = '';
+  catsChanged();
+  inp.focus();
+}
+
+// the Categories tab: add / rename / delete / move, and per category how many projects it has and has done
+function addCategory() {
+  if (previewId != null) return;
+  const inp = el('catNewName'), name = catNameClean(inp.value);
+  if (!name) { inp.focus(); return; }
+  if (catByName(name)) { showSave('already there: ' + name); inp.select(); return; }
+  pushUndo();
+  cats.push({ id: newCatId(), name });
+  inp.value = '';
+  catsChanged();
+  inp.focus();
+}
+let catRenameId = null;
+function renameCategory(id) {
+  const c = catFind(id); if (!c || previewId != null) return;
+  catRenameId = c.id;
+  el('catNameIn').value = c.name;
+  el('catNameModal').classList.add('open');
+  setTimeout(() => { const i = el('catNameIn'); if (i) { i.focus(); i.select(); } }, 0);
+}
+function saveCatName() {
+  const c = catFind(catRenameId), inp = el('catNameIn'), name = catNameClean(inp.value);
+  if (!c || previewId != null) { closeModal('catNameModal'); return; }
+  if (!name) { inp.focus(); return; }
+  const other = catByName(name);
+  if (other && other !== c) { customAlert('There already is a category “' + other.name + '”.'); return; }
+  closeModal('catNameModal');
+  if (name === c.name) return;
+  pushUndo();
+  c.name = name;
+  catsChanged();
+  showSave('✓ category renamed');
+}
+async function deleteCategory(id) {
+  const c = catFind(id); if (!c || previewId != null) return;
+  const n = projects.filter(p => projCatIds(p).includes(String(c.id))).length;
+  if (!await customConfirm('Delete the category “' + c.name + '”?' + (n ? ' It is taken off ' + n + ' project' + (n !== 1 ? 's' : '') + ' — the projects stay.' : ''), 'delete')) return;
+  if (!catFind(id) || previewId != null) return;   // gone meanwhile (sync)
+  pushUndo();
+  cats = cats.filter(x => String(x.id) !== String(id));
+  projects.forEach(p => { const ids = projCatIds(p); if (ids.includes(String(id))) setProjCats(p, ids.filter(x => x !== String(id))); });
+  catsChanged();
+  showSave('✕ category deleted');
+}
+function moveCategory(id, dir) {
+  const i = cats.findIndex(c => String(c.id) === String(id)), j = i + dir;
+  if (i < 0 || j < 0 || j >= cats.length || previewId != null) return;
+  pushUndo();
+  const t = cats[i]; cats[i] = cats[j]; cats[j] = t;
+  catsChanged();
+}
+function renderCats() {
+  const wrap = el('catStats'); if (!wrap) return;
+  const v = viewSrc(), year = new Date().getFullYear();
+  const row = (key, name, list, sum, actions) => {
+    let cur = 0, pool = 0, done = 0, yr = 0;
+    list.forEach(p => {
+      if (p.status === 'current') cur++;
+      else if (p.status === 'done') { done++; const t = p.doneAt ? new Date(+p.doneAt) : null; if (t && t.getFullYear() === year) yr++; }
+      else pool++;
+    });
+    const n = list.length, pct = n ? Math.round(done / n * 100) : 0;
+    return `<div class="cat-row${sum ? ' sum' : ''}">
+      <div class="cat-row-head">
+        <span class="cat-name" tabindex="0" title="show its projects" onclick="showCatProjects(${jsArg(key)})">${esc(name)}</span>${actions || ''}
+      </div>
+      <div class="cat-nums">${n} project${n !== 1 ? 's' : ''} · ${cur} current · ${pool} in pool · ${done} done${yr ? ` (${yr} in ${year})` : ''}</div>
+      <div class="cat-prog" title="done: ${done} of ${n}"><div class="cat-track"><div class="cat-fill" style="width:${pct}%"></div></div><span class="cat-pct">${pct} %</span></div>
+    </div>`;
+  };
+  const btns = (c, i) => v.ro ? '' : `
+        <button class="proj-btn" title="move up" onclick="moveCategory(${jsArg(String(c.id))},-1)"${i ? '' : ' disabled'}>▲</button>
+        <button class="proj-btn" title="move down" onclick="moveCategory(${jsArg(String(c.id))},1)"${i < v.cats.length - 1 ? '' : ' disabled'}>▼</button>
+        <button class="proj-btn" title="rename" onclick="renameCategory(${jsArg(String(c.id))})">✎</button>
+        <button class="proj-btn danger" title="delete category" onclick="deleteCategory(${jsArg(String(c.id))})">✕</button>`;
+  let html = v.cats.length
+    ? v.cats.map((c, i) => row(String(c.id), c.name, v.projects.filter(p => projInCat(p, v.cats, String(c.id))), false, btns(c, i))).join('')
+    : `<p class="lib-empty">${v.ro ? 'No categories in this version.' : 'No categories yet — add one above, then tag projects with # on their card.'}</p>`;
+  if (v.projects.length) {
+    html += '<div class="cat-sum-h">Overall</div>';
+    const none = v.projects.filter(p => projInCat(p, v.cats, ''));
+    if (v.cats.length && none.length) html += row('', 'No category', none, true);
+    html += row(null, 'All projects', v.projects, true);
+  }
+  wrap.innerHTML = html;
+}
 function reorderProjects(srcId, dstId, before) {
   if (String(srcId) === String(dstId)) return;
   const s = projects.findIndex(p => String(p.id) === String(srcId));
@@ -5022,7 +5300,7 @@ function updateMainTitle() {
 
 // ── tabs ──
 function switchMainTab(t) {
-  ['vision','strengths','projects','memento'].forEach(x => {
+  ['vision','strengths','projects','cats','memento'].forEach(x => {
     const tab = el('mtab-'+x), pane = el('mpane-'+x);
     if (tab) tab.classList.toggle('active', x===t);
     if (pane) pane.classList.toggle('active', x===t);
@@ -5077,6 +5355,7 @@ function visionToText(d, name, note) {
     });
   }
   const projs = (d.projects || []).filter(p => p && (p.name || p.whyNow || p.whyPostpone || p.nextStep || p.outcome));
+  const catList = normCats(d.cats), catNames = p => projCatsOf(p, catList).map(c => c.name.trim()).filter(Boolean);
   const byStatus = st => projs.filter(p => (p.status || 'pool') === st);
   const cur = byStatus('current'), pool = byStatus('pool'), done = byStatus('done');
   if (cur.length || pool.length || done.length) {
@@ -5086,6 +5365,7 @@ function visionToText(d, name, note) {
       lines.push(''); lines.push(label);
       list.forEach(p => {
         lines.push(''); lines.push('# ' + (p.name || 'Untitled project').trim());
+        if (catNames(p).length)           lines.push('Categories: ' + catNames(p).join(', '));
         if ((p.whyNow || '').trim())      lines.push('Why now: ' + p.whyNow.trim());
         if ((p.whyPostpone || '').trim()) lines.push('Why it can wait: ' + p.whyPostpone.trim());
         if ((p.nextStep || '').trim())    lines.push('Next step: ' + p.nextStep.trim());
@@ -5096,7 +5376,8 @@ function visionToText(d, name, note) {
     if (done.length) {
       lines.push(''); lines.push('DONE');
       done.forEach(p => {
-        lines.push('- ' + (p.name || 'Untitled project').trim() + (p.doneAt ? ' (' + new Date(p.doneAt).toLocaleDateString('cs-CZ') + ')' : ''));
+        lines.push('- ' + (p.name || 'Untitled project').trim() + (p.doneAt ? ' (' + new Date(p.doneAt).toLocaleDateString('cs-CZ') + ')' : '')
+          + (catNames(p).length ? ' [' + catNames(p).join(', ') + ']' : ''));
         if ((p.outcome || '').trim()) lines.push('  Outcome: ' + p.outcome.trim());
       });
     }
@@ -5342,14 +5623,15 @@ function previewSnap() { return previewId != null ? archive.find(x => String(x.i
 // what the main panel shows: the live vision, or the version being looked at (ro = nothing to edit)
 function viewSrc() {
   const s = previewSnap();
-  if (!s) return { ro: false, title: el('visTitle') ? el('visTitle').value : '', blocks, projects, strengths };
+  if (!s) return { ro: false, title: el('visTitle') ? el('visTitle').value : '', blocks, projects, strengths, cats };
   const d = s.data || {}, st = d.strengths || {};
   return {
     ro: true, snap: s, title: String(d.title || ''),
     blocks: (Array.isArray(d.blocks) ? d.blocks : []).filter(b => b && (b.heading || b.text))
       .map(b => ({ id: b.id, heading: String(b.heading || ''), text: String(b.text || '') })),
     projects: (Array.isArray(d.projects) ? d.projects : []).map(normProject).filter(projHasText),
-    strengths: { q1: String(st.q1 || ''), q2: String(st.q2 || ''), q3: String(st.q3 || '') }
+    strengths: { q1: String(st.q1 || ''), q2: String(st.q2 || ''), q3: String(st.q3 || '') },
+    cats: normCats(d.cats)
   };
 }
 // the main panel into / out of a version: the bar, the read-only title, every tab drawn again
@@ -5399,14 +5681,16 @@ function visionDiff(snap, cur) {
   curB.forEach(c => { const o = sMap.get(String(c.id)); if (!o) { if (c.heading||c.text) added.push(c); } else if ((o.heading||'')!==(c.heading||'')||(o.text||'')!==(c.text||'')) changed.push([o,c]); });
   snapB.forEach(o => { if (!cMap.has(String(o.id)) && (o.heading||o.text)) removed.push(o); });
   const titleChanged = (snap.title||'').trim() !== (cur.title||'').trim();
-  const projSig = p => JSON.stringify({ name:p.name||'', whyNow:p.whyNow||'', whyPostpone:p.whyPostpone||'', nextStep:p.nextStep||'', outcome:p.outcome||'', status:p.status||'pool' });
+  const projSig = p => JSON.stringify({ name:p.name||'', whyNow:p.whyNow||'', whyPostpone:p.whyPostpone||'', nextStep:p.nextStep||'', outcome:p.outcome||'', status:p.status||'pool', cats:projCatIds(p).sort() });
+  const catSig = x => JSON.stringify(normCats(x.cats).map(c => [String(c.id), c.name]));
+  const catListChanged = catSig(snap) !== catSig(cur);
   const projHas = p => p.name || p.whyNow || p.whyPostpone || p.nextStep || p.outcome;
   const snapP = snap.projects||[], curP = cur.projects||[];
   const spMap = new Map(snapP.map(x=>[String(x.id),x])), cpMap = new Map(curP.map(x=>[String(x.id),x]));
   const pAdded=[], pRemoved=[], pChanged=[];
   curP.forEach(c => { const o = spMap.get(String(c.id)); if (!o) { if (projHas(c)) pAdded.push(c); } else if (projSig(o)!==projSig(c)) pChanged.push([o,c]); });
   snapP.forEach(o => { if (!cpMap.has(String(o.id)) && projHas(o)) pRemoved.push(o); });
-  const any = !!(sChanged.length||added.length||removed.length||changed.length||titleChanged||pAdded.length||pRemoved.length||pChanged.length);
+  const any = !!(sChanged.length||added.length||removed.length||changed.length||titleChanged||pAdded.length||pRemoved.length||pChanged.length||catListChanged);
   return { sChanged, added, removed, changed, titleChanged, pAdded, pRemoved, pChanged, any };
 }
 

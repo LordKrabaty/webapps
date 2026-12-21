@@ -715,6 +715,8 @@ class AppRun:
             self.item_history(gid, base)
         elif self.app.get('texthist'):
             self.text_history(gid, base, I1)
+            if self.app['texthist'] == 'vision':
+                self.vision_cats(gid, base)
 
         # 9 · the cloud was written by a newer app version → this (older) build must not upload
         if not enc:
@@ -967,6 +969,52 @@ class AppRun:
         self.check('deleted items: the put-back text is back on the other device', v == 'h1|v1', 'B has %r' % v)
         errs = [e for d in (A, B) for e in (d.js('return window.__errs || [];') or [])]
         self.check('text editor / history / deleted items: no page errors', not errs, ' | '.join(errs)[:300])
+
+    def vision_cats(self, gid, base):
+        """vision-app: project categories travel with the vision (a category made on A, a project tagged with it,
+        the Categories tab on B counts it); a field of the vision data this build does not know (a newer build wrote
+        it) is not uploaded back after a mere pull, and it survives an edit of the vision and its upload."""
+        A, B, hub = self.A, self.B, self.hub
+        V = base + 50                           # the vision of the text-history step (open on both devices)
+        self.say('project categories')
+        m = hub.mark()
+        pid = A.js(('selectVision(%d); el("catNewName").value = "Health"; addCategory();'
+                    ' openProjEditor(null, "name", null); mdEdSet("name", "Run a marathon"); mdEdSave();'
+                    ' const p = projects[projects.length - 1]; openProjCats(p.id); toggleProjCat(cats[0].id);'
+                    ' closeModal("catPickModal"); flushEdit(); return p.id;') % V)
+        self.wait_write(A, m)
+        A.idle()
+        self.pull(B)
+        v = B.js(('const e = library.find(x => String(x.id) === String(%d)), d = (e && e.data) || {};'
+                  ' const c = (d.cats || [])[0], p = (d.projects || []).find(x => String(x.id) === String(%s));'
+                  ' return c && p ? c.name + "|" + (p.cats || []).includes(c.id) : null;') % (V, js_str(pid)))
+        self.check('categories: a category and a project tagged with it reach the other device', v == 'Health|true', 'B has %r' % v)
+        v = B.js('selectVision(%d); const r = el("catStats").querySelector(".cat-nums"); return r ? r.textContent : null;' % V)
+        self.check('categories: the Categories tab counts the project', v == '1 project · 0 current · 1 in pool · 0 done', 'B shows %r' % v)
+
+        self.say('unknown vision field')
+        def add_future(r):
+            for x in r.get('items') or []:
+                if str(x.get('id')) == str(V):
+                    x.setdefault('data', {})['future'] = {'k': 'kept'}
+                    x['mt'] = int(time.time() * 1000)
+        hub.edit_record(gid, add_future)
+        m = hub.mark()
+        self.pull(A)
+        time.sleep(1.5)                         # a save it would trigger is debounced
+        A.idle()
+        n = hub.count(A.name, ('PATCH', 'POST'), m)
+        self.check('unknown vision field: a pull alone uploads nothing (the record is not rewritten)', n == 0, '%d upload(s)' % n)
+        m = hub.mark()
+        A.js('selectVision(%d); el("visTitle").value = "hist future"; onTitleInput(); flushEdit(); return 1;' % V)
+        self.wait_write(A, m)
+        A.idle()
+        d = next(((x.get('data') or {}) for x in (hub.record(gid) or {}).get('items') or [] if str(x.get('id')) == str(V)), {})
+        self.check('unknown vision field: it survives an edit of the vision and its upload',
+                   d.get('future') == {'k': 'kept'} and d.get('title') == 'hist future',
+                   'cloud has future=%r, title=%r' % (d.get('future'), d.get('title')))
+        errs = [e for d in (A, B) for e in (d.js('return window.__errs || [];') or [])]
+        self.check('categories / unknown field: no page errors', not errs, ' | '.join(errs)[:300])
 
 
 # ── main ──────────────────────────────────────────────────────────────────────────────────────────

@@ -35,6 +35,7 @@ tokeny i data jsou falešné. Návratový kód 0 = vše zelené.
 | deleted items (jen `todo`) | 🗑 koš drží položku na zařízení, které ji smazalo, i na tom, kam smazání dorazilo syncem („removed by sync“); obnova z koše ji vrátí a projde i přes tombstone na druhé zařízení; blok jde do koše i zpět se svými úkoly |
 | text history (`vision`, `template`) | text uložený v textovém editoru (`openMdEditor`, pole plní `mdEdSet`; ve `vision` blok vize, v šabloně položka knihovny) se uloží; ⏱ historie (otevřená z editoru) najde jeho tři verze, revize bez změny textu přeskočí nečtené — ve `vision` se v 60 „cizích“ revizích mění celá vize (`mt`, název), takže to stojí na `sigSpan` —, podruhé nečte z GitHubu nic, obnova vrátí verzi a znovu otevře editor, verze dorazí na druhé zařízení |
 | deleted items (`vision`, `template`) | položka smazaná v kroku „delete“ je v 🗑 na A i na B („removed by sync“), obnova z B projde přes tombstone na A; text smazaný z editoru (delete) je v koši na obou zařízeních a obnova ho vrátí na místo i na druhé zařízení |
+| categories + unknown field (jen `vision`) | kategorie vytvořená na A a projekt s ní dorazí na B, záložka Categories ho započítá; pole dat vize, které build nezná (zapsal ho novější build), se po samotném pullu nenahrává zpátky a přežije editaci vize i upload (preserve-unknown v `getSessionData`) |
 | newer schema | starší build nenahraje nic, když v cloudu je `schema` novější verze |
 
 `dip-app` má gist šifrovaný → kontroly obsahu gistu se u něj přeskakují a ověřuje se stav zařízení;
@@ -79,3 +80,7 @@ stojí a najde jen nejnovější verzi (5 selhání); bez štítku syncu (`--mut
 
 Textový editor nahrazený editorem popisu z `todo-app` (živá editace po řádcích, záložka Checklist; vision, template,
 2026-12-21): test plní pole přes `mdEdSet` místo přímého zápisu do textarea; všech 126 kontrol zelených.
+
+Kategorie projektů + neznámé pole dat vize (vision, 5 kontrol navíc, 2026-12-21): vision 34 kontrol zelených;
+kontrolní běh bez zachování neznámých polí (`--mutate "else if (k in visExtra) d[k] = JSON.parse(JSON.stringify(visExtra[k]));=>"`)
+nahraje vizi bez pole (1 selhání).
