@@ -411,6 +411,13 @@ input.proj-done-date:focus-visible{color:var(--black);border-bottom:1.5px solid 
 .ver-edit{font-size:.82rem}
 .ver-item.active .ver-exp,.ver-item.active .ver-edit{color:var(--w);opacity:.7}
 @media(hover:hover){.ver-exp:hover,.ver-edit:hover{opacity:1}}
+/* ★ main revision (a real rewrite, not a typo fix) — only these mark the Life grid */
+.ver-star{width:22px;height:22px;border-radius:3px;border:none;background:none;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;opacity:.35;font-size:.9rem;color:var(--black);line-height:1;padding:0}
+.ver-star.on{opacity:1}
+.ver-item.active .ver-star{color:var(--w);opacity:.55}
+.ver-item.active .ver-star.on{opacity:1}
+@media(hover:hover){.ver-star:hover{opacity:1}}
+.ver-item.star .ver-date{font-weight:600}
 
 
 /* guide (left rail) */
@@ -769,7 +776,7 @@ input.proj-done-date:focus-visible{color:var(--black);border-bottom:1.5px solid 
         <div class="mm-legend" id="mmLegend" style="display:none">
           <span><i class="mm-cell lived"></i> lived</span>
           <span><i class="mm-cell now"></i> this week</span>
-          <span><i class="mm-cell ver"></i> vision revision</span>
+          <span><i class="mm-cell ver"></i> main revision ★</span>
           <span><i class="mm-cell"></i> ahead</span>
         </div>
       </div>
@@ -4526,20 +4533,28 @@ function renderMemento() {
   }
   const bt = birth.getTime(), now = Date.now(), total = MM_YEARS * MM_WEEKS;
   const weeksLived = Math.max(0, Math.floor((now - bt) / MM_WEEK_MS));
-  const verWeeks = new Set();
-  archive.forEach(s => { const t = s.ts || s.mt; if (!t) return; const w = Math.floor((t - bt) / MM_WEEK_MS); if (w >= 0 && w < total) verWeeks.add(w); });
+  // only ★ main revisions mark a week (typo-fix saves don't); week → the names of its versions, for the tooltip
+  const verWeeks = new Map();
+  archive.forEach(s => {
+    if (!s || !s.star) return;
+    const t = s.ts || s.mt; if (!t) return;
+    const w = Math.floor((t - bt) / MM_WEEK_MS); if (w < 0 || w >= total) return;
+    if (!verWeeks.has(w)) verWeeks.set(w, []);
+    verWeeks.get(w).push(String(s.name || '').trim());
+  });
   let html = '';
   for (let i = 0; i < total; i++) {
     let cls = 'mm-cell';
     if (verWeeks.has(i)) cls += ' ver'; else if (i < weeksLived) cls += ' lived';
     if (i === weeksLived) cls += ' now';
-    html += `<div class="${cls}"${verWeeks.has(i) ? ' title="vision revision"' : ''}></div>`;
+    const names = verWeeks.has(i) ? verWeeks.get(i).filter(Boolean) : null;
+    html += `<div class="${cls}"${names ? ` title="${esc('main revision' + (names.length ? ': ' + names.join(', ') : ''))}"` : ''}></div>`;
   }
   grid.innerHTML = html;
   if (legend) legend.style.display = '';
   const ageY = (now - bt) / (365.2425 * 24 * 3600 * 1000);
   const pct = Math.min(100, weeksLived / total * 100);
-  if (stat) stat.textContent = `${Math.max(0, Math.floor(ageY))} years · ~${weeksLived.toLocaleString()} weeks lived · ${pct.toFixed(1)}% of ~${MM_YEARS} years` + (verWeeks.size ? ` · ${verWeeks.size} revision week${verWeeks.size!==1?'s':''}` : '');
+  if (stat) stat.textContent = `${Math.max(0, Math.floor(ageY))} years · ~${weeksLived.toLocaleString()} weeks lived · ${pct.toFixed(1)}% of ~${MM_YEARS} years` + (verWeeks.size ? ` · ${verWeeks.size} main revision week${verWeeks.size!==1?'s':''}` : '');
 }
 
 // ── project pool (per-vision) ──
@@ -5271,9 +5286,10 @@ function renderVersions() {
   const vers = versionsForActive();
   if (!vers.length) { wrap.innerHTML = '<p class="lib-empty">No saved versions yet. Click "save version" to snapshot the current vision.</p>'; return; }
   wrap.innerHTML = vers.map(s => {
-    const active = String(s.id) === String(previewId);
-    return `<div class="ver-item${active?' active':''}" onclick="viewSnapshot(${jsArg(String(s.id))})">
+    const active = String(s.id) === String(previewId), star = !!s.star;
+    return `<div class="ver-item${active?' active':''}${star?' star':''}" onclick="viewSnapshot(${jsArg(String(s.id))})">
       <div class="ver-meta"><span class="ver-date">${esc(s.name||'')}</span><span class="ver-sum">${esc(verSummary(s))}</span>${(s.note||'').trim() ? `<span class="ver-note">${esc((s.note||'').trim())}</span>` : ''}</div>
+      <button class="ver-star${star?' on':''}" title="${star ? 'main revision (marked in Life) — click to unmark' : 'mark as a main revision (marked in Life)'}" onclick="event.stopPropagation();toggleVersionStar(${jsArg(String(s.id))})">${star?'★':'☆'}</button>
       <button class="ver-edit" title="rename / note" onclick="event.stopPropagation();openItemEdit('version',${jsArg(String(s.id))})">✎</button>
       <button class="ver-exp" title="export as text or JSON" onclick="event.stopPropagation();exportVersionText(${jsArg(String(s.id))})">↑</button>
       <button class="ver-del" title="delete version" onclick="event.stopPropagation();deleteVersion(${jsArg(String(s.id))})">✕</button>
@@ -5294,6 +5310,16 @@ function saveVersion() {
   archive.push(snap); saveArchive(); renderVersions();
   const mp = el('mpane-memento'); if (mp && mp.classList.contains('active')) renderMemento();
   showSave('📸 version saved');
+}
+// ★ = a main revision (a real rewrite of the vision, not a typo fix). Only starred versions mark weeks in Life.
+// It is part of the version record → stamps mt, so it syncs like a rename (archive is LWW by id).
+function toggleVersionStar(id) {
+  const s = archive.find(x => String(x.id) === String(id)); if (!s) return;
+  s.star = !s.star; s.mt = Date.now();
+  saveArchive(); renderVersions();
+  if (String(s.id) === String(previewId)) renderPreviewMode();   // the bar shows the star too (also redraws Life)
+  else { const mp = el('mpane-memento'); if (mp && mp.classList.contains('active')) renderMemento(); }
+  showSave(s.star ? '★ main revision' : '☆ not a main revision');
 }
 // A saved version is looked at in the main panel: the same tabs as the vision (Vision, Strengths, Projects, Life),
 // drawn from the version's data and read-only (viewSrc), under a bar with ↩ restore / ✕ exit. The live buffer
@@ -5333,6 +5359,7 @@ function renderPreviewMode() {
   const bar = el('snapBar');
   if (bar) {
     bar.innerHTML = s ? `<span class="snap-bar-label">Viewing version <b>${esc(s.name || '')}</b> — read-only</span>`
+      + `<button class="btn-sm" onclick="toggleVersionStar(${jsArg(String(s.id))})" title="${s.star ? 'main revision (marked in Life) — click to unmark' : 'mark as a main revision (marked in Life)'}">${s.star ? '★ main revision' : '☆ main revision'}</button>`
       + `<button class="btn-sm" onclick="restoreVersion(${jsArg(String(s.id))})" title="replace the current vision with this version">↩ restore</button>`
       + `<button class="btn-sm" onclick="exitPreview()" title="back to the current vision">✕ exit</button>` : '';
     bar.style.display = s ? '' : 'none';
@@ -6023,6 +6050,7 @@ function openTextHistory(t, onClose) {
       saveLibrary(); saveArchive();
       if (guideChanged) { saveGuide(); renderGuide(); }
       if (birthChanged) { saveBirth(); renderMemento(); }
+      else { const mp = document.getElementById('mpane-memento'); if (mp && mp.classList.contains('active')) renderMemento(); }   // ★ / versions from another device
       if (typeof renderLibrary === 'function') renderLibrary();
       // APP LOGIC: re-render the other views
       let msg;
