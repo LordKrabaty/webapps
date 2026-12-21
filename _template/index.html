@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- interactive-widget: the soft keyboard shrinks the layout, so a dialog stays above it -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
 <title>APP_NAME</title>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
 <style>
@@ -59,7 +60,8 @@ html.dark .btn-lib.primary{background:var(--black);color:var(--w);border-color:v
 @media(hover:hover){.btn-io:hover{background:var(--off);border-color:var(--dark)}}
 
 /* modal overlay */
-.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:100}
+/* --vvh = the height that is really visible (set from visualViewport): with the soft keyboard up, a dialog stays above it */
+.modal-bg{position:fixed;inset:0;height:var(--vvh,100%);background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:100}
 html.dark .modal-bg{background:rgba(255,255,255,.25)}
 .modal-bg.open{display:flex}
 .modal{background:var(--w);border:var(--bh);border-radius:var(--r);padding:1.25rem 1.4rem;max-width:420px;width:90%;display:flex;flex-direction:column;gap:.75rem;max-height:calc(100% - 1.5rem);overflow-y:auto}
@@ -274,6 +276,204 @@ textarea::placeholder{color:var(--mid)}
 
 /* FIELD placeholder state */
 .field input:placeholder-shown:not(:focus){background:var(--off);border-color:var(--light)}
+/* ── TEXT EDITOR · MARKDOWN · ⏱ ITEM HISTORY · 🗑 DELETED ITEMS (shared block, same in _template and vision-app) ── */
+#confirmModal{z-index:200}   /* the universal confirm / alert always above the other dialogs (it asks on top of the editor) */
+/* simple markdown, only a rendering of the text — **bold**, _italic_, `code`, ~~strike~~, "# heading", lists, links, tables */
+.md strong{font-weight:600}
+.md em{font-style:italic}
+.md code{font-family:'DM Mono',monospace;font-size:.92em;background:var(--off);border-radius:var(--r);padding:0 .22rem}
+.md s{opacity:.55}
+/* a link takes the colour of the text around it — the underline is what marks it */
+.md a{color:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px;overflow-wrap:anywhere;cursor:pointer}
+@media(hover:hover){.md a:hover{text-decoration-thickness:2px}}
+/* headings must not read as "just a bold line": "#" bigger with a rule under it, "##" the small uppercase label */
+.md-h1{display:inline-block;font-size:1.16em;font-weight:600;color:var(--black);letter-spacing:.01em;border-bottom:1.5px solid var(--black);padding-bottom:.06em}
+.md-h2{font-size:.82em;font-weight:600;color:var(--black);letter-spacing:.09em;text-transform:uppercase}
+.md-h3{display:inline-block;font-size:1.02em;font-weight:600;color:var(--black);border-bottom:1px dotted var(--mid);padding-bottom:.04em}
+/* pipe table: its own scroller, so a wide one never pushes the panel sideways */
+.md-tbl-wrap{display:block;max-width:100%;overflow-x:auto;white-space:normal;margin:.25rem 0}
+.md-tbl{border-collapse:collapse;font-size:.94em}
+.md-tbl td,.md-tbl th{border:1px solid var(--light);padding:.18em .45em;text-align:left;vertical-align:top}
+.md-tbl th{font-weight:600;color:var(--black);background:var(--off);white-space:nowrap}
+/* a text shown rendered in a panel (mdViewHtml); md-click = a tap opens it in the editor */
+.md-view{white-space:pre-wrap;word-break:break-word}
+.md-empty{color:var(--mid);font-style:italic}
+.md-click{cursor:text}
+@media(hover:hover){.md-click:hover{background:var(--off)}}
+.md-click:focus-visible{outline:2px solid var(--black);outline-offset:1px}
+/* ── the text editor dialog (todo-app's item dialog): the fields scroll in .modal-scroll, the buttons stay at
+   the bottom, the tool bar sticks to the bottom of the scrolling part ── */
+.modal.md-ed{max-width:min(900px,94vw);width:94%;gap:calc(.6rem/var(--pzc,1));overflow:hidden}
+.md-ed .modal-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:calc(.6rem/var(--pzc,1))}
+.md-ed .modal-scroll>*{flex:0 0 auto}
+.md-ed #mdEdName,.md-ed #mdEdNote{flex:0 0 auto}   /* never let the global textarea{flex:1} override the height set by autoGrowTextarea */
+.md-ed .field{min-width:0}
+/* the name and the ⟨⟩ source field (only these two: the open line and an item being edited have their own look) */
+.md-ed #mdEdName,.md-ed #mdEdNote{font-family:'DM Sans',sans-serif;font-size:.95rem;line-height:1.5;color:var(--black);background:var(--w);border:var(--bh);border-radius:var(--r);padding:.44rem .7rem;outline:none;width:100%;resize:none;min-height:3.2rem}
+.md-ed #mdEdName{min-height:0;overflow:hidden}
+#mdEdTitle:empty,.md-ed-hint:empty,.md-ed-chk-of:empty{display:none}
+.modal p.md-ed-hint{font-size:.8rem;font-style:italic;line-height:1.45}
+.md-ed .notes-tabs{flex-wrap:wrap;border-bottom:1.5px solid var(--black);margin-bottom:calc(.5rem/var(--pzc,1));flex-shrink:0}
+.md-ed .notes-tab{padding:.4rem .7rem}
+.md-ed-ftabs{display:contents}   /* the text tabs are generated; they sit in the tab strip as if written there */
+.md-ed-chk-of{font-size:.66rem;font-weight:500;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.md-ed-extra{gap:.4rem;justify-content:flex-start}
+.md-ed-extra:empty{display:none}
+.md-ed-extra .btn-io{flex:0 0 auto;padding:.3rem .7rem}
+@media(max-width:600px){
+  .modal.md-ed{width:100%;max-width:100%;max-height:100%;border-left:none;border-right:none;border-radius:0;padding:calc(.9rem/var(--pzc,1)) calc(.8rem/var(--pzc,1))}
+}
+/* panes: Text (the formatted view, a tapped line turns into its markdown) and Checklist */
+.ie-pane{display:none;flex-direction:column;gap:.35rem}
+.ie-pane.active{display:flex}
+.ie-bar{display:flex;align-items:center;gap:.35rem;flex-wrap:wrap}
+.ie-bar .btn-io{flex:0 0 auto;padding:.28rem .6rem}
+/* the tool row stays put at the bottom of the scrolling dialog — with the text scrolled (or the soft keyboard
+   up) the buttons are still where the thumb expects them. Icons only, so it fits one line on a phone. */
+#mdEdPaneText .ie-bar,#mdEdPaneList .ie-bar{position:sticky;bottom:0;z-index:2;background:var(--w);border-top:1px solid var(--light);padding-top:calc(.35rem/var(--pzc,1));margin-top:calc(.1rem/var(--pzc,1))}
+#mdEdPaneText .ie-bar .btn-io{min-width:1.9rem;padding:.28rem .42rem}
+#mdEdPaneList .ie-bar{gap:.25rem}
+#mdEdPaneList .ie-bar .btn-io{padding:.26rem .45rem}
+#mdEdPaneList .ie-bar-count{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.btn-io.on{background:var(--black);color:var(--w);border-color:var(--black)}   /* source mode is on */
+.ie-bar .btn-io:disabled{opacity:.35;cursor:default}
+.ie-bar .bar-ico{width:.95em;height:.95em}
+.ie-bar-count{font-family:'DM Mono',monospace;font-size:.72rem;color:var(--muted);margin-right:auto}
+.ie-tools{display:flex;gap:.35rem;flex:0 0 auto}
+#mdEdPaneText .ie-toc-btn{margin-left:auto}   /* contents starts the right-hand group (with ⟨⟩ ?) */
+.ie-tab-count{font-family:'DM Mono',monospace;font-size:.7rem;opacity:.7}
+.ie-kind{margin-left:auto;align-self:center;font-size:.66rem;font-weight:500;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);padding:0 .1rem .2rem}
+/* the checklist of a text — only a view of its "- [ ] …" lines, the text stays the single source */
+.chk-list{display:flex;flex-direction:column}
+.chk-row{display:flex;align-items:center;gap:.35rem;padding:.24rem .1rem;border-bottom:1px solid var(--light)}
+.chk-row:last-child{border-bottom:none}
+.chk-row.lv1{padding-left:calc(1.3rem/var(--pzc,1))}   /* a sub-item, as deep as it is indented in the text */
+.chk-row.lv2{padding-left:calc(2.5rem/var(--pzc,1))}
+.chk-row.lv3{padding-left:calc(3.7rem/var(--pzc,1))}
+.chk-row.dragging{opacity:.3}
+.chk-row.drag-over-top{box-shadow:0 -2px 0 var(--black)}
+.chk-row.drag-over-bottom{box-shadow:0 2px 0 var(--black)}
+.chk-grip{flex-shrink:0;width:15px;text-align:center;color:var(--mid);font-size:.82rem;line-height:1;cursor:grab;user-select:none;touch-action:none}
+.chk-box{flex-shrink:0;width:15px;height:15px;accent-color:var(--black);cursor:pointer}
+.chk-text{flex:1;font-size:.86rem;line-height:1.4;cursor:text;word-break:break-word;min-width:0}
+.chk-text.done{text-decoration:line-through;color:var(--muted)}
+.chk-text.blank{color:var(--mid);font-style:italic}
+.chk-edit{flex:1;font-family:'DM Sans',sans-serif;font-size:.86rem;line-height:1.4;border:none;border-radius:0;border-bottom:1.5px solid var(--black);background:transparent;color:var(--black);outline:none;padding:.05rem 0;margin:0;min-width:0;min-height:0;display:block;resize:none;overflow:hidden;box-sizing:border-box}
+.chk-plain{font-size:.8rem;color:var(--muted);line-height:1.45;padding:.28rem .1rem .12rem 1.9rem;word-break:break-word;white-space:pre-wrap}
+.chk-move{display:flex;flex-direction:column;flex-shrink:0;opacity:.5}
+.chk-move button{border:none;background:none;cursor:pointer;padding:0;font-size:.6rem;line-height:1;color:var(--black);width:17px;height:14px;display:flex;align-items:center;justify-content:center}
+.chk-move button:disabled{opacity:.2;cursor:default}
+.chk-del{width:18px;height:18px;border:none;background:none;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:0;opacity:.45}
+.chk-del svg{width:8px;height:8px;stroke:var(--black);fill:none;stroke-width:2.5;stroke-linecap:round}
+.chk-empty{font-size:.78rem;color:var(--muted);font-style:italic;padding:.35rem 0}
+.chk-add{display:flex;align-items:center;gap:.4rem;width:100%;margin-top:calc(.3rem / var(--pzc, 1));padding:.45rem .5rem;border:1px dashed var(--mid);background:none;color:var(--muted);font:inherit;font-size:.82rem;text-align:left;cursor:pointer}
+.chk-add:hover{color:var(--black);border-color:var(--dark)}
+.chk-add-kbd{margin-left:auto;font-family:'DM Mono',monospace;font-size:.68rem;opacity:.7}
+.chk-head{display:flex;align-items:center;gap:.35rem;padding:calc(.45rem/var(--pzc,1)) .1rem calc(.22rem/var(--pzc,1));border-bottom:1px solid var(--light)}
+.chk-head .note-fold{width:15px;font-size:.86rem;line-height:1.4}
+.chk-head-gap{flex:0 0 auto;width:15px}
+.chk-head-text{flex:1;min-width:0;font-size:.86rem;line-height:1.4;word-break:break-word}
+.chk-head-text[onclick]{cursor:pointer}
+/* the formatted view — no inner scroller: it grows with the text and only .modal-scroll scrolls */
+.note-view{font-family:'DM Sans',sans-serif;font-size:.88rem;line-height:max(1.4,calc(1.8/var(--pzc,1)));color:var(--black);background:var(--w);border:var(--b);border-radius:var(--r);padding:calc(.7rem/var(--pzc,1)) calc(.75rem/var(--pzc,1));white-space:pre-wrap;word-break:break-word;cursor:text;min-height:60px;flex:0 0 auto}
+.note-view-empty{color:var(--mid)}
+/* the one line that is currently source — same metrics as the formatted text around it, so nothing shifts
+   when it swaps; the tint is what says "this line is raw markdown" */
+.ie-pane textarea.note-line-edit{font-family:'DM Sans',sans-serif;font-size:.88rem;line-height:max(1.4,calc(1.8/var(--pzc,1)));color:var(--black);background:var(--off);border:none;border-radius:2px;padding:0;margin:0;min-height:0;width:100%;display:inline-block;vertical-align:top;resize:none;outline:none;overflow:hidden;box-sizing:border-box}
+.ie-pane textarea.note-line-edit.block{display:block;font-family:'DM Mono',monospace;font-size:.78rem}   /* table source */
+.note-view .md-ln{cursor:text}
+/* one row per source line (a table = one row): ⠿ in front drags it, the open line gets ▲▼ and × at its end.
+   Mouse: the grip shows on hover; touch: always, but faint. */
+.note-rows{padding-left:calc(.1rem/var(--pzc,1))}
+.note-row{display:flex;align-items:flex-start;min-width:0}
+.note-row > .md-ln{flex:1 1 0;min-width:0}
+.note-row > .md-tbl-wrap{flex:1 1 0;min-width:0}
+.note-row > textarea.note-line-edit{flex:1 1 0;width:auto;min-width:0}
+.note-ctl{white-space:normal;user-select:none;-webkit-user-select:none}
+.note-grip{flex:0 0 auto;width:.95rem;text-align:center;color:var(--mid);cursor:grab;touch-action:none}
+@media(hover:hover){.note-grip{visibility:hidden}.note-row:hover .note-grip,.note-row.open .note-grip{visibility:visible}}
+.note-row.blank:not(.open) .note-grip,.note-row.empty .note-grip{visibility:hidden}
+.note-row-ctl{display:none;flex:0 0 auto;align-items:center;min-height:1.6em;margin-left:.15rem}
+.note-row.open .note-row-ctl{display:flex}
+.note-row.empty .note-mv{display:none}
+.note-mv{display:flex;flex-direction:column;opacity:.5}
+.note-mv button{border:none;background:none;cursor:pointer;padding:0;font-size:.6rem;line-height:1;color:var(--black);width:18px;height:13px;display:flex;align-items:center;justify-content:center}
+.note-mv button:disabled{opacity:.25;cursor:default}
+.note-del{width:26px;height:26px;border:none;background:none;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;opacity:.55}
+.note-del svg{width:9px;height:9px;stroke:var(--black);fill:none;stroke-width:2.5;stroke-linecap:round}
+@media(hover:hover){.note-del:hover,.note-mv:hover{opacity:1}}
+.note-row.dragging{opacity:.3}
+.note-row.drag-over-top{box-shadow:0 -2px 0 var(--black)}
+.note-row.drag-over-bottom{box-shadow:0 2px 0 var(--black)}
+/* headings: ▾/▸ collapses the section on either tab; a collapsed one shows how many of its items are ticked off */
+.note-fold{flex:0 0 auto;width:1.05rem;border:none;background:none;padding:0;margin:0;cursor:pointer;color:var(--dark);font:inherit;line-height:inherit;text-align:center}
+@media(hover:hover){.note-fold:hover{color:var(--black)}}
+.note-fold-count{flex:0 0 auto;align-self:center;font-family:'DM Mono',monospace;font-size:.72rem;color:var(--muted);margin-left:.45rem}
+.note-row.folded > .md-ln{flex:0 1 auto}
+.note-row.folded > .note-fold-count{margin-right:auto}
+/* where a deleted line was: what went, and the way back */
+.note-gone{display:flex;align-items:center;gap:.5rem;margin:calc(.15rem/var(--pzc,1)) 0 calc(.15rem/var(--pzc,1)) .95rem;padding:calc(.12rem/var(--pzc,1)) calc(.2rem/var(--pzc,1)) calc(.12rem/var(--pzc,1)) calc(.45rem/var(--pzc,1));border:1px dashed var(--mid);border-radius:var(--r);font-size:.76rem;line-height:1.4;color:var(--muted);cursor:default}
+.note-gone-txt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.note-gone .btn-io{flex:0 0 auto;padding:.16rem .5rem}
+/* contents: the headings of the text, above the tool bar it was opened from */
+.ie-toc{position:fixed;z-index:400;width:min(340px,calc(100vw - 16px));overflow-y:auto;background:var(--w);border:var(--bh);border-radius:var(--r);padding:calc(.35rem/var(--pzc,1));display:flex;flex-direction:column}
+.ie-toc-top{display:flex;align-items:center;gap:.3rem;padding:0 .1rem calc(.3rem/var(--pzc,1));border-bottom:1px solid var(--light);margin-bottom:calc(.2rem/var(--pzc,1))}
+.ie-toc-title{flex:1;min-width:0;font-size:.66rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.ie-toc-top .btn-io{flex:0 0 auto;padding:.2rem .45rem}
+.ie-toc-item{display:flex;align-items:baseline;gap:.35rem;width:100%;border:none;background:none;text-align:left;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:.84rem;color:var(--black);padding:calc(.32rem/var(--pzc,1)) .35rem;border-radius:var(--r)}
+@media(hover:hover){.ie-toc-item:hover{background:var(--off)}}
+.ie-toc-item.lv1{font-weight:600}
+.ie-toc-item.lv2{padding-left:1.15rem}
+.ie-toc-item.lv3{padding-left:1.95rem;font-size:.8rem}
+.ie-toc-fold{flex:0 0 auto;width:.75rem;color:var(--muted);font-size:.72rem}
+.ie-toc-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ie-toc-count{flex:0 0 auto;font-family:'DM Mono',monospace;font-size:.7rem;color:var(--muted);font-weight:400}
+.ie-toc-empty{font-size:.78rem;color:var(--muted);font-style:italic;padding:.3rem}
+.ie-toc-text a{pointer-events:none}   /* a link in a heading: the tap still jumps */
+/* one row of tools on a phone, also with the contents button in it */
+@media(max-width:480px){#mdEdPaneText .ie-bar,#mdEdPaneList .ie-bar{gap:.2rem}#mdEdPaneText .ie-bar .btn-io{min-width:1.5rem;padding:.28rem .2rem}#mdEdPaneList .ie-bar .btn-io{padding:.26rem .3rem}
+  #mdEdChkCount{display:none}#mdEdPaneList .ie-bar{justify-content:flex-end}}
+/* a focused name / source field */
+.md-ed #mdEdName:focus,.md-ed #mdEdNote:focus{outline:2.5px solid var(--black);outline-offset:1px}
+/* "? formatting" */
+.md-help-src{font-family:'DM Mono',monospace;font-size:.72rem;line-height:1.5;color:var(--black);background:var(--off);border:var(--b);border-radius:var(--r);padding:calc(.45rem/var(--pzc,1)) calc(.55rem/var(--pzc,1));margin:.3rem 0;white-space:pre;overflow-x:auto}
+.md-help-demo{display:grid;grid-template-columns:1fr 1fr;gap:calc(.5rem/var(--pzc,1));align-items:start}
+.md-help-demo .md-help-src,.md-help-demo .note-view{margin:0;min-height:0;max-height:none}
+@media(max-width:560px){.md-help-demo{grid-template-columns:1fr}}
+.modal.md-help{max-width:620px;width:94%;gap:calc(.6rem/var(--pzc,1));overflow:hidden}
+.md-help .modal-scroll{flex:1 1 auto;min-height:0;overflow-y:auto}
+.sc-legend{font-size:.76rem;color:var(--muted);line-height:1.55}
+.sc-legend h3{font-family:'DM Sans',sans-serif;font-size:.7rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--black);margin:calc(.8rem / var(--pzc,1)) 0 calc(.15rem / var(--pzc,1))}
+.sc-legend h3:first-child{margin-top:0}
+.sc-legend table{border-collapse:collapse;width:100%}
+.sc-legend td{padding:calc(.16rem / var(--pzc,1)) calc(.4rem / var(--pzc,1)) calc(.16rem / var(--pzc,1)) 0;vertical-align:top;border-top:var(--b)}
+.sc-legend tr:first-child td{border-top:0}
+.sc-legend td:first-child{width:1%}
+.sc-legend code{font-family:'DM Mono',monospace;color:var(--black);white-space:nowrap}
+.sc-legend b{color:var(--black);font-weight:600}
+.sc-legend p{margin:calc(.3rem / var(--pzc,1)) 0 0;font-size:inherit}
+/* item history (#itemHistModal) + deleted items (#trashModal): rows are .gh-rev, the dialog scrolls as a whole */
+.gh-rev-sum{font-family:'DM Mono',monospace;font-size:.72rem;color:var(--muted);word-break:break-word}
+.gh-day{font-family:'DM Sans',sans-serif;font-size:.7rem;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:.4rem .1rem .05rem}
+.gh-day:first-child{padding-top:0}
+.ih-list{max-height:none}
+.ih-list .gh-rev{align-items:flex-start}
+.ih-list .gh-rev-meta{flex:1 1 12rem}
+.ih-text{font-size:.84rem;color:var(--black);word-break:break-word}
+.ih-tag{font-family:'DM Mono',monospace;font-size:.7rem;color:var(--black);border:var(--b);border-radius:var(--r);padding:0 .3rem;margin-left:.35rem;white-space:nowrap}
+.ih-gone{font-size:.76rem;color:var(--muted);font-style:italic;padding:calc(.15rem/var(--pzc,1)) calc(.55rem/var(--pzc,1))}
+.ih-wait{font-size:.82rem;color:var(--muted)}
+.ih-body{flex:1 1 100%;min-width:0;border-top:var(--b);padding-top:calc(.4rem/var(--pzc,1));display:flex;flex-direction:column;gap:calc(.3rem/var(--pzc,1));font-size:.82rem;color:var(--black);line-height:1.5}
+.ih-name{font-weight:500;word-break:break-word}
+.ih-lbl{font-size:.66rem;font-weight:600;color:var(--muted);letter-spacing:.05em;text-transform:uppercase}
+.ih-note{white-space:pre-wrap;word-break:break-word;background:var(--off);border-radius:var(--r);padding:calc(.35rem/var(--pzc,1)) calc(.5rem/var(--pzc,1))}
+.ih-status{font-size:.78rem;color:var(--muted);line-height:1.5;display:flex;flex-wrap:wrap;align-items:center;gap:calc(.4rem/var(--pzc,1))}
+.ih-status:empty{display:none}
+.ih-status .btn-io{flex:0 0 auto;padding:.28rem .65rem}
+.trash-filter{font-family:'DM Sans',sans-serif;font-size:.82rem;padding:.35rem .5rem;border:var(--b);border-radius:var(--r);background:var(--w);color:var(--black);outline:none;width:100%}
+#trashBtn{font-family:'DM Sans',sans-serif;font-size:.78rem;color:var(--muted);background:var(--w);border:var(--b);border-radius:var(--r);padding:.33rem .65rem;cursor:pointer;display:inline-flex;align-items:center}
+@media(hover:hover){#trashBtn:hover{background:var(--light);color:var(--black);border-color:var(--dark)}}
+.bar-ico{width:1.15em;height:1.15em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
 </style>
 </head>
 <body>
@@ -302,6 +502,7 @@ textarea::placeholder{color:var(--mid)}
     <button id="libToggleBtn" onclick="toggleLibPanel()" title="library">☰</button>
     <button id="undoBtn" onclick="undo()" disabled title="undo (Ctrl+Z)">↩</button>
     <button id="redoBtn" onclick="redo()" disabled title="redo (Ctrl+Y)">↪</button>
+    <button id="trashBtn" onclick="openTrash()" title="deleted items — put back what was deleted by mistake (this device, 60 days)"><svg class="bar-ico" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button>
     <div style="position:relative;display:inline-flex">
       <button class="btn-sm" onclick="toggleNewMenu(event)" title="new / save as">+</button>
       <div id="newMenu" class="new-menu" style="display:none">
@@ -425,6 +626,148 @@ textarea::placeholder{color:var(--mid)}
   </div>
 </div>
 
+<!-- Text editor — a tap on a text in a panel opens it here, shown formatted: the tapped line turns into its own
+     markdown (todo-app's item dialog). Shared block, see openMdEditor -->
+<div class="modal-bg" id="mdEdModal">
+  <div class="modal md-ed" id="mdEd">
+    <div class="modal-scroll" id="mdEdScroll">
+      <h2 id="mdEdTitle"></h2>
+      <div class="field" id="mdEdNameField">
+        <textarea id="mdEdName" rows="1"></textarea>
+      </div>
+      <p class="md-ed-hint" id="mdEdHint"></p>
+      <div class="field" id="mdEdTextField">
+        <!-- the texts of the dialog as tabs (one text = "Text"), then its checklist; the kind rides along as a small tag -->
+        <div class="notes-tabs" id="mdEdTabs">
+          <span class="md-ed-ftabs" id="mdEdFieldTabs"></span>
+          <button class="notes-tab" id="mdEdTabList" onclick="mdEdPane('list', true)">Checklist <span class="ie-tab-count" id="mdEdTabCount"></span></button>
+          <span class="ie-kind" id="mdEdKind"></span>
+        </div>
+        <div class="ie-pane active" id="mdEdPaneText">
+          <div id="mdEdNoteView" class="note-view note-rows md" onpointerdown="noteViewPointerDown(event)"
+            onmousedown="noteViewMouseDown(event)" onclick="noteViewClick(event)" title="tap a line to edit it · ⠿ drags it"></div>
+          <textarea id="mdEdNote" rows="7" data-nocap
+            oninput="if(!_histNoType)_histTypeTs=Date.now();autoGrowTextarea(this);renderChkList()" onkeydown="noteKeydown(event,this)"></textarea>
+          <div class="ie-bar">
+            <span class="ie-tools">
+              <!-- mousedown kept from the button: the open line stays focused and keeps its selection -->
+              <button class="btn-io md-ed-tool" onmousedown="event.preventDefault()" onclick="mdHeadingLine(noteField(),1)" title="heading — # text (press again to take it off; Ctrl+H steps # → ## → off)">H1</button>
+              <button class="btn-io md-ed-tool" onmousedown="event.preventDefault()" onclick="mdHeadingLine(noteField(),2)" title="sub-heading — ## text (press again to take it off; Ctrl+H steps # → ## → off)">H2</button>
+              <button class="btn-io md-ed-tool" onmousedown="event.preventDefault()" onclick="toggleChkOnSelection()" title="checklist item — - [ ] text, on the current line or the selected ones (Ctrl+L); Ctrl+Enter ticks it off / back">☑</button>
+              <button class="btn-io md-ed-tool" onmousedown="event.preventDefault()" onclick="toggleBulletOnSelection()" title="bullet — - text, on the current line or the selected ones (press again to take it off)">•</button>
+              <button class="btn-io md-ed-tool" onmousedown="event.preventDefault()" onclick="mdWrapSelection(noteField(),'**')" title="bold — **text** (Ctrl+B)"><strong>B</strong></button>
+              <button class="btn-io md-ed-tool" onmousedown="event.preventDefault()" onclick="mdWrapSelection(noteField(),'_')" title="italic — _text_ (Ctrl+I)"><em>I</em></button>
+            </span>
+            <button class="btn-io ie-undo" onmousedown="event.preventDefault()" onclick="noteHistGo(-1)" title="undo the last change of the text (Ctrl+Z)" disabled>↩</button>
+            <button class="btn-io ie-redo" onmousedown="event.preventDefault()" onclick="noteHistGo(1)" title="redo (Ctrl+Y)" disabled>↪</button>
+            <button class="btn-io ie-toc-btn" onmousedown="event.preventDefault()" onclick="toggleNoteToc(this)" title="contents — jump to a heading, collapse / expand them all"><svg class="bar-ico" viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="9" y1="12" x2="20" y2="12"/><line x1="9" y1="18" x2="20" y2="18"/></svg></button>
+            <button class="btn-io" id="mdEdSrcBtn" onmousedown="event.preventDefault()" onclick="toggleNoteSrcMode()" title="show the whole text as raw markdown">⟨⟩</button>
+            <button class="btn-io" onmousedown="event.preventDefault()" onclick="openMdHelp()" title="how to format a text">?</button>
+          </div>
+        </div>
+        <div class="ie-pane" id="mdEdPaneList">
+          <div class="md-ed-chk-of" id="mdEdChkOf"></div>
+          <div class="chk-list" id="mdEdChkList"></div>
+          <!-- at the bottom and sticky, like the Text tab's: still at hand at the end of a long list -->
+          <div class="ie-bar">
+            <span class="ie-bar-count" id="mdEdChkCount"></span>
+            <!-- no mousedown guard here: an item being edited is saved by the blur first, so ↩ takes that back too -->
+            <button class="btn-io ie-undo" onclick="noteHistGo(-1)" title="undo the last change of the text (Ctrl+Z)" disabled>↩</button>
+            <button class="btn-io ie-redo" onclick="noteHistGo(1)" title="redo (Ctrl+Y)" disabled>↪</button>
+            <button class="btn-io" onclick="setAllChkItems(true)" title="tick off every item">☑ all</button>
+            <button class="btn-io" onclick="setAllChkItems(false)" title="untick every item">☐ none</button>
+            <button class="btn-io" id="mdEdChkHideBtn" onclick="toggleChkHideDone()" title="hide the items that are already ticked off">hide</button>
+            <button class="btn-io" onclick="addChkItem()" title="add a checklist item (Ctrl+L)">+</button>
+            <button class="btn-io ie-toc-btn" onclick="toggleNoteToc(this)" title="contents — jump to a heading, collapse / expand them all"><svg class="bar-ico" viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="9" y1="12" x2="20" y2="12"/><line x1="9" y1="18" x2="20" y2="18"/></svg></button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-row md-ed-extra" id="mdEdExtra"></div>
+    </div>
+    <div class="modal-row">
+      <button class="modal-btn danger" id="mdEdDelBtn" onclick="mdEdDelete()">delete</button>
+      <button class="modal-btn" onclick="mdEdCancel()" title="close without saving (Esc)">cancel</button>
+      <button class="modal-btn primary" onclick="mdEdSave()" title="save (Ctrl+S)">save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Formatting a text (? in the text editor's tool bar) -->
+<div class="modal-bg" id="mdHelpModal">
+  <div class="modal md-help">
+    <h2>Formatting a text</h2>
+    <p>A text stays plain text — the marks below only change how it is <b>shown</b>. Nothing extra is stored, so sync, export and an older version of the app see the same text as always.</p>
+    <div class="modal-scroll">
+      <div class="sc-legend">
+        <h3>Editing</h3>
+        <p>The text is shown formatted and <b>the line you tap turns into its own markdown</b>, the rest stays formatted; Enter finishes the line and opens the next one (a list goes on: checklist, bullet, <code>1.</code> → <code>2.</code>; an empty item ends it), ↑/↓ step between lines, Esc closes the line. <b>Tab</b> nests the line one level deeper under the line above it, <b>Shift+Tab</b> brings it back — the lines indented under it go along (in the ⟨⟩ source field Tab indents the line or every selected one; on the Checklist tab it works while editing an item).</p>
+        <p><b>⠿</b> in front of a line drags it somewhere else, and what belongs under it goes along: the lines indented deeper under it, the list right under a plain line (<code>Shopping</code> + <code>- milk</code>), a heading’s whole section up to the next heading of its level. A list item dropped into another list takes its depth. The open line also has <b>▲▼</b> (Alt+↑/↓) and <b>×</b>; on the Checklist tab ⠿ and ▲▼ also move an item with the items under it. <b>Shift+Backspace</b> deletes the whole line (in the source field too); a deleted line leaves a <b>↶ restore</b> strip where it was, and Ctrl+Z brings it back as well.</p>
+        <p><b>▾</b> next to a heading collapses everything under it, up to the next heading of its level (on both tabs); a collapsed heading shows how many of its items are ticked off, e.g. <code>2/5</code>. The <b>contents</b> button lists the headings — a tap jumps there — and collapses or expands them all. On the Checklist tab the box next to a heading ticks off / unticks everything under it.</p>
+        <p><b>↩ ↪</b> (Ctrl+Z / Ctrl+Y) undo and redo the changes of the text step by step — typing, deleted or moved lines, ticks, Tab — on both tabs, until the dialog is closed. The <b>⟨⟩ source</b> button puts the whole text into one raw field. Every text remembers on its own how it was left — formatted or source, ticked-off items hidden or shown, collapsed headings, Text or Checklist tab (on this device). <b>save</b> (Ctrl+S) stores what you wrote; <b>cancel</b> (Esc) asks first when something changed.</p>
+        <h3>Inside a line</h3>
+        <table>
+          <tr><td><code>**text**</code></td><td><b>bold</b> — Ctrl+B, or the <b>B</b> button</td></tr>
+          <tr><td><code>_text_</code> · <code>*text*</code></td><td><i>italic</i> — Ctrl+I, or the <i>I</i> button. A mark has to sit at a word boundary, so <code>snake_case_name</code> and <code>2 * 3</code> stay as they are.</td></tr>
+          <tr><td><code>`text`</code></td><td>code / verbatim — marks inside it are no longer read as marks</td></tr>
+          <tr><td><code>~~text~~</code></td><td>struck through</td></tr>
+          <tr><td><code>https://…</code> · <code>www.…</code></td><td>link — an address becomes clickable on its own. A tap on it opens it in a new tab; a tap elsewhere on the line edits the line (or use <b>⟨⟩</b>).</td></tr>
+          <tr><td><code>[text](https://…)</code></td><td>link under your own text — the address stays hidden behind it</td></tr>
+        </table>
+        <h3>Whole lines</h3>
+        <table>
+          <tr><td><code># Heading</code></td><td>heading — larger, with a rule under it (the <b>H1</b> button, or <b>Ctrl+H</b>)</td></tr>
+          <tr><td><code>## Heading</code></td><td>sub-heading — a small spaced-out uppercase label (the <b>H2</b> button; <b>Ctrl+H</b> steps the line <code>#</code> → <code>##</code> → off)</td></tr>
+          <tr><td><code>- text</code></td><td>bullet — the <b>•</b> button. Indented under another line (<b>Tab</b>, back with <b>Shift+Tab</b>) it is a sub-item: it moves together with that line.</td></tr>
+          <tr><td><code>[] milk</code> · <code>- [ ] milk</code></td><td>checklist item. <b>Ctrl+L</b> — or the <b>☑</b> button — turns the current line (or the selected ones) into items and back. On the Checklist tab <b>Ctrl+L</b> adds a new item.</td></tr>
+          <tr><td><code>- [x] milk</code></td><td>a ticked item. <b>Ctrl+Enter</b> ticks off the item the caret is on, and unticks a ticked one (several selected lines at once; also while editing an item, or with a row picked, on the Checklist tab). The items can be ticked off, reordered and deleted on the <b>Checklist</b> tab too.</td></tr>
+        </table>
+        <h3>Table</h3>
+        <p>Cells between <code>|</code>, and directly under the first row a divider — that is what makes it a table. The dashes in the divider set the alignment of the column: <code>---</code> left, <code>:-:</code> centre, <code>--:</code> right. The columns do not have to line up in the text, only the number of <code>|</code> matters.</p>
+        <pre class="md-help-src">| task      | time |
+|-----------|-----:|
+| deep work | 90m  |
+| mail      | 15m  |</pre>
+        <h3>All of it together</h3>
+        <p>The source on the left is what you type, on the right is what the field shows:</p>
+        <div class="md-help-demo">
+          <pre class="md-help-src" id="mdHelpSrc"></pre>
+          <div id="mdHelpOut" class="note-view md"></div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-row">
+      <button class="modal-btn" onclick="closeModal('mdHelpModal')">close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Item history — the versions of one text, found in the gist's revisions (⏱ in the editor) -->
+<div class="modal-bg" id="itemHistModal">
+  <div class="modal" style="max-width:520px;gap:.6rem">
+    <h2>History</h2>
+    <p id="ihSub"></p>
+    <div class="modal-list ih-list" id="ihList"></div>
+    <div class="ih-status" id="ihStatus"></div>
+    <div class="modal-row" style="margin-top:.1rem">
+      <button class="modal-btn" onclick="closeModal('itemHistModal')">close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Deleted items — 🗑 in the header (this device only) -->
+<div class="modal-bg" id="trashModal">
+  <div class="modal" style="max-width:520px;gap:.6rem">
+    <h2>Deleted items</h2>
+    <p id="trashIntro">What was deleted from the library and the archive — kept on this device for 60 days, also when the deletion came from another device by sync. <b>restore</b> puts it back where it was.</p>
+    <input type="text" class="trash-filter" id="trashFilter" placeholder="filter…" oninput="renderTrash()" spellcheck="false" autocomplete="off">
+    <div class="modal-list ih-list" id="trashList"></div>
+    <div class="modal-row" style="margin-top:.1rem">
+      <button class="modal-btn danger" onclick="emptyTrash()">empty</button>
+      <button class="modal-btn" onclick="closeModal('trashModal')">close</button>
+    </div>
+  </div>
+</div>
+
 <script>
 // ── SCHEMA VERSION (forward-compat guard) ─────────────────────────────────
 // Bump when the synced data shape changes in a way older clients can't fully
@@ -496,11 +839,20 @@ function flashBtn(id, label, ms=1600) {
 function schedSave() {
   clearTimeout(saveT);
   saveT = setTimeout(() => {
+    saveT = null;
     // APP LOGIC: if the app continuously saves the edited record into a synced collection
     // (like todo-app days), flush it here and call window.autoSyncOnSave()
     saveSession(); showSave();
     if (activeLibId && isDirty()) updateLibraryEntry();   // edits to the loaded item always auto-save (no manual save button)
   }, 300);
+}
+// the debounced save still waiting, now — the sync calls it before a merge, so the merge never takes the live
+// buffer back to the stored state and loses the edit
+function flushPendingSave() {
+  if (!saveT) return;
+  clearTimeout(saveT); saveT = null;
+  saveSession();
+  if (activeLibId && isDirty()) updateLibraryEntry();
 }
 
 // ── LIBRARY / ARCHIVE ─────────────────────────────────────────────────────
@@ -740,7 +1092,10 @@ function customAlert(msg, okLabel='ok') {
 }
 
 // ── MODALS ────────────────────────────────────────────────────────────────
-function closeModal(id) { el(id).classList.remove('open'); }
+function closeModal(id) {
+  el(id).classList.remove('open');
+  if (id === 'itemHistModal') itemHistClosed();   // stops the search, opens the text it came from again
+}
 document.addEventListener('click', e => {
   closeNewMenu();
   ['exportModal','importModal','exportCopyModal','clearStorageModal','jsonbinModal','gistHistoryModal'].forEach(id => {
@@ -913,6 +1268,2652 @@ function doImport() {
   showSave('↓ imported: ' + (added + updated) + ' items' + (updated ? ' (' + updated + ' updated)' : ''));
 }
 
+// ══ TEXT EDITOR (markdown) · LOCAL STORE · ⏱ ITEM HISTORY · 🗑 DELETED ITEMS ═════════════════
+// One shared block, the same in _template and vision-app. The editor is todo-app's item dialog — its
+// description editor, ported with all of it (keep the two in step): the text shown formatted, the tapped line
+// turns into its markdown, ⠿ drags a line with what belongs under it, ▲▼ ×, ↶ restore, ↩ ↪, headings that
+// collapse, contents, ⟨⟩ source and a Checklist tab. What an app adds is marked APP LOGIC further down: the
+// trash hooks (trashSnapshot …) and the openItemHistory specs.
+
+// ── MARKDOWN (rendering only — a text stays the plain string it has always been) ──────────
+// Deliberately five marks and no more: **bold**, *italic* / _italic_, `code`,
+// ~~strike~~ and a "# heading" line (plus "- text" → a bullet dot) — and links:
+// a bare https://… / www.… address, or [text](https://…). Like the checklist
+// above this is only a rendering of the note text — nothing new is stored, so sync,
+// export and older clients keep treating a note as the plain string it has always been.
+const MD_HEAD_RE   = /^(\s*)(#{1,3})\s+(.*)$/;
+const MD_BULLET_RE = /^(\s*)[-*•]\s+(?=\S)(.*)$/;
+// table: a row of "| a | b |" and, right under the first one, a "|---|:--:|" divider
+const MD_ROW_RE    = /^\s*\|(.+)\|\s*$/;
+const MD_DIV_RE    = /^\s*\|(\s*:?-{1,}:?\s*\|)+\s*$/;
+// Links point only at the web or mail — "javascript:", "data:" and the like stay plain text.
+// [text](address): the address may hold one level of brackets (…/wiki/Foo_(bar)).
+const MD_LINK_RE   = /\[([^\]\n]+)\]\(\s*((?:https?:\/\/|mailto:|www\.)(?:[^\s()]|\([^\s()]*\))+)\s*\)/gi;
+// a bare address — not glued to a word before it (so "foo.www.bar" is not one)
+const MD_URL_RE    = /(^|[^\w@/.-])((?:https?:\/\/|www\.)[^\s<>"`\u0000]+)/gi;
+const MD_URL_OK    = /^(?:https?:\/\/|www\.)[^\s.,;:!?/]/i;
+// A bare address ends where the sentence goes on: punctuation and marks at its end are not part
+// of it, nor is a ")" without its "(" — "(see https://x.cz/a)" vs "https://x.cz/wiki/Foo_(bar)".
+function mdUrlSplit(u) {
+  let end = u.length;
+  while (end) {
+    const ch = u[end - 1];
+    if (ch === ')') {
+      const s = u.slice(0, end);
+      if ((s.match(/\(/g) || []).length >= (s.match(/\)/g) || []).length) break;
+    } else if (!/[.,;:!?*_~'\]}]/.test(ch)) break;
+    end--;
+  }
+  return [u.slice(0, end), u.slice(end)];
+}
+// Opens in a new tab: the note stays where it was. A tap on a link opens it instead of starting
+// to edit its line (see noteViewPointerDown) — the rest of the line still opens its source.
+function mdLinkHtml(url, labelHtml) {
+  const href = /^www\./i.test(url) ? 'https://' + url : url;
+  return `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer" title="${esc(href)}">${labelHtml}</a>`;
+}
+// was this tap on a link inside rendered markdown? → let the link open, don't start an edit
+function mdLinkTapped(e) { return !!(e && e.target && e.target.closest && e.target.closest('a[href]')); }
+// Opening through a throwaway <a> rather than window.open: same new tab as a plain link click,
+// never a popup window, and the opened page gets no handle back to the app.
+function openLinkNewTab(href) {
+  const a = document.createElement('a');
+  a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer';
+  document.body.appendChild(a); a.click(); a.remove();
+}
+// the marks of one already escaped piece of text (a link's label gets them too)
+function mdMarks(h) {
+  h = h.replace(/\*\*(?=\S)([\s\S]*?\S)\*\*/g, '<strong>$1</strong>')
+       .replace(/~~(?=\S)([\s\S]*?\S)~~/g, '<s>$1</s>');
+  // single * / _ only on a word boundary: "* milk" stays a bullet, snake_case stays a name
+  // (the text is escaped already, so a quote next to the mark arrives as &quot; / &#39;)
+  return h.replace(/(^|[\s([{]|&quot;|&#39;)[*_](?=\S)([^*_\n]*\S)[*_](?=$|[\s.,;:!?)\]}]|&quot;|&#39;)/g, '$1<em>$2</em>');
+}
+// Every field that shows this HTML carries class="md" (see the CSS block above).
+function mdInline(s) {
+  const park = [];
+  const keep = html => '\u0000' + (park.push(html) - 1) + '\u0000';
+  // Code first, then links, parked in placeholders before the text is escaped and marked up —
+  // nothing inside a `…` span is markup any more (not even an address), and a "_" or "*" inside
+  // an address is never read as italics.
+  // NUL is the placeholder mark — a NUL already in the text would be taken for one (and could pull a parked
+  // link into another link's address, breaking out of the attribute), so it is dropped first
+  const h = String(s || '').replace(/\u0000/g, '')
+    .replace(/`([^`\n]+)`/g, (_m, c) => keep('<code>' + esc(c) + '</code>'))
+    .replace(MD_LINK_RE, (_m, label, url) => keep(mdLinkHtml(url, mdMarks(esc(label)))))
+    .replace(MD_URL_RE, (m, pre, raw) => {
+      const [url, tail] = mdUrlSplit(raw);
+      return MD_URL_OK.test(url) ? pre + keep(mdLinkHtml(url, esc(url))) + tail : m;
+    });
+  // a link's label may itself hold a parked `code` span → unpark until nothing is left
+  const unpark = x => x.replace(/\u0000(\d+)\u0000/g, (_m, i) => unpark(park[i]));
+  return unpark(mdMarks(esc(h)));
+}
+
+// one line: checklist box, heading, bullet — or just inline marks
+function mdLine(ln) {
+  const it = parseChkLine(ln);
+  if (it) return esc(it.indent) + (it.done ? '☑' : '☐') + ' ' + mdInline(it.text);
+  const h = MD_HEAD_RE.exec(ln);
+  if (h) return esc(h[1]) + `<span class="md-h${h[2].length}">` + mdInline(h[3]) + '</span>';
+  const b = MD_BULLET_RE.exec(ln);
+  if (b) return esc(b[1]) + '• ' + mdInline(b[2]);
+  return mdInline(ln);
+}
+// rows[0] = header, rows[1] = the divider (which also carries the column alignment).
+// Every <tr> carries the line it came from, so a tap inside the table finds the right source row;
+// the wrapper carries the whole range, because editing opens the table as one block.
+function mdTable(rows, lineIdx) {
+  const cells = r => r.replace(/^\s*\|/, '').replace(/\|\s*$/, '').split('|').map(c => c.trim());
+  const al = cells(rows[1]).map(c => /^:-+:$/.test(c) ? ' style="text-align:center"'
+                                   : /-+:$/.test(c)   ? ' style="text-align:right"' : '');
+  const cell = (tag, list) => list.map((c, i) => `<${tag}${al[i] || ''}>${mdInline(c)}</${tag}>`).join('');
+  const body = rows.slice(2).map((r, k) => `<tr data-ln="${lineIdx + 2 + k}">${cell('td', cells(r))}</tr>`).join('');
+  const end = lineIdx + rows.length - 1;
+  return `<div class="md-tbl-wrap" data-ln="${lineIdx}" data-ln-end="${end}" data-block="1">`
+    + `<table class="md-tbl"><tr data-ln="${lineIdx}">${cell('th', cells(rows[0]))}</tr>${body}</table></div>`;
+}
+// read-only rendering of a note: checklist lines get a real box instead of the "- [ ]" markup,
+// a "| a | b |" run with a "|---|---|" divider under its first row becomes a real table.
+// A table is a block: it swallows the newlines around it, so no empty line appears next to it.
+// Every piece carries data-ln = the line it came from, which is how a click in the rendered
+// view finds its place in the source (see srcLocFromPoint).
+// the pieces of a note: one per source line, a table one piece over all of its rows (line..end)
+function noteParts(s) {
+  const lines = (s || '').split('\n'), parts = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (MD_ROW_RE.test(lines[i]) && MD_DIV_RE.test(lines[i + 1] || '')) {
+      const rows = [lines[i], lines[i + 1]];
+      let j = i + 2;
+      while (j < lines.length && MD_ROW_RE.test(lines[j])) rows.push(lines[j++]);
+      parts.push({ block: true, line: i, end: j - 1, html: mdTable(rows, i) });
+      i = j - 1;
+    } else parts.push({ block: false, line: i, end: i, blank: !lines[i].trim(), html: mdLine(lines[i]) });
+  }
+  return parts;
+}
+function mdRender(s) {
+  const parts = noteParts(s);
+  // The line break belongs INSIDE the line's own span. An empty line has nothing else to hit, so
+  // with the breaks sitting between the spans a tap on it landed on no [data-ln] at all and could
+  // not be opened (the only way to delete one was the raw mode). A table is a block: it swallows
+  // the breaks around it, so no empty line shows up next to it.
+  return parts.map((p, i) => p.block ? p.html
+    : `<span class="md-ln" data-ln="${p.line}">${p.html}`
+      + (parts[i + 1] && !parts[i + 1].block ? '\n' : '') + '</span>').join('');
+}
+// The dialog's own view: the same pieces as rows — ⠿ to drag, ▲▼ × shown on the open one. A row knows
+// its source lines (data-idx..data-end); the body inside keeps data-ln for the tap → source mapping.
+// No whitespace between the tags: the view is pre-wrap, so any would show up as text.
+const NOTE_GRIP = '<span class="note-grip note-ctl" onmousedown="event.preventDefault()" title="drag to move the line — what belongs under it goes along (its sub-items, the list right under it, a heading’s section)">⠿</span>';
+const NOTE_ROW_CTL = '<span class="note-row-ctl note-ctl">'
+  + '<span class="note-mv"><button class="note-up" onmousedown="event.preventDefault()" onclick="noteMoveOpen(-1)" title="move the line up, with what belongs under it (Alt+↑)">▲</button>'
+  + '<button class="note-down" onmousedown="event.preventDefault()" onclick="noteMoveOpen(1)" title="move the line down, with what belongs under it (Alt+↓)">▼</button></span>'
+  + '<button class="note-del" onmousedown="event.preventDefault()" onclick="noteDelOpenPart()" title="delete the line (Shift+Backspace) — ↶ restore or Ctrl+Z brings it back">'
+  + '<svg viewBox="0 0 8 8"><line x1="1" y1="1" x2="7" y2="7"/><line x1="7" y1="1" x2="1" y2="7"/></svg></button></span>';
+const NOTE_PH = 'Write here…';
+// ph = the placeholder of the text (its field's), else NOTE_PH
+const noteEmptyRow = ph => '<div class="note-row empty" data-idx="0" data-end="0">' + NOTE_GRIP
+  + `<div class="md-ln" data-ln="0"><span class="note-view-empty">${esc(ph || NOTE_PH)}</span></div>`
+  + NOTE_ROW_CTL + '</div>';
+// fold = noteFoldInfo(): the lines under a collapsed heading are left out; a heading row gets its ▾/▸,
+// and a collapsed one its ticked-off count plus data-fold-end (a drop "below" it lands after its section)
+function noteRows(s, fold) {
+  // an empty line gets a zero-width space: a real text node keeps its height AND gives a tap on it a
+  // caret position inside the line (see srcLocFromPoint), not on the row around it
+  return noteParts(s).filter(p => !(fold && fold.hidden[p.line])).map(p => {
+    const h = fold && !p.block ? fold.byLine.get(p.line) : null;
+    const cls = (p.blank ? ' blank' : '') + (h ? ' head' + (h.folded ? ' folded' : '') : '');
+    return {
+      start: p.line,
+      html: `<div class="note-row${cls}" draggable="true" data-idx="${p.line}" data-end="${p.end}"${h && h.folded ? ` data-fold-end="${h.end}"` : ''}>`
+        + NOTE_GRIP + (h ? noteFoldBtn(h, 'noteFoldTap(this)') : '')
+        + (p.block ? p.html : `<div class="md-ln" data-ln="${p.line}">${p.html || '​'}</div>`)
+        + (h ? noteFoldCount(h) : '') + NOTE_ROW_CTL + '</div>',
+    };
+  });
+}
+// a text for a panel: rendered, or its placeholder when there is nothing written yet
+function mdViewHtml(text, ph) { return String(text || '').trim() ? mdRender(text) : '<span class="md-empty">' + esc(ph || '') + '</span>'; }
+// the source line a tap on rendered text landed on (null = not on a line) — openMdEditor opens that line
+function mdLineAt(e) { const t = e && e.target && e.target.closest && e.target.closest('[data-ln]'); return t ? +t.dataset.ln : null; }
+
+// The textarea grows with content (rows attribute = minimum), capped so it stays inside the screen.
+// In a modal with a pinned action row (.modal-scroll) the cap is the space actually left over next to
+// the title, the other fields and the buttons — the field scrolls internally instead of pushing the
+// whole modal past the viewport, so only one scrollbar is ever in play.
+const MODAL_MAX_VH = 0.9;   // mirrors max-height:90vh on .modal
+// data-nocap on the field opts out of the cap: it grows to its full text and .modal-scroll does
+// all the scrolling. Used where the same text is also shown rendered (the text editor) —
+// there a capped field would scroll inside a scrolling dialog, i.e. two scrollbars side by side.
+// the nearest ancestor that actually scrolls (a wrapper, a panel, or the page)
+function scrollParentOf(node) {
+  let e = node;
+  while (e && e !== document.documentElement) {
+    const ov = getComputedStyle(e).overflowY;
+    if ((ov === 'auto' || ov === 'scroll') && e.scrollHeight > e.clientHeight + 1) return e;
+    e = e.parentElement;
+  }
+  const d = document.scrollingElement || document.documentElement;
+  return (d && d.scrollHeight > d.clientHeight + 1) ? d : null;
+}
+function autoGrowTextarea(ta) {
+  if (!ta) return;
+  if (!ta.offsetParent) return;             // hidden (closed modal, inactive tab) → measures 0 and would collapse
+  // Measuring means collapsing the field for an instant, which makes the scrolling ancestor's
+  // content shorter — and the browser CLAMPS its scrollTop to that smaller height. The field grows
+  // back but the scroll position is already lost, which is why typing low down in a long note kept
+  // pulling the view upwards. Snapshot the scroll first (it already carries the browser's own
+  // caret-into-view) and put it back once the field has its real height again.
+  const sc = scrollParentOf(ta), keep = sc ? sc.scrollTop : 0;
+  ta.style.height = 'auto';                 // collapse first → the modal shrinks back to its content
+  if (ta.dataset.nocap != null) {
+    // scrollHeight is the CONTENT height; with box-sizing:border-box the borders have to be added
+    // back, otherwise the box ends up ~2px short and Chrome puts a scrollbar on it after all.
+    const cs = getComputedStyle(ta);
+    const bw = cs.boxSizing === 'border-box'
+      ? (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0) : 0;
+    ta.style.overflowY = 'hidden';          // it never scrolls on its own — .modal-scroll does that
+    ta.style.height = Math.ceil(ta.scrollHeight + bw) + 'px';
+  } else {
+    let cap = Math.round(window.innerHeight * 0.7);
+    const modal = ta.closest('.modal-scroll') && ta.closest('.modal');
+    if (modal) {                            // hidden field measures as 0 — leave the plain cap
+      const rest = modal.getBoundingClientRect().height - ta.getBoundingClientRect().height;
+      cap = Math.max(120, Math.round(window.innerHeight * MODAL_MAX_VH) - rest);
+    }
+    ta.style.height = Math.min(ta.scrollHeight, cap) + 'px';
+  }
+  if (sc && sc.scrollTop !== keep) sc.scrollTop = keep;
+}
+
+// ── CHECKLIST INSIDE A TEXT ──────────────────────────────────────────────────
+// A checklist is nothing but the note text: a line that reads "- [ ] milk" (or the
+// hand-typed short forms "[] milk", "[x] milk", "* [X] milk") is an item, every other
+// line is context. Nothing new is stored, so sync, export and older clients keep
+// treating a note as the plain string it has always been — the Checklist tab only
+// rewrites those lines. Canonical form written back: "- [ ] text" / "- [x] text".
+const CHK_RE  = /^(\s*)(?:[-–—*•]\s*)?\[([ xX✓✔]?)\]\s?(.*)$/;
+// the marker has to be followed by a space, otherwise "**bold**" reads as a "*" bullet and
+// turning the line into a checklist item would eat one of the stars
+const BULLET_RE = /^(\s*)(?:[-–—*•]\s+)?(.*)$/;
+function parseChkLine(line) {
+  const m = CHK_RE.exec(line || '');
+  return m ? { indent: m[1], done: m[2] !== '' && m[2] !== ' ', text: m[3] } : null;
+}
+function chkLine(indent, done, text) { return indent + '- [' + (done ? 'x' : ' ') + '] ' + text; }
+function ieNoteLines() { return (el('mdEdNote')?.value || '').split('\n'); }
+function ieChkIdxs(lines) { return lines.map((ln, i) => parseChkLine(ln) ? i : -1).filter(i => i >= 0); }
+// "hide done" is a view preference, not content — nothing is written to the note, so a long list
+// can be read as "what is left" without touching the text (remembered per text, see textViewSet).
+let chkHideDone = false;
+function toggleChkHideDone() {
+  chkHideDone = !chkHideDone;
+  textViewSet({ hide: chkHideDone });
+  renderChkList();
+}
+
+// ── PER-TEXT VIEW MEMORY ─────────────────────────────────────────────────────
+// How a text is looked at — formatted or ⟨⟩ source, ticked-off items hidden or not, collapsed headings, Text
+// or Checklist tab — is remembered for every text on its own (spec.viewKey + the field's key), on this device
+// only: never in the data, so looking at a text another way is no edit and syncs nothing.
+const TEXT_VIEW_KEY = 'APP_NAME-text-view';
+const TEXT_VIEW_MAX = 600;            // deleted texts leave their entry behind → the oldest ones go beyond this
+let _mdEd = null;                     // the open text editor (see openMdEditor)
+function textViewAll() {
+  try { const o = JSON.parse(localStorage.getItem(TEXT_VIEW_KEY) || '{}'); return (o && typeof o === 'object') ? o : {}; }
+  catch (_) { return {}; }
+}
+function textViewKey(fieldKey) {
+  const s = _mdEd;
+  return s && s.spec.viewKey != null && fieldKey != null ? String(s.spec.viewKey) + '|' + fieldKey : null;
+}
+// { src?, hide?, tab?, fold? } — empty when the text was never switched
+function textViewGet(fieldKey) {
+  const k = textViewKey(fieldKey), v = k ? textViewAll()[k] : null;
+  return v && typeof v === 'object' ? v : {};
+}
+// merges a change into the memory of the text open in the dialog
+function textViewSet(patch) {
+  const s = _mdEd, k = s ? textViewKey(s.active) : null;
+  if (!k) return;
+  const all = textViewAll();
+  all[k] = { ...textViewGet(s.active), ...patch, at: Date.now() };
+  const ks = Object.keys(all), at = x => (all[x] && all[x].at) || 0;
+  if (ks.length > TEXT_VIEW_MAX) ks.sort((a, b) => at(a) - at(b)).slice(0, ks.length - TEXT_VIEW_MAX).forEach(x => delete all[x]);
+  try { localStorage.setItem(TEXT_VIEW_KEY, JSON.stringify(all)); } catch (_) {}
+}
+
+// the items the list actually shows — with "hide done" on, only the ones still open.
+// ▲▼ step between THESE, so a move is always a visible one (the ticked lines in between stay put)
+function chkVisibleIdxs(lines) {
+  const idxs = ieChkIdxs(lines);
+  return chkHideDone ? idxs.filter(i => !parseChkLine(lines[i]).done) : idxs;
+}
+function noteHasChkItems() { return ieNoteLines().some(ln => parseChkLine(ln)); }
+// every change goes through here: the textarea stays the single source of truth
+function ieSetNoteLines(lines) {
+  const ta = el('mdEdNote'); if (!ta) return;
+  ta.value = lines.join('\n');
+  autoGrowTextarea(ta);
+  renderChkList();
+}
+
+// ── THE TEXT: READ ⇄ EDIT ────────────────────────────────────────────────────
+// The Text tab shows the note rendered — markdown and real checkboxes — and swaps to the
+// raw textarea the moment you click into it, so the field you read is the field you type in.
+// The textarea stays the single source of truth; the view is thrown away and rebuilt from it.
+// Two modes, the raw text is the single source of truth in both:
+//   LIVE (default)   — everything is shown formatted; the line you tap turns into its own small
+//                      textarea holding just that line's markdown, the rest stays formatted.
+//   SOURCE (toggle)  — the whole note as one raw textarea, for when the marks need to be seen.
+// The master textarea (#mdEdNote) always holds the complete text: the line editor writes
+// straight back into it on every keystroke, so the checklist tab, the badge and save read
+// current text without any commit step.
+let _noteEditing = false;    // source mode
+let _lineEdit = null;        // live mode: { start, end, span0, box } — the part opened as source
+let _lineClosing = false;    // guard: removing the focused box must not re-enter through blur
+let _noteTapLoc = null;      // target recorded on pointerdown, used by the click that follows
+let _noteUndo = [];          // deleted lines, newest last — the "↶ restore" strip (see LINES: MOVE, DELETE ⇄ RESTORE)
+const NOTE_UNDO_MAX = 50;
+let _hist = { stack: [''], idx: 0, at: 0, group: null };   // ↩ ↪ of the text (see UNDO / REDO)
+let _histTypeTs = 0, _histNoType = false;                  // a keystroke just now / an edit that isn't one
+const NOTE_HIST_MAX = 300;
+let _noteFold = new Set();   // keys of the collapsed headings of the open item (see HEADINGS: CONTENTS, COLLAPSE)
+
+// the field the toolbar and the shortcuts act on: the open line, else the whole-text field
+function noteField() { return _lineEdit ? _lineEdit.box : (_noteEditing ? el('mdEdNote') : null); }
+function noteFieldChanged(f) {
+  if (_lineEdit && f === _lineEdit.box) { syncLineEdit(); growLineEdit(); }
+  else { autoGrowTextarea(f); renderChkList(); }
+}
+function updateNoteTools() {
+  const on = !!noteField();
+  document.querySelectorAll('#mdEdPaneText .md-ed-tool').forEach(b => { b.disabled = !on; });
+}
+
+function renderNoteView() {
+  const view = el('mdEdNoteView'), ta = el('mdEdNote');
+  if (!view || !ta) return;
+  _lineEdit = null;                        // whatever was open lives in the DOM about to be replaced
+  // the placeholder carries data-ln too, so tapping an empty text starts line 0
+  const rows = ta.value.trim() ? noteRows(ta.value, noteFoldInfo(noteLinesOf(ta.value))) : [{ start: 0, html: noteEmptyRow(el('mdEdNote').placeholder) }];
+  // the last deleted line leaves a "↶ restore" strip where it was
+  const gone = noteLastGone();
+  if (gone) {
+    const at = noteGapAt(gone, noteLinesOf(ta.value));
+    const k = rows.findIndex(r => r.start >= at);
+    rows.splice(k < 0 ? rows.length : k, 0, { html: noteGoneHtml(gone) });
+  }
+  view.innerHTML = rows.map(r => r.html).join('');
+  initNoteDnd();
+  updateNoteTools();
+}
+
+function setNoteMode(src) {
+  const view = el('mdEdNoteView'), ta = el('mdEdNote'), btn = el('mdEdSrcBtn');
+  if (!view || !ta) return;
+  if (src) closeLineEdit(false);
+  _noteEditing = !!src;
+  view.style.display = src ? 'none' : '';
+  ta.style.display   = src ? '' : 'none';
+  if (btn) {
+    btn.classList.toggle('on', !!src);        // filled = the whole note is raw markdown
+    btn.title = src ? 'back to formatted text — only the line you tap shows its markdown'
+                    : 'show the whole text as raw markdown';
+  }
+  if (src) autoGrowTextarea(ta);           // hidden until now → would measure 0
+  else renderNoteView();
+  updateNoteTools();
+}
+// the toggle keeps the caret: switching to source lands on the line that was open, and back
+function toggleNoteSrcMode() {
+  const to = !_noteEditing, ta = el('mdEdNote');
+  let at = null;
+  if (to && _lineEdit) {
+    const lines = ta.value.split('\n');
+    at = noteLineStart(lines, _lineEdit.start) + _lineEdit.box.selectionStart;
+  }
+  textViewSet({ src: to });
+  setNoteMode(to);
+  if (to && at != null) {
+    ta.focus();
+    ta.setSelectionRange(at, at);
+    const sc = ta.closest('.modal-scroll');
+    if (sc) sc.scrollTop += ta.getBoundingClientRect().top + taCaretTop(ta, at) - sc.getBoundingClientRect().top - 60;
+  }
+}
+
+function noteLineStart(lines, idx) { let s = 0; for (let i = 0; i < idx; i++) s += lines[i].length + 1; return s; }
+// which rendered part covers this source line — a table covers all of its rows.
+// el = the row's body (what the line editor replaces), row = the whole row around it
+function partAt(lineIdx) {
+  const view = el('mdEdNoteView'); if (!view) return null;
+  for (const row of view.children) {
+    if (!row.classList.contains('note-row')) continue;
+    const a = +row.dataset.idx, b = +row.dataset.end;
+    if (!(lineIdx >= a && lineIdx <= b)) continue;
+    const body = row.querySelector(':scope > [data-ln]');
+    return body ? { el: body, row, start: a, end: b, block: body.dataset.block === '1' } : null;
+  }
+  return null;
+}
+
+// ── THE ONE LINE THAT IS SOURCE ──────────────────────────────────────────────
+function startLineEdit(lineIdx, col) {
+  const view = el('mdEdNoteView'), ta = el('mdEdNote');
+  if (!view || !ta || _noteEditing || !el('mdEdPaneText')?.classList.contains('active')) return;
+  closeLineEdit(true);                       // rebuild from the master, then find the part in it
+  let part = partAt(Math.max(0, lineIdx));
+  // a line under a collapsed heading (Enter on a collapsed heading, a jump) → its sections open first
+  if (!part && noteUnfoldTo(lineIdx)) { renderNoteView(); part = partAt(Math.max(0, lineIdx)); }
+  if (!part) return;
+  const lines = ta.value.split('\n');
+  const box = document.createElement('textarea');
+  box.className = 'note-line-edit' + (part.block ? ' block' : '');
+  box.dataset.nocap = '';                    // grows to its text; .modal-scroll does the scrolling
+  box.rows = 1;
+  const partLines = lines.slice(part.start, part.end + 1);
+  box.value = partLines.join('\n');
+  // the body goes, the row stays: its grip, and the ▲▼ × that only the open row shows
+  part.el.replaceWith(box);
+  part.row.classList.add('open');
+  _lineEdit = { start: part.start, end: part.end, span0: part.end - part.start + 1, box, row: part.row };
+  const all = noteLinesOf(ta.value), up = part.row.querySelector('.note-up'), dn = part.row.querySelector('.note-down');
+  if (up) up.disabled = part.start === 0;
+  if (dn) dn.disabled = noteGroupEnd(all, part.start, part.end) >= all.length - 1;
+  // a collapsed heading being retyped stays collapsed under its new text (see syncLineEdit)
+  const hd = noteHeads(all).find(h => h.line === part.start);
+  _lineEdit.foldKey = hd && _noteFold.has(hd.key) ? hd.key : null;
+  box.addEventListener('input', () => { if (!_histNoType) _histTypeTs = Date.now(); syncLineEdit(); growLineEdit(); });
+  box.addEventListener('keydown', lineEditKeydown);
+  box.addEventListener('blur', () => closeLineEdit(true));
+  growLineEdit();
+  box.focus();
+  // col counts from the start of the tapped LINE, the box may hold a whole table → make it local
+  const local = col == null ? box.value.length
+              : noteLineStart(partLines, Math.max(0, lineIdx - part.start)) + col;
+  const at = Math.max(0, Math.min(local, box.value.length));
+  box.setSelectionRange(at, at);
+  updateNoteTools();
+  noteKeepVisible(box);
+}
+// every keystroke goes straight into the master text — no commit step to forget
+function syncLineEdit() {
+  if (!_lineEdit) return;
+  const ta = el('mdEdNote');
+  const lines = ta.value.split('\n');
+  const repl = _lineEdit.box.value.split('\n');
+  lines.splice(_lineEdit.start, _lineEdit.end - _lineEdit.start + 1, ...repl);
+  _lineEdit.end = _lineEdit.start + repl.length - 1;
+  ta.value = lines.join('\n');
+  if (_lineEdit.foldKey) {
+    const hd = noteHeads(lines).find(h => h.line === _lineEdit.start), nk = hd ? hd.key : null;
+    if (nk !== _lineEdit.foldKey) {
+      _noteFold.delete(_lineEdit.foldKey);
+      if (nk) _noteFold.add(nk);                 // no longer a heading → nothing left to keep collapsed
+      _lineEdit.foldKey = nk;
+      textViewSet({ fold: [..._noteFold] });
+    }
+  }
+  renderChkList();
+}
+function growLineEdit() { if (_lineEdit) { autoGrowTextarea(_lineEdit.box); noteKeepVisible(_lineEdit.box); } }
+function closeLineEdit(rerender) {
+  if (!_lineEdit || _lineClosing) return;
+  _lineClosing = true;
+  try {
+    const box = _lineEdit.box, row = _lineEdit.row;
+    _lineEdit = null;
+    if (rerender) renderNoteView(); else { box.remove(); if (row) row.classList.remove('open'); }
+    updateNoteTools();
+  } finally { _lineClosing = false; }
+}
+
+function lineEditKeydown(e) {
+  const box = e.currentTarget;
+  if (mdShortcut(e, box)) return;
+  if (e.key === 'Escape') { e.stopPropagation(); closeLineEdit(true); return; }   // don't close the dialog
+  const plain = !e.ctrlKey && !e.altKey && !e.metaKey;
+  // Tab / Shift+Tab nest the line (with what is indented under it) instead of leaving the field
+  if (e.key === 'Tab' && plain) { e.preventDefault(); lineEditIndent(e.shiftKey ? -1 : 1); return; }
+  if (isChkToggleKey(e)) {                   // tick off ⇄ back; the line stays open
+    e.preventDefault();
+    if (taToggleChk(box)) noteFieldChanged(box); else showStatusMsg(CHK_TOGGLE_NONE, 2200);
+    return;
+  }
+  if (e.key === 'Backspace' && e.shiftKey && plain) { e.preventDefault(); lineEditDeleteLine(box); return; }
+  if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+    e.preventDefault(); noteMoveOpen(e.key === 'ArrowUp' ? -1 : 1); return;
+  }
+  // Ctrl+Z / Ctrl+Y: the dialog's own history (typing included) — the same steps as ↶ ↷
+  if (isUndoKey(e) || isRedoKey(e)) { e.preventDefault(); noteHistGo(isUndoKey(e) ? -1 : 1); return; }
+  if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    if (_lineEdit && _lineEdit.box.classList.contains('block')) return;           // table: Enter = a new row
+    e.preventDefault(); lineEditEnter(box); return;
+  }
+  if (!_lineEdit) return;
+  const atStart = box.selectionStart === 0 && box.selectionEnd === 0;
+  const atEnd   = box.selectionStart === box.value.length && box.selectionEnd === box.value.length;
+  // Backspace at the very start / Delete at the very end joins with the neighbouring line, the way
+  // any editor does — and that is what removes an empty line without leaving the formatted view.
+  if (e.key === 'Backspace' && atStart) { if (lineEditJoin(-1)) e.preventDefault(); return; }
+  if (e.key === 'Delete'    && atEnd)   { if (lineEditJoin(1))  e.preventDefault(); return; }
+  // stepping out of the line with the arrows — the previous/next line opens instead (a collapsed
+  // section is stepped over, it stays collapsed)
+  if (e.key === 'ArrowUp' && atStart && _lineEdit.start > 0) {
+    const to = noteVisibleLine(_lineEdit.start - 1, -1);
+    if (to >= 0) { e.preventDefault(); startLineEdit(to, null); }
+  } else if (e.key === 'ArrowDown' && atEnd) {
+    const to = noteVisibleLine(_lineEdit.end + 1, 1);
+    if (to < el('mdEdNote').value.split('\n').length) { e.preventDefault(); startLineEdit(to, 0); }
+  }
+}
+// Joins the open part with the line above (dir -1) or below (+1) and keeps editing at the seam.
+// Returns false when there is no such neighbour, so the key can do its normal thing.
+function lineEditJoin(dir) {
+  if (!_lineEdit) return false;
+  const ta = el('mdEdNote');
+  const lines = ta.value.split('\n');
+  const { start, end } = _lineEdit;
+  const part = lines.slice(start, end + 1);
+  // a neighbour hidden in a collapsed section is not joined into — the keys do nothing there
+  if (noteFoldInfo(lines).hidden[dir < 0 ? start - 1 : end + 1]) return true;
+  let at, col;
+  if (dir < 0) {
+    if (start === 0) return false;
+    col = lines[start - 1].length;
+    part[0] = lines[start - 1] + part[0];
+    lines.splice(start - 1, part.length + 1, ...part);
+    at = start - 1;
+  } else {
+    if (end >= lines.length - 1) return false;
+    col = part[part.length - 1].length;
+    part[part.length - 1] += lines[end + 1];
+    lines.splice(start, part.length + 1, ...part);
+    at = end;
+  }
+  ta.value = lines.join('\n');
+  renderChkList();
+  startLineEdit(at, col);
+  return true;
+}
+
+// Enter finishes this line: it snaps back to formatted and a fresh raw line opens under it,
+// carrying a list on — checklist, bullet, "1." → "2." (an empty item ends the list, like in the source field).
+function lineEditEnter(box) {
+  const start = _lineEdit.start, at = box.selectionStart;
+  const before = box.value.slice(0, at), after = box.value.slice(at);
+  const from = before.lastIndexOf('\n') + 1;
+  const lc = listCont(before.slice(from));
+  if (lc && lc.empty && !after.split('\n')[0].trim()) {   // empty item → drop the marker, stay put
+    box.value = before.slice(0, from) + after;
+    syncLineEdit(); growLineEdit();
+    box.setSelectionRange(from, from);
+    return;
+  }
+  const prefix = lc ? lc.next : '';
+  box.value = before + '\n' + prefix + after;
+  syncLineEdit();
+  startLineEdit(start + before.split('\n').length, prefix.length);
+}
+
+// ── LINES: MOVE, DELETE ⇄ RESTORE ────────────────────────────────────────────
+// A line takes along what belongs under it when it is dragged by ⠿ or moved with ▲▼ / Alt+↑↓ (see
+// noteGroupEnd). A delete (× on the open line, Shift+Backspace) takes only the line itself and leaves
+// a "↶ restore" strip where it was (that one deletion back, even after other edits); ↶ / Ctrl+Z undoes
+// any of it step by step (see UNDO / REDO). All of it only rewrites the note text, like every other edit
+// here — nothing new is stored.
+// _noteUndo entries (the strip): { kind:'del', lines, at, prev, next, after }
+function noteLinesOf(v) { return v ? v.split('\n') : []; }   // '' = no lines at all, not one empty line
+function noteIndent(ln) { return /^[ \t]*/.exec(ln || '')[0].replace(/\t/g, '    ').length; }
+const NOTE_NUM_RE = /^\s*\d+[.)]\s+\S/;
+// a list line: checklist item, bullet, or "1." numbered
+function noteIsList(ln) { return !!ln && (!!parseChkLine(ln) || MD_BULLET_RE.test(ln) || NOTE_NUM_RE.test(ln)); }
+// The last line that goes along with lines[start..end]:
+//   a heading    — its whole section, up to the next heading of the same level or above;
+//   a list line  — everything after it indented deeper (its sub-items);
+//   a plain line — the same, plus the list right under it at its own depth ("Shopping" + "- milk").
+// A blank line inside the run doesn't end it, but one after it is never taken along.
+function noteGroupEnd(lines, start, end) {
+  const head = lines[start] || '';
+  if (!head.trim()) return end;
+  let last = end;
+  const h = MD_HEAD_RE.exec(head);
+  if (h) {
+    for (let j = end + 1; j < lines.length; j++) {
+      const hj = MD_HEAD_RE.exec(lines[j]);
+      if (hj && hj[2].length <= h[2].length) break;
+      if (lines[j].trim()) last = j;
+    }
+    return last;
+  }
+  const base = noteIndent(head);
+  const owner = !noteIsList(head) && !MD_ROW_RE.test(head);   // a plain line (not a table) owns the list under it
+  for (let j = end + 1; j < lines.length; j++) {
+    const ln = lines[j];
+    if (!ln.trim()) continue;
+    const ind = noteIndent(ln);
+    if (ind > base) { last = j; continue; }
+    // the list has to start right under the line — a blank line between them keeps them apart
+    if (owner && ind === base && noteIsList(ln) && (last > end || j === end + 1)) { last = j; continue; }
+    break;
+  }
+  return last;
+}
+// A list line keeps its depth where it lands when that depth fits there, and only then is it changed
+// (the lines under it keep theirs relative to it): never shallower than a list line right after it —
+// an item dropped between a parent and its sub-items becomes the first of them instead of taking them
+// over — and never deeper than the line before it — a sub-item dropped between top items becomes one
+// of them. Headings and plain lines keep their indentation.
+function noteReindent(run, lines, at) {
+  if (!noteIsList(run[0])) return run;
+  let p = at - 1; while (p >= 0 && !lines[p].trim()) p--;
+  let n = at;     while (n < lines.length && !lines[n].trim()) n++;
+  const lo = n < lines.length && noteIsList(lines[n]) ? noteIndent(lines[n]) : 0;
+  const hi = Math.max(lo, p >= 0 ? noteIndent(lines[p]) : 0);
+  const d = noteIndent(run[0]);
+  return noteShift(run, Math.min(Math.max(d, lo), hi) - d);
+}
+// the whole run d columns deeper (or shallower), blank lines untouched
+function noteShift(run, d) {
+  if (!d) return run;
+  return run.map(l => l.trim() ? ' '.repeat(Math.max(0, noteIndent(l) + d)) + l.replace(/^[ \t]*/, '') : l);
+}
+// ── NESTING: Tab / Shift+Tab ─────────────────────────────────────────────────
+// A line goes one level deeper (Tab) or back (Shift+Tab) together with the lines indented under it,
+// like in an outliner. Deeper only as far as one level under the line above it — a line can't hang
+// under nothing (so the first line stays put). The step is the note's own: 4 when every indented line
+// is a multiple of 4 (pasted markdown), else 2 spaces.
+function noteIndentUnit(lines) {
+  const ind = lines.filter(l => l.trim()).map(noteIndent).filter(n => n > 0);
+  return ind.length && ind.every(n => n % 4 === 0) ? 4 : 2;
+}
+// the last line indented deeper under lines[start..end] (indentation only — not a heading's section)
+function noteIndentEnd(lines, start, end) {
+  if (!(lines[start] || '').trim()) return end;
+  const base = noteIndent(lines[start]);
+  let last = end;
+  for (let j = end + 1; j < lines.length; j++) {
+    if (!lines[j].trim()) continue;
+    if (noteIndent(lines[j]) <= base) break;
+    last = j;
+  }
+  return last;
+}
+// → { lines, d } (d = columns the run moved), or null when it can't go that way. An empty line moves
+// too — Tab on a fresh line sets the depth before typing.
+function noteIndentRun(lines, start, end, dir) {
+  if (start < 0 || start >= lines.length) return null;
+  const unit = noteIndentUnit(lines), cur = noteIndent(lines[start]);
+  let d;
+  if (dir > 0) {
+    let p = start - 1; while (p >= 0 && !lines[p].trim()) p--;
+    if (p < 0) return null;
+    d = Math.min(cur + unit, noteIndent(lines[p]) + unit) - cur;
+    if (d <= 0) return null;
+  } else {
+    d = -Math.min(unit, cur);
+    if (!d) return null;
+  }
+  const out = lines.slice(), last = noteIndentEnd(lines, start, end);
+  const put = (l, n) => ' '.repeat(Math.max(0, n)) + l.replace(/^[ \t]*/, '');
+  out[start] = put(lines[start], cur + d);
+  for (let j = start + 1; j <= last; j++) if (lines[j].trim()) out[j] = put(lines[j], noteIndent(lines[j]) + d);
+  return { lines: out, d };
+}
+const NEST_NONE = 'can’t go deeper — a line nests at most one level under the line above it';
+// Tab / Shift+Tab in the open line: the change is a note edit (Ctrl+Z takes it back), the line opens
+// again with the caret where it was in the text
+function lineEditIndent(dir) {
+  if (!_lineEdit) return;
+  const { start, end, box } = _lineEdit;
+  const before = el('mdEdNote').value;
+  const r = noteIndentRun(noteLinesOf(before), start, end, dir);
+  if (!r) { if (dir > 0) showStatusMsg(NEST_NONE, 2400); return; }
+  const caret = box.selectionStart, k = box.value.slice(0, caret).split('\n').length - 1;
+  const col = caret - (box.value.lastIndexOf('\n', caret - 1) + 1);
+  noteApplyEdit(before, r.lines.join('\n'), start);
+  startLineEdit(start + k, Math.max(0, col + r.d));
+}
+// The ⟨⟩ source field: the line(s) under the caret / selection, each one step — the way a code editor
+// indents a selection. Through execCommand, so the field's own Ctrl+Z undoes it.
+function taIndentLines(ta, dir) {
+  const v = ta.value, a = ta.selectionStart, b0 = ta.selectionEnd;
+  const b = (b0 > a && v[b0 - 1] === '\n') ? b0 - 1 : b0;
+  const from = v.lastIndexOf('\n', a - 1) + 1;
+  let to = v.indexOf('\n', b); if (to < 0) to = v.length;
+  const seg = v.slice(from, to).split('\n'), unit = noteIndentUnit(noteLinesOf(v));
+  const strip = new RegExp('^(?: {1,' + unit + '}|\\t)');
+  const outLines = seg.map(l => dir > 0 ? ((l.trim() || seg.length === 1) ? ' '.repeat(unit) + l : l) : l.replace(strip, ''));
+  const out = outLines.join('\n');
+  if (out === seg.join('\n')) return false;
+  const k = v.slice(from, a).split('\n').length - 1;               // the caret's line in the run
+  const lineStart = from + seg.slice(0, k).reduce((s, l) => s + l.length + 1, 0);
+  const newStart = from + outLines.slice(0, k).reduce((s, l) => s + l.length + 1, 0);
+  const caret = Math.max(newStart, newStart + (a - lineStart) + (outLines[k].length - seg[k].length));
+  taEdit(ta, from, to, out);
+  if (a === b0) ta.setSelectionRange(caret, caret);
+  else ta.setSelectionRange(from, from + out.length);
+  return true;
+}
+
+// lines[start..last] → insertion line `at` (counted before the move) → { lines, at = their new start }.
+// depth: the depth the run's first line gets (default: from where it lands, see noteReindent)
+function noteMovedLines(lines, start, last, at, depth) {
+  const out = lines.slice();
+  let run = out.splice(start, last - start + 1);
+  if (at > start) at -= run.length;
+  run = depth != null && noteIsList(run[0]) ? noteShift(run, depth - noteIndent(run[0])) : noteReindent(run, out, at);
+  out.splice(at, 0, ...run);
+  return { lines: out, at };
+}
+// A row's source lines right now. Rows are numbered when the view is drawn; the open line may have
+// gained or lost lines since (Shift+Enter, a paste), and the rows below it are off by exactly that.
+// foldEnd: a collapsed heading's last hidden line (null otherwise).
+function noteRowRange(row) {
+  const d = _lineEdit ? (_lineEdit.end - _lineEdit.start + 1) - _lineEdit.span0 : 0;
+  let fe = row.dataset.foldEnd != null ? +row.dataset.foldEnd : null;
+  if (fe != null && _lineEdit && fe > _lineEdit.start) fe += d;
+  if (_lineEdit && row === _lineEdit.row) return { start: _lineEdit.start, end: _lineEdit.end, foldEnd: fe };
+  let a = +row.dataset.idx, b = +row.dataset.end;
+  if (_lineEdit && a > _lineEdit.start) { a += d; b += d; }
+  return { start: a, end: b, foldEnd: fe };
+}
+// every move / delete / restore lands here: the open line closes (its text is in the master already)
+function noteSetText(v) {
+  const ta = el('mdEdNote');
+  closeLineEdit(false);
+  ta.value = v;
+  if (_noteEditing) autoGrowTextarea(ta); else renderNoteView();
+  renderChkList();
+}
+function noteUndoPush(rec) {
+  _noteUndo.push(rec);
+  if (_noteUndo.length > NOTE_UNDO_MAX) _noteUndo.shift();
+}
+function isUndoKey(e) { return (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === 'z' || e.key === 'Z'); }
+function isRedoKey(e) {
+  return (e.ctrlKey || e.metaKey) && !e.altKey
+    && (((e.key === 'y' || e.key === 'Y') && !e.shiftKey) || ((e.key === 'z' || e.key === 'Z') && e.shiftKey));
+}
+
+// a move / reorder / tick-all of the note's lines → the text, redrawn (the history makes it one step)
+function noteApplyEdit(before, after) {
+  if (after === before) return false;
+  noteSetText(after);
+  return true;
+}
+
+// ── UNDO / REDO OF THE TEXT (↩ ↪ in both tool bars, Ctrl+Z / Ctrl+Y) ─────────
+// One history for the whole dialog, both tabs: the states the text went through. A change is picked
+// up where every edit passes — updateChkCounts() runs after each one (typing, Enter, a deleted or moved
+// line, Tab, a tick, ☑ all, the ⟨⟩ source field) — so no path has to remember to record. Typing in one
+// line within a moment of the last keystroke extends that step (a word is one step, not each letter);
+// anything else starts a new one. Undo / redo only swap the text: like every edit in the dialog, the
+// item itself changes on "save". Ctrl+Z in the open line and in the source field goes here as well,
+// so the keys and the buttons never disagree; only an item being edited on the Checklist tab keeps
+// the field's own undo for its unsaved text.
+function noteHistReset() {
+  _hist = { stack: [el('mdEdNote').value], idx: 0, at: 0, group: null };
+  noteHistUi();
+}
+function noteHistRecord() {
+  const ta = el('mdEdNote'); if (!ta) return;
+  const h = _hist, v = ta.value;
+  if (v === h.stack[h.idx]) return;
+  const now = Date.now();
+  const group = now - _histTypeTs < 40 ? (_lineEdit ? 'L' + _lineEdit.start : (_noteEditing ? 'S' : null)) : null;
+  if (group && group === h.group && now - h.at < 1500 && h.idx > 0) h.stack[h.idx] = v;
+  else {
+    h.stack.length = h.idx + 1;                      // a new change drops what could have been redone
+    h.stack.push(v);
+    if (h.stack.length > NOTE_HIST_MAX) h.stack.shift();
+    h.idx = h.stack.length - 1;
+  }
+  h.at = now; h.group = group;
+  noteHistUi();
+}
+function noteHistUi() {
+  const u = _hist.idx > 0, r = _hist.idx < _hist.stack.length - 1;
+  document.querySelectorAll('#mdEdModal .ie-undo').forEach(b => { b.disabled = !u; });
+  document.querySelectorAll('#mdEdModal .ie-redo').forEach(b => { b.disabled = !r; });
+}
+// ↶ (-1) / ↷ (+1). An open line stays open — on the place that changed; in the source field the caret goes there.
+function noteHistGo(step) {
+  noteHistRecord();                                  // a change not picked up yet becomes its own step first
+  const h = _hist, j = h.idx + step;
+  if (j < 0 || j >= h.stack.length) return false;
+  const ta = el('mdEdNote'), from = ta.value, to = h.stack[j];
+  h.idx = j; h.group = null; h.at = 0;
+  _noteUndo = [];                                    // the restore strip: the history has that deletion now
+  const reopen = !!_lineEdit;
+  noteSetText(to);                                   // the text = stack[idx] → nothing new is recorded
+  let p = 0; while (p < from.length && p < to.length && from[p] === to[p]) p++;
+  if (_noteEditing) ta.setSelectionRange(p, p);
+  else if (reopen) startLineEdit(to.slice(0, p).split('\n').length - 1, p - (to.lastIndexOf('\n', p - 1) + 1));
+  noteHistUi();
+  return true;
+}
+// replaces ta[from..to] by text through the browser's own editing; not a keystroke, so the history
+// makes it a step of its own
+function taEdit(ta, from, to, text) {
+  ta.focus();
+  ta.setSelectionRange(from, to);
+  let ok = false;
+  _histNoType = true;
+  try { ok = document.execCommand(text ? 'insertText' : 'delete', false, text); } catch (_) {}
+  finally { _histNoType = false; }
+  if (!ok) ta.setRangeText(text, from, to, 'end');
+}
+// lines[start..last] to insertion line `at` (counted in the text as it is now) → their new start, -1 = no move.
+// inPlace: the same spot is allowed (▼ out of a sub-list only changes the depth); depth: see noteMovedLines
+function noteMoveRun(start, last, at, inPlace, depth) {
+  const before = el('mdEdNote').value, lines = noteLinesOf(before);
+  if (start < 0 || last >= lines.length) return -1;
+  if (!inPlace && at >= start && at <= last + 1) return -1;                 // dropped onto itself
+  const m = noteMovedLines(lines, start, last, at, depth);
+  return noteApplyEdit(before, m.lines.join('\n'), start) ? m.at : -1;
+}
+// line → first / last line of the piece it belongs to (a table is one piece)
+function notePartBounds(text) {
+  const ps = [], pe = [];
+  noteParts(text).forEach(p => { for (let i = p.line; i <= p.end; i++) { ps[i] = p.line; pe[i] = p.end; } });
+  return { ps, pe };
+}
+// ▲▼ / Alt+↑↓: the open line (with what belongs under it) steps over the neighbouring line together
+// with what belongs under THAT one, so it never lands inside another line's sub-list or section.
+// The first sub-item going ▲ steps out above its parent, the last one going ▼ steps out right after
+// the parent's list (both take the parent's depth). A blank line is one step.
+function noteMoveOpen(dir) {
+  if (!_lineEdit) return;
+  const { start, end, box } = _lineEdit;
+  const caret = box.selectionStart;
+  const text = el('mdEdNote').value, lines = noteLinesOf(text);
+  if (!lines.length) return;
+  const last = noteGroupEnd(lines, start, end);
+  const { ps, pe } = notePartBounds(text);
+  const solid = !!lines[start].trim(), isList = noteIsList(lines[start]), base = noteIndent(lines[start]);
+  let at, inPlace = false, depth = null;
+  if (dir < 0) {
+    if (start <= 0) return;
+    at = ps[start - 1];
+    if (solid && lines[at].trim()) {
+      // the unit right above = the outermost line whose run ends just above this one
+      let unit = -1;
+      for (let i = 0; i < start && unit < 0; i++) {
+        if (ps[i] === i && lines[i].trim() && noteGroupEnd(lines, i, pe[i]) === start - 1) unit = i;
+      }
+      if (unit >= 0) at = unit;
+      else if (isList && noteIndent(lines[at]) < base) depth = noteIndent(lines[at]);   // first under its parent → above it
+    }
+  } else {
+    if (last >= lines.length - 1) return;
+    const j = last + 1;
+    if (!solid || !lines[j].trim()) at = pe[j] + 1;
+    else if (isList && noteIndent(lines[j]) < base) {
+      // last under its parent → out, right after the parent's list, at the parent's depth
+      at = j; inPlace = true;
+      let p = start - 1;
+      while (p >= 0 && (!lines[p].trim() || noteIndent(lines[p]) >= base)) p--;
+      depth = p >= 0 ? noteIndent(lines[p]) : noteIndent(lines[j]);
+    }
+    else at = noteGroupEnd(lines, j, pe[j]) + 1;
+  }
+  const ns = noteMoveRun(start, last, at, inPlace, depth);
+  if (ns >= 0) startLineEdit(ns, caret);
+}
+// ⠿ drags a row; the rows indented under it dim and go along. A drop that misses every row (the
+// padding, the restore strip) takes the nearest one.
+function initNoteDnd() {
+  const view = el('mdEdNoteView');
+  if (!view || view._noteDnd) return;          // the view survives every re-render → attach once
+  view._noteDnd = true;
+  let along = [];
+  initDnd(view, (_s, _f, _raw, d) => noteRowDrop(d), {
+    grip: '.note-grip', nearest: true,
+    onBegin(src) {
+      const r = noteRowRange(src), last = noteGroupEnd(noteLinesOf(el('mdEdNote').value), r.start, r.end);
+      along = [...view.querySelectorAll('.note-row')].filter(x => {
+        if (x === src) return false;
+        const q = noteRowRange(x);
+        return q.start > r.end && q.start <= last;
+      });
+      dndAlong(along, true);
+    },
+    onEnd() { dndAlong(along, false); along = []; },
+  });
+}
+function noteRowDrop(d) {
+  if (!d || !d.src || !d.dst) return;
+  const lines = noteLinesOf(el('mdEdNote').value);
+  const s = noteRowRange(d.src), t = noteRowRange(d.dst);
+  // "below" a collapsed heading = after its hidden section, not in the middle of it
+  noteMoveRun(s.start, noteGroupEnd(lines, s.start, s.end), d.before ? t.start : (t.foldEnd != null ? t.foldEnd : t.end) + 1);
+}
+
+// lines[start..end] out of the note, kept for "↶ restore". A delete right next to the last deleted run
+// (the line that slid up into its place, or the one above it) joins that run: one strip, one restore.
+function noteDeleteLines(start, end) {
+  const before = el('mdEdNote').value, lines = noteLinesOf(before);
+  if (start < 0 || start >= lines.length) return false;
+  const gone = lines.splice(start, Math.min(end, lines.length - 1) - start + 1);
+  const top = _noteUndo[_noteUndo.length - 1];
+  let rec = (top && top.kind === 'del' && top.after === before) ? top : null;
+  if (rec) {
+    const gap = noteGapAt(rec, noteLinesOf(before));
+    if (gap === start) rec.lines = rec.lines.concat(gone);
+    else if (gap === start + gone.length) rec.lines = gone.concat(rec.lines);
+    else rec = null;
+  }
+  if (!rec) { rec = { kind: 'del', lines: gone }; noteUndoPush(rec); }
+  const after = lines.join('\n');
+  Object.assign(rec, { at: start, prev: start > 0 ? lines[start - 1] : null, next: start < lines.length ? lines[start] : null, after });
+  noteSetText(after);
+  return true;
+}
+// Where a deleted run goes back: between the line it came after and the line it came before, found by
+// their text — so typing or moving elsewhere in the meantime doesn't send it to the wrong place. The
+// spot it left wins when it still fits; otherwise the best fit nearest to it.
+function noteGapAt(rec, lines) {
+  const n = lines.length, hint = Math.max(0, Math.min(rec.at || 0, n));
+  const fit = i => ((rec.prev == null ? i === 0 : i > 0 && lines[i - 1] === rec.prev) ? 2 : 0)
+                 + ((rec.next == null ? i === n : i < n && lines[i] === rec.next) ? 1 : 0);
+  if (fit(hint) === 3) return hint;
+  let best = hint, score = 0, dist = Infinity;
+  for (let i = 0; i <= n; i++) {
+    const f = fit(i); if (!f) continue;
+    const d = Math.abs(i - hint);
+    if (f > score || (f === score && d < dist)) { best = i; score = f; dist = d; }
+  }
+  return best;
+}
+function noteRestoreRec(rec) {
+  const lines = noteLinesOf(el('mdEdNote').value);
+  const at = noteGapAt(rec, lines);
+  lines.splice(at, 0, ...rec.lines);
+  noteSetText(lines.join('\n'));
+  return at;
+}
+function noteLastGone() {
+  for (let i = _noteUndo.length - 1; i >= 0; i--) if (_noteUndo[i].kind === 'del') return _noteUndo[i];
+  return null;
+}
+// the strip's button: the last delete — also when a move was made after it
+function noteRestoreGone() {
+  const rec = noteLastGone(); if (!rec) return;
+  _noteUndo.splice(_noteUndo.indexOf(rec), 1);
+  noteRestoreRec(rec);
+}
+function noteGoneHtml(rec) {
+  const first = (rec.lines.find(l => l.trim()) || '').trim();
+  const what = first ? '“' + esc(first.length > 80 ? first.slice(0, 80) + '…' : first) + '”' : 'an empty line';
+  const more = rec.lines.length > 1 ? ' + ' + (rec.lines.length - 1) + ' more' : '';
+  return '<div class="note-gone note-ctl"><span class="note-gone-txt">deleted ' + what + more + '</span>'
+    + '<button class="btn-io" onmousedown="event.preventDefault()" onclick="noteRestoreGone()" title="put it back where it was (Ctrl+Z)">↶ restore</button></div>';
+}
+// × at the end of the open line: the whole piece goes (a table: all of it), nothing stays open
+function noteDelOpenPart() {
+  if (!_lineEdit) return;
+  const { start, end } = _lineEdit;
+  closeLineEdit(false);
+  if (!noteDeleteLines(start, end)) renderNoteView();
+}
+// Shift+Backspace in the open line: the line goes and the one above opens at its end, as after a
+// Backspace. In a table, or a line holding Shift+Enter breaks, only the line the caret is on goes —
+// through the box itself, so the box's own Ctrl+Z still has it.
+function lineEditDeleteLine(box) {
+  if (!_lineEdit) return;
+  if (box.value.includes('\n')) { if (taDeleteLines(box)) noteFieldChanged(box); return; }
+  const { start, end } = _lineEdit;
+  closeLineEdit(false);
+  if (!noteDeleteLines(start, end)) renderNoteView();
+  if (start > 0) startLineEdit(Math.max(0, noteVisibleLine(start - 1, -1)), null);   // over a collapsed section, to its heading
+  else startLineEdit(0, 0);                             // the first line went: carry on in the new first one
+}
+// Shift+Backspace in a raw field: the line(s) under the caret / selection go, the caret ends at the end
+// of the line above. Through execCommand, so the field's own Ctrl+Z brings them back.
+function taDeleteLines(ta) {
+  const v = ta.value, a = ta.selectionStart;
+  let b = ta.selectionEnd;
+  if (b > a && v[b - 1] === '\n') b--;                  // a selection ending at a line start leaves that line alone
+  const from = v.lastIndexOf('\n', a - 1) + 1;
+  let to = v.indexOf('\n', b); if (to < 0) to = v.length;
+  let dFrom = from, dTo = to;
+  if (to < v.length) dTo = to + 1;                      // the line and the break after it…
+  else if (from > 0) dFrom = from - 1;                  // …or, for the last line, the break before it
+  if (dFrom === dTo) return false;                      // an empty field: nothing to take
+  taEdit(ta, dFrom, dTo, '');
+  const c = from > 0 ? from - 1 : 0;
+  ta.setSelectionRange(c, c);
+  return true;
+}
+
+// ── HEADINGS: CONTENTS, COLLAPSE ─────────────────────────────────────────────
+// A heading's section (up to the next heading of its level or above — noteGroupEnd) collapses with ▾/▸
+// on either tab; a collapsed one shows how many of its checklist items are ticked off. Which headings
+// are collapsed is a way of looking at the note, like the tab or "hide": remembered per item on this
+// device (textViewSet `fold`), never written into the note and never synced. A heading is known by its
+// level and text (+ which of several equal ones it is), so it stays collapsed when lines around it move.
+// The contents button (both tabs) lists the headings: a tap jumps there; it collapses / expands them all.
+function noteHeads(lines) {
+  const seen = {}, out = [];
+  lines.forEach((ln, i) => {
+    const m = MD_HEAD_RE.exec(ln);
+    if (!m) return;
+    const base = m[2].length + ':' + m[3].trim();
+    seen[base] = (seen[base] || 0) + 1;
+    const end = noteGroupEnd(lines, i, i);
+    let done = 0, total = 0;
+    for (let j = i + 1; j <= end; j++) { const it = parseChkLine(lines[j]); if (it) { total++; if (it.done) done++; } }
+    out.push({ line: i, level: m[2].length, text: m[3], key: base + '#' + seen[base], end, done, total });
+  });
+  return out;
+}
+// the headings with .folded, hidden[line] for every line under a collapsed one, byLine: line → heading
+function noteFoldInfo(lines) {
+  const heads = noteHeads(lines), hidden = [];
+  heads.forEach(h => {
+    h.folded = h.end > h.line && _noteFold.has(h.key);
+    if (h.folded) for (let j = h.line + 1; j <= h.end; j++) hidden[j] = true;
+  });
+  return { heads, hidden, byLine: new Map(heads.map(h => [h.line, h])) };
+}
+// idx, or the nearest line from it going dir that isn't hidden in a collapsed section
+function noteVisibleLine(idx, dir) {
+  const lines = noteLinesOf(el('mdEdNote').value), { hidden } = noteFoldInfo(lines);
+  while (idx >= 0 && idx < lines.length && hidden[idx]) idx += dir;
+  return idx;
+}
+// remembered for this item; headings that are gone (deleted, retyped elsewhere) are forgotten on the way
+function noteFoldSave(lines) {
+  const keys = new Set(noteHeads(lines).map(h => h.key));
+  [..._noteFold].forEach(k => { if (!keys.has(k)) _noteFold.delete(k); });
+  textViewSet({ fold: [..._noteFold] });
+}
+function noteFoldRedraw() {
+  if (_lineEdit) closeLineEdit(true); else if (!_noteEditing) renderNoteView();
+  renderChkList();
+  if (_tocEl) fillNoteToc();
+}
+function noteToggleFold(lineIdx) {
+  const lines = noteLinesOf(el('mdEdNote').value);
+  const h = noteHeads(lines).find(x => x.line === lineIdx);
+  if (!h) return;
+  if (_noteFold.has(h.key)) _noteFold.delete(h.key); else _noteFold.add(h.key);
+  noteFoldSave(lines);
+  noteFoldRedraw();
+}
+// ▾/▸ on a Text-tab row (its line may have moved since it was drawn), or on a Checklist heading
+function noteFoldTap(btn) {
+  const row = btn.closest('.note-row'), hd = btn.closest('.chk-head');
+  if (row) noteToggleFold(noteRowRange(row).start);
+  else if (hd) noteToggleFold(+hd.dataset.ln);
+}
+function noteFoldAll(on) {
+  const lines = noteLinesOf(el('mdEdNote').value);
+  _noteFold = new Set(on ? noteHeads(lines).filter(h => h.end > h.line).map(h => h.key) : []);
+  noteFoldSave(lines);
+  noteFoldRedraw();
+}
+// a line under collapsed headings is about to be shown (opened, jumped to) → those sections open.
+// true = something opened
+function noteUnfoldTo(lineIdx) {
+  const lines = noteLinesOf(el('mdEdNote').value);
+  let changed = false;
+  noteHeads(lines).forEach(h => { if (lineIdx > h.line && lineIdx <= h.end && _noteFold.delete(h.key)) changed = true; });
+  if (changed) noteFoldSave(lines);
+  return changed;
+}
+// onclick = a fixed call, never data. A heading with nothing under it gets an empty slot (keeps the alignment).
+function noteFoldBtn(h, onclick) {
+  if (!(h.end > h.line)) return '<span class="note-fold note-ctl"></span>';
+  return `<button class="note-fold note-ctl" onmousedown="event.preventDefault()" onclick="${onclick}" title="${h.folded ? 'expand the section' : 'collapse the section'}">${h.folded ? '▸' : '▾'}</button>`;
+}
+function noteFoldCount(h) {
+  return h.folded && h.total
+    ? `<span class="note-fold-count note-ctl" title="${h.done} of ${h.total} items under it ticked off">${h.done}/${h.total}</span>` : '';
+}
+// a heading on the Checklist tab: ▾/▸, a box for everything under it (half-filled when only some are
+// ticked off), its text — a tap on it collapses / expands too (headings are edited on the Text tab)
+function chkHeadHtml(h, ln) {
+  const all = h.total > 0 && h.done === h.total, some = h.done > 0 && !all;
+  const box = h.total
+    ? `<input type="checkbox" class="chk-box" ${all ? 'checked' : ''}${some ? ' data-indet="1"' : ''} onchange="chkSetSection(${h.line}, this.checked)" title="${all ? 'untick everything under this heading' : 'tick off everything under this heading'}">`
+    : '<span class="chk-head-gap"></span>';
+  const tap = h.end > h.line ? ' onclick="mdLinkTapped(event)||noteFoldTap(this)"' : '';
+  return `<div class="chk-head${h.folded ? ' folded' : ''}" data-ln="${h.line}">${noteFoldBtn(h, 'noteFoldTap(this)')}${box}`
+    + `<span class="chk-head-text md"${tap}>${mdLine(ln.trim())}</span>${noteFoldCount(h)}</div>`;
+}
+// the heading's box: every item under it ticked off / unticked — also those in collapsed or hidden parts
+function chkSetSection(lineIdx, on) {
+  const before = el('mdEdNote').value, lines = noteLinesOf(before);
+  const h = noteHeads(lines).find(x => x.line === lineIdx);
+  if (!h) return;
+  for (let j = h.line + 1; j <= h.end; j++) {
+    const it = parseChkLine(lines[j]);
+    if (it && it.done !== on) lines[j] = chkLine(it.indent, on, it.text);
+  }
+  if (!noteApplyEdit(before, lines.join('\n'), lineIdx)) renderChkList();
+}
+
+// contents: a list of the headings above the tool bar it was opened from (fixed, so a short dialog never
+// clips it); outside tap / Esc closes it. Its mousedown is swallowed so an open line keeps its focus.
+let _tocEl = null, _tocBtn = null;
+function toggleNoteToc(btn) {
+  if (_tocEl) { const same = _tocBtn === btn; closeNoteToc(); if (same) return; }
+  _tocBtn = btn;
+  _tocEl = document.createElement('div');
+  _tocEl.className = 'ie-toc';
+  _tocEl.addEventListener('mousedown', e => e.preventDefault());
+  document.body.appendChild(_tocEl);
+  fillNoteToc();
+  document.addEventListener('pointerdown', noteTocOutside, true);
+  document.addEventListener('keydown', noteTocKey, true);
+  el('mdEdModal').querySelector('.modal-scroll')?.addEventListener('scroll', positionNoteToc, { passive: true });
+  window.addEventListener('resize', positionNoteToc);
+}
+function closeNoteToc() {
+  if (!_tocEl) return;
+  _tocEl.remove(); _tocEl = null; _tocBtn = null;
+  document.removeEventListener('pointerdown', noteTocOutside, true);
+  document.removeEventListener('keydown', noteTocKey, true);
+  el('mdEdModal')?.querySelector('.modal-scroll')?.removeEventListener('scroll', positionNoteToc);
+  window.removeEventListener('resize', positionNoteToc);
+}
+function noteTocOutside(e) { if (!(e.target.closest && e.target.closest('.ie-toc, .ie-toc-btn'))) closeNoteToc(); }
+// Esc closes the contents only — not the line being edited, not the dialog
+function noteTocKey(e) { if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeNoteToc(); } }
+function fillNoteToc() {
+  if (!_tocEl) return;
+  const { heads } = noteFoldInfo(noteLinesOf(el('mdEdNote').value));
+  const canFold = heads.some(h => h.end > h.line);
+  _tocEl.innerHTML = '<div class="ie-toc-top"><span class="ie-toc-title">Contents</span>'
+    + (canFold ? '<button class="btn-io" onclick="noteFoldAll(true)" title="collapse every heading">collapse all</button>'
+               + '<button class="btn-io" onclick="noteFoldAll(false)" title="expand every heading">expand all</button>' : '')
+    + '</div>'
+    + (heads.length
+      ? heads.map(h => `<button class="ie-toc-item lv${h.level}" onclick="noteJumpTo(${h.line})" title="jump to this heading">`
+          + `<span class="ie-toc-fold">${h.end > h.line ? (h.folded ? '▸' : '▾') : ''}</span>`
+          + `<span class="ie-toc-text md">${mdInline(h.text)}</span>`
+          + (h.total ? `<span class="ie-toc-count" title="${h.done} of ${h.total} ticked off">${h.done}/${h.total}</span>` : '')
+          + '</button>').join('')
+      : '<div class="ie-toc-empty">No headings yet — a line that starts with “# ” is one (the H1 / H2 buttons on the Text tab).</div>');
+  positionNoteToc();
+}
+// above the button when there is room (the bar sits at the bottom), else below it
+function positionNoteToc() {
+  if (!_tocEl || !_tocBtn) return;
+  const r = _tocBtn.getBoundingClientRect(), vv = window.visualViewport;
+  const vh = vv ? vv.offsetTop + vv.height : window.innerHeight, w = _tocEl.offsetWidth;
+  _tocEl.style.left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8)) + 'px';
+  const above = r.top - 12, below = vh - r.bottom - 12;
+  if (above >= 160 || above >= below) {
+    _tocEl.style.top = '';
+    _tocEl.style.bottom = (window.innerHeight - r.top + 4) + 'px';
+    _tocEl.style.maxHeight = Math.max(100, Math.min(above, vh * 0.6)) + 'px';
+  } else {
+    _tocEl.style.bottom = '';
+    _tocEl.style.top = (r.bottom + 4) + 'px';
+    _tocEl.style.maxHeight = Math.max(100, Math.min(below, vh * 0.6)) + 'px';
+  }
+}
+// a tap in the contents: the sections around the heading open, and the tab scrolls it to the top
+function noteJumpTo(lineIdx) {
+  closeNoteToc();
+  // A field still holding the focus lets go first — typically the name, focused when the dialog opened
+  // (the contents button keeps the focus where it is, for the sake of an open line). Chrome on Android
+  // scrolls the focused field back into view after the tap, so the jump was undone unless a line had been
+  // tapped open first. An open line closes in the redraw below; the ⟨⟩ source field is focused again below.
+  const a = document.activeElement;
+  if (a && a.matches && (a.matches('input, textarea, select') || a.isContentEditable)
+      && a !== el('mdEdNote') && !(_lineEdit && a === _lineEdit.box)) a.blur();
+  noteUnfoldTo(lineIdx);
+  noteFoldRedraw();
+  const sc = el('mdEdModal').querySelector('.modal-scroll');
+  if (!sc) return;
+  let top = null;
+  if (el('mdEdPaneList').classList.contains('active')) {
+    const t = el('mdEdChkList').querySelector(`.chk-head[data-ln="${lineIdx}"]`);
+    if (t) top = t.getBoundingClientRect().top;
+  } else if (_noteEditing) {                     // ⟨⟩ source: the caret goes to the heading's line
+    const ta = el('mdEdNote'), pos = noteLineStart(ta.value.split('\n'), lineIdx);
+    ta.focus(); ta.setSelectionRange(pos, pos);
+    top = ta.getBoundingClientRect().top + taCaretTop(ta, pos);
+  } else {
+    const t = el('mdEdNoteView').querySelector(`.note-row[data-idx="${lineIdx}"]`);
+    if (t) top = t.getBoundingClientRect().top;
+  }
+  if (top != null) sc.scrollTop += top - sc.getBoundingClientRect().top - 6;
+}
+
+// A tap is read on pointerdown — that is the last moment the rendered DOM still matches what the
+// user is looking at (the blur of an open line rebuilds it) — and acted on in the click, which
+// only comes for a real tap and not for a drag that scrolled the note.
+// A link is no different: its address is taken on pointerdown, because with another line open
+// the blur rebuilds the view and the <a> the finger came down on is gone by the time of the click.
+function noteViewPointerDown(e) {
+  _noteTapLoc = null;
+  if (_noteEditing) return;
+  if (_lineEdit && _lineEdit.box.contains(e.target)) return;
+  if (e.target.closest && e.target.closest('.note-ctl')) return;   // grip, ▲▼ ×, the restore strip — not a tap into the text
+  if (mdLinkTapped(e)) { _noteTapLoc = { link: e.target.closest('a[href]').href }; return; }
+  const loc = srcLocFromPoint(e);
+  _noteTapLoc = loc || { line: -1, col: 0 };         // tapped the padding → the end of the text
+}
+// With a line open, a press elsewhere in the view must not blur it: the blur redraws the view, the
+// element under the pointer is replaced, and the browser then drops the click (its press started on an
+// element that is gone) — the tapped line would never open. The click does it instead: opening the
+// tapped line closes the open one first. A press that turns into a scroll leaves the line open.
+function noteViewMouseDown(e) {
+  if (_noteEditing || !_lineEdit || _lineEdit.box.contains(e.target)) return;
+  e.preventDefault();
+}
+function noteViewClick(e) {
+  if (_noteEditing) return;
+  if (_lineEdit && _lineEdit.box.contains(e.target)) return;
+  if (e.target.closest && e.target.closest('.note-ctl')) { _noteTapLoc = null; return; }
+  const t = _noteTapLoc; _noteTapLoc = null;
+  if (!t) return;
+  if (t.link) { e.preventDefault(); openLinkNewTab(t.link); return; }
+  const lines = el('mdEdNote').value.split('\n');
+  if (t.line < 0) startLineEdit(lines.length - 1, null);
+  else startLineEdit(Math.min(t.line, lines.length - 1), t.col);
+}
+
+// The soft keyboard covers the bottom of the screen and neither vh units nor a fixed dialog know
+// about it. --vvh carries the height that is really visible (see .modal-bg / .modal), and the
+// line being typed is scrolled into what is left.
+function noteKeepVisible(box) {
+  const sc = box && box.closest('.modal-scroll'); if (!sc) return;
+  const vv = window.visualViewport;
+  const scR = sc.getBoundingClientRect(), pad = 12;
+  const lo = Math.max(vv ? vv.offsetTop : 0, scR.top);
+  const hi = Math.min((vv ? vv.offsetTop + vv.height : window.innerHeight), scR.bottom);
+  const r = box.getBoundingClientRect();
+  if (r.bottom > hi - pad)   sc.scrollTop += r.bottom - (hi - pad);
+  else if (r.top < lo + pad) sc.scrollTop -= (lo + pad) - r.top;
+}
+(function trackVisualViewport() {
+  const vv = window.visualViewport;
+  const apply = () => {
+    document.documentElement.style.setProperty('--vvh', Math.round(vv.height) + 'px');
+    if (_lineEdit) noteKeepVisible(_lineEdit.box);
+  };
+  if (!vv) return;
+  vv.addEventListener('resize', apply);
+  apply();
+})();
+// "? formatting": the demo is rendered by the same mdRender() the field and the panels use,
+// so the help can never drift away from what the app actually does.
+const MD_HELP_DEMO = [
+  '# Project kickoff',
+  'Bring **the printed brief** — the room is _2.14_.',
+  'Slides: [shared deck](https://example.com/deck) · www.example.com',
+  '## Before it starts',
+  '- [x] book the room',
+  '- [ ] send the `agenda.md`',
+  '- ~~order lunch~~',
+  '',
+  '| task      | time |',
+  '|-----------|-----:|',
+  '| deep work | 90m  |',
+  '| mail      | 15m  |',
+].join('\n');
+function openMdHelp() {
+  const src = el('mdHelpSrc'), out = el('mdHelpOut');
+  if (src) src.textContent = MD_HELP_DEMO;
+  if (out) out.innerHTML = mdRender(MD_HELP_DEMO);
+  el('mdHelpModal').classList.add('open');
+}
+
+// Click in the rendered view → the same spot in the source text. caretRangeFromPoint lands in
+// the RENDERED text, where the marks are missing, so: data-ln gives the line, and the rendered
+// prefix of that line is then walked character by character forward through the source line —
+// what gets skipped over is exactly the markup ("**", "#", "- [ ]" …).
+function srcLocFromPoint(e) {
+  const view = el('mdEdNoteView'), ta = el('mdEdNote');
+  if (!view || !ta || !e || e.clientX == null) return null;
+  let node = null, off = 0;
+  if (document.caretRangeFromPoint) {
+    const r = document.caretRangeFromPoint(e.clientX, e.clientY);
+    if (r) { node = r.startContainer; off = r.startOffset; }
+  } else if (document.caretPositionFromPoint) {
+    const p = document.caretPositionFromPoint(e.clientX, e.clientY);
+    if (p) { node = p.offsetNode; off = p.offset; }
+  }
+  const host = node && (node.nodeType === 3 ? node.parentElement : node);
+  // a caret position on the row itself (next to the line's box) still means that row's line
+  const rowOf = host && host.closest && host.closest('.note-row');
+  const lnEl = host && host.closest && (host.closest('[data-ln]') || (rowOf && rowOf.querySelector(':scope > [data-ln]')));
+  if (!lnEl || !view.contains(lnEl)) return null;                 // padding, or outside → caller decides
+  const lines = ta.value.split('\n');
+  let lineIdx = +lnEl.dataset.ln;
+  // an open line editor may already have added or removed lines the rendering below it predates
+  if (_lineEdit && lineIdx > _lineEdit.start) {
+    lineIdx += (_lineEdit.end - _lineEdit.start + 1) - _lineEdit.span0;
+  }
+  if (!(lineIdx >= 0 && lineIdx < lines.length)) return null;
+  let prefix = '';
+  try {
+    const r = document.createRange();
+    r.selectNodeContents(lnEl);
+    r.setEnd(node, off);
+    prefix = r.toString();
+  } catch (_) { return { line: lineIdx, col: 0 }; }                // click outside the line's own nodes
+  const src = lines[lineIdx];
+  let si = 0;
+  for (const ch of prefix) {
+    const k = src.indexOf(ch, si);
+    if (k >= 0) si = k + ch.length;                                // no counterpart (☐, •) → skip it
+  }
+  return { line: lineIdx, col: si };
+}
+
+// How far down inside the field does a given offset sit? Measured on a throwaway copy of the
+// field — same width, font and padding — with the rest of the text in a marker span.
+function taCaretTop(ta, pos) {
+  const cs = getComputedStyle(ta);
+  const mirror = document.createElement('div');
+  ['fontFamily','fontSize','fontWeight','fontStyle','letterSpacing','wordSpacing','lineHeight',
+   'textIndent','textTransform','wordBreak','overflowWrap','boxSizing',
+   'paddingTop','paddingRight','paddingBottom','paddingLeft',
+   'borderTopWidth','borderRightWidth','borderBottomWidth','borderLeftWidth'
+  ].forEach(p => mirror.style[p] = cs[p]);
+  mirror.style.cssText += ';position:absolute;left:-9999px;top:0;visibility:hidden;white-space:pre-wrap;border-style:solid';
+  mirror.style.width = ta.offsetWidth + 'px';
+  mirror.textContent = ta.value.slice(0, pos);
+  const mark = document.createElement('span');
+  mark.textContent = ta.value.slice(pos) || '.';
+  mirror.appendChild(mark);
+  document.body.appendChild(mirror);
+  const top = mark.offsetTop;
+  mirror.remove();
+  return top;
+}
+
+function updateChkCounts() {
+  noteHistRecord();                          // every edit of the text passes here → one place to record it
+  const lines = ieNoteLines(), idxs = ieChkIdxs(lines);
+  const done = idxs.filter(i => parseChkLine(lines[i]).done).length;
+  const badge = el('mdEdTabCount'); if (badge) badge.textContent = idxs.length ? done + '/' + idxs.length : '';
+  const cnt = el('mdEdChkCount');   if (cnt)   cnt.textContent   = idxs.length ? done + '/' + idxs.length + ' done' : '';
+  const hide = el('mdEdChkHideBtn');
+  if (hide) {
+    hide.classList.toggle('on', chkHideDone);
+    hide.textContent = chkHideDone ? 'show' : 'hide';   // how many are hidden is right next to it, in the count
+    hide.disabled = !done && !chkHideDone;             // nothing ticked off → nothing to hide
+    hide.title = chkHideDone ? 'show the ' + done + ' ticked-off item(s) again' : 'hide the items that are already ticked off';
+  }
+}
+// Rebuilding the rows removes whatever is focused inside them, and that fires blur → an open
+// inline edit would re-enter this function in the middle of the innerHTML write (DOM exception,
+// lost change). So: never nest — a nested call only marks the render dirty and the outer one repeats.
+let _chkRendering = false, _chkDirty = false;
+function renderChkList() {
+  updateChkCounts();
+  const box = el('mdEdChkList');
+  if (!box || !el('mdEdPaneList')?.classList.contains('active')) return;   // hidden pane → the counters are enough
+  if (_chkRendering) { _chkDirty = true; return; }
+  _chkRendering = true;
+  try { do { _chkDirty = false; buildChkRows(box); } while (_chkDirty); }
+  finally { _chkRendering = false; }
+}
+// the "+" in the bar is easy to miss → a second, big one closes the list (the bar one stays for long lists)
+const CHK_ADD_ROW = '<button class="chk-add" onclick="addChkItem()" title="add a checklist item (Ctrl+L)">+ add item<span class="chk-add-kbd">Ctrl+L</span></button>';
+function buildChkRows(box) {
+  const lines = ieNoteLines(), idxs = ieChkIdxs(lines);
+  if (!idxs.length) {
+    box.innerHTML = '<div class="chk-empty">No checklist items yet — add one here, or write “[] milk” on the Text tab.</div>' + CHK_ADD_ROW;
+    return;
+  }
+  const vis = chkVisibleIdxs(lines);
+  const depth = noteDepths(lines);             // a nested item is shown indented, like on the Text tab
+  const fold = noteFoldInfo(lines);            // collapsed headings — the same ones as on the Text tab
+  box.innerHTML = lines.map((ln, i) => {
+    if (fold.hidden[i]) return '';
+    const it = parseChkLine(ln);
+    if (!it) {
+      const h = fold.byLine.get(i);
+      if (h) return chkHeadHtml(h, ln);
+      return ln.trim() ? `<div class="chk-plain md">${mdRender(ln.trim())}</div>` : '';   // prose — editable on the Text tab
+    }
+    if (chkHideDone && it.done) return '';
+    return `<div class="chk-row${depth[i] ? ' lv' + Math.min(depth[i], 3) : ''}" draggable="true" data-idx="${i}">
+      <span class="chk-grip" title="drag to reorder — the items under it go along">⠿</span>
+      <input type="checkbox" class="chk-box" ${it.done ? 'checked' : ''} onchange="toggleChkItem(${i})">
+      <span class="chk-text md${it.done ? ' done' : ''}${it.text.trim() ? '' : ' blank'}" onclick="mdLinkTapped(event)||startChkEdit(${i},this)"
+        title="edit the text">${it.text.trim() ? mdInline(it.text) : 'empty'}</span>
+      <div class="chk-move">
+        <button onclick="moveChkItem(${i},-1)" ${chkSibling(lines, i, -1, fold.hidden) < 0 ? 'disabled' : ''} title="move up, with the items under it">▲</button>
+        <button onclick="moveChkItem(${i},1)" ${chkSibling(lines, i, 1, fold.hidden) < 0 ? 'disabled' : ''} title="move down, with the items under it">▼</button>
+      </div>
+      <button class="chk-del" onclick="deleteChkItem(${i})" title="delete the item">
+        <svg viewBox="0 0 8 8"><line x1="1" y1="1" x2="7" y2="7"/><line x1="7" y1="1" x2="1" y2="7"/></svg>
+      </button>
+    </div>`;
+  }).join('') + (vis.length ? '' : '<div class="chk-empty">Every item is ticked off — “show” brings them back.</div>')
+    + CHK_ADD_ROW;
+  box.querySelectorAll('input[data-indet]').forEach(c => { c.indeterminate = true; });   // only some ticked off under it
+  initChkDnd();
+}
+
+function toggleChkItem(lineIdx) {
+  const lines = ieNoteLines(), it = parseChkLine(lines[lineIdx]);
+  if (!it) return;
+  lines[lineIdx] = chkLine(it.indent, !it.done, it.text);
+  ieSetNoteLines(lines);
+}
+// all / none at once — only the lines that actually change are rewritten; Ctrl+Z takes it back
+function setAllChkItems(done) {
+  const before = el('mdEdNote').value, lines = noteLinesOf(before);
+  lines.forEach((ln, i) => {
+    const it = parseChkLine(ln);
+    if (it && it.done !== done) lines[i] = chkLine(it.indent, done, it.text);
+  });
+  noteApplyEdit(before, lines.join('\n'), 0);
+}
+// how deep every line sits under the lines above it (by indentation) — the Checklist tab's indent
+function noteDepths(lines) {
+  const out = [], stack = [];
+  lines.forEach((ln, i) => {
+    if (!ln.trim()) { out[i] = 0; return; }
+    const ind = noteIndent(ln);
+    while (stack.length && stack[stack.length - 1] >= ind) stack.pop();
+    out[i] = stack.length;
+    stack.push(ind);
+  });
+  return out;
+}
+// ▲▼ swap the item with its neighbouring sibling — the next item at the same depth under the same
+// parent — each with the items under it, so a move never tears a sub-list apart. Headings and prose
+// between them stay where they are, and so do ticked-off siblings while "hide" is on and those under a
+// collapsed heading (a move is always a visible one). -1 = no sibling that way (the button is greyed out).
+function chkSibling(lines, i, dir, hidden) {
+  const base = noteIndent(lines[i]);
+  for (let k = dir < 0 ? i - 1 : noteGroupEnd(lines, i, i) + 1; k >= 0 && k < lines.length; k += dir) {
+    const ln = lines[k];
+    if (!ln.trim()) continue;
+    const ind = noteIndent(ln);
+    if (ind < base) return -1;                 // the parent / the end of its list: no sibling beyond it
+    if (ind > base) continue;                  // under another sibling
+    const it = parseChkLine(ln);
+    if (it && !(chkHideDone && it.done) && !(hidden && hidden[k])) return k;
+  }
+  return -1;
+}
+function moveChkItem(lineIdx, dir) {
+  const lines = ieNoteLines();
+  if (!parseChkLine(lines[lineIdx])) return;
+  const k = chkSibling(lines, lineIdx, dir, noteFoldInfo(lines).hidden);
+  if (k < 0) return;
+  const a = Math.min(k, lineIdx), b = Math.max(k, lineIdx);
+  const aEnd = noteGroupEnd(lines, a, a), bEnd = noteGroupEnd(lines, b, b);
+  const out = [...lines.slice(0, a), ...lines.slice(b, bEnd + 1), ...lines.slice(aEnd + 1, b),
+               ...lines.slice(a, aEnd + 1), ...lines.slice(bEnd + 1)];
+  noteApplyEdit(lines.join('\n'), out.join('\n'), lineIdx);
+}
+// drag: a true line move (the item can cross a heading) together with the items under it,
+// raw = insertion line from initDnd
+function moveChkLineTo(fromLine, rawLine) {
+  const lines = ieNoteLines();
+  if (fromLine < 0 || fromLine >= lines.length) return;
+  noteMoveRun(fromLine, noteGroupEnd(lines, fromLine, fromLine), rawLine);
+}
+// rows that go along with a dragged one: dimmed, and not a drop target either
+function dndAlong(rows, on) {
+  rows.forEach(r => { r.classList.toggle('dragging', on); r.style.pointerEvents = on ? 'none' : ''; });
+}
+function initChkDnd() {
+  const box = el('mdEdChkList');
+  if (!box || box._chkDnd) return;    // the container survives every re-render → attach once
+  box._chkDnd = true;
+  let along = [];
+  initDnd(box, (src, _final, raw) => moveChkLineTo(src, raw), {
+    nearest: true,
+    onBegin(row) {
+      const i = +row.dataset.idx, last = noteGroupEnd(ieNoteLines(), i, i);
+      along = [...box.querySelectorAll('.chk-row')].filter(r => +r.dataset.idx > i && +r.dataset.idx <= last);
+      dndAlong(along, true);
+    },
+    onEnd() { dndAlong(along, false); along = []; },
+  });
+}
+function deleteChkItem(lineIdx) {
+  const lines = ieNoteLines();
+  if (!parseChkLine(lines[lineIdx])) return;
+  lines.splice(lineIdx, 1);
+  ieSetNoteLines(lines);
+}
+// Ctrl+L on the Checklist tab = new item (on the Text tab the same key turns a line into an item)
+function isChkAddKey(e) {
+  return (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'l';
+}
+function chkAddShortcut(e) {
+  if (!isChkAddKey(e) || !el('mdEdPaneList')?.classList.contains('active')) return false;
+  const open = document.querySelectorAll('.modal-bg.open');
+  if (!open.length || open[open.length - 1].id !== 'mdEdModal') return false;   // a dialog on top has the keys
+  const a = document.activeElement;
+  if (a && a.classList.contains('chk-edit')) return false;       // the inline edit handles it itself
+  e.preventDefault();
+  const row = a && a.closest && a.closest('#mdEdChkList .chk-row');  // focus on a row's checkbox → add right under it
+  addChkItem(row ? +row.dataset.idx : undefined);
+  return true;
+}
+// Ctrl+Enter (⌘+Enter) ticks off the checklist item the caret is on, and unticks a ticked one — in the open
+// line and the ⟨⟩ source field (Text tab), in an item being edited and on a focused row (Checklist tab).
+function isChkToggleKey(e) {
+  return (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key === 'Enter';
+}
+const CHK_TOGGLE_NONE = 'not a checklist line — Ctrl+L makes it one';
+// In a raw field: the item(s) under the caret / selection — several at once: any still open → all
+// ticked off, else all back. Through execCommand, so the field's own Ctrl+Z undoes it. The caret keeps
+// its place in the item's text. false = no checklist line there.
+function taToggleChk(ta) {
+  const v = ta.value, a = ta.selectionStart, b0 = ta.selectionEnd;
+  const b = (b0 > a && v[b0 - 1] === '\n') ? b0 - 1 : b0;       // a selection ending at a line start leaves that line out
+  const from = v.lastIndexOf('\n', a - 1) + 1;
+  let to = v.indexOf('\n', b); if (to < 0) to = v.length;
+  const seg = v.slice(from, to).split('\n'), items = seg.map(parseChkLine);
+  if (!items.some(Boolean)) return false;
+  const done = items.some(it => it && !it.done);
+  const outLines = seg.map((ln, i) => items[i] ? chkLine(items[i].indent, done, items[i].text) : ln);
+  const out = outLines.join('\n');
+  // where the caret goes: as far from the end of its line as before, but never into the "- [x] " mark
+  const k = v.slice(from, a).split('\n').length - 1;
+  const lineEnd = from + seg.slice(0, k + 1).join('\n').length, fromEnd = lineEnd - a;
+  const newStart = from + outLines.slice(0, k).reduce((s, l) => s + l.length + 1, 0);
+  const mark = items[k] ? outLines[k].length - items[k].text.length : 0;
+  const caret = Math.max(newStart + mark, newStart + outLines[k].length - fromEnd);
+  taEdit(ta, from, to, out);
+  if (a === b0) ta.setSelectionRange(caret, caret);
+  else ta.setSelectionRange(from, from + out.length);
+  return true;
+}
+// Checklist tab, focus on a row (its box after a click, ▲▼, ×): that row's item; focus stays on the row
+function chkToggleShortcut(e) {
+  if (!isChkToggleKey(e) || !el('mdEdPaneList')?.classList.contains('active')) return false;
+  const open = document.querySelectorAll('.modal-bg.open');
+  if (!open.length || open[open.length - 1].id !== 'mdEdModal') return false;
+  const a = document.activeElement;
+  if (a && a.classList.contains('chk-edit')) return false;       // the inline edit handles it itself
+  const row = a && a.closest && a.closest('#mdEdChkList .chk-row');
+  if (!row) return false;
+  e.preventDefault();
+  const idx = row.dataset.idx;
+  toggleChkItem(+idx);
+  const box = el('mdEdChkList').querySelector('.chk-row[data-idx="' + idx + '"] .chk-box');
+  if (box) box.focus();
+  return true;
+}
+// new item under `afterLine` (default: under the last item, or at the end of the text)
+function addChkItem(afterLine) {
+  const lines = ieNoteLines();
+  const idxs = ieChkIdxs(lines);
+  let at = (afterLine != null && parseChkLine(lines[afterLine])) ? afterLine
+         : (idxs.length ? idxs[idxs.length - 1] : -1);
+  let indent = '';
+  if (at >= 0) indent = parseChkLine(lines[at]).indent;
+  else { while (lines.length && !lines[lines.length - 1].trim()) lines.pop(); at = lines.length - 1; }
+  lines.splice(at + 1, 0, chkLine(indent, false, ''));
+  ieSetNoteLines(lines);
+  const span = el('mdEdChkList')?.querySelector('.chk-row[data-idx="' + (at + 1) + '"] .chk-text');
+  if (span) startChkEdit(at + 1, span);
+}
+// inline edit of one item's text (Enter = confirm + next item, Esc = cancel, empty = delete)
+// caret: where to put it (default: the whole text selected, ready to be retyped)
+function startChkEdit(lineIdx, span, caret) {
+  const it = parseChkLine(ieNoteLines()[lineIdx]);
+  if (!it) return;
+  // a textarea, not an input: a long item wraps and the field grows with it, so the whole text stays
+  // in view while editing (a one-line field hid everything but the end of the line)
+  const inp = document.createElement('textarea');
+  inp.className = 'chk-edit';
+  inp.rows = 1;
+  inp.dataset.nocap = '';                   // grows to its text; .modal-scroll does the scrolling
+  inp.value = it.text;
+  span.replaceWith(inp);
+  autoGrowTextarea(inp);
+  inp.focus();
+  if (caret == null) inp.select(); else inp.setSelectionRange(caret, caret);
+  inp.addEventListener('input', () => autoGrowTextarea(inp));
+  let closed = false, addNext = false;
+  const finish = commit => {
+    if (closed) return; closed = true;
+    const lines = ieNoteLines(), cur = parseChkLine(lines[lineIdx]);
+    if (!commit || !cur) { renderChkList(); return; }
+    const v = inp.value.replace(/\s*\n\s*/g, ' ').trim();   // an item is ONE note line — a pasted break would split it
+    if (!v) { lines.splice(lineIdx, 1); ieSetNoteLines(lines); return; }   // emptied → the item goes away
+    lines[lineIdx] = chkLine(cur.indent, cur.done, v);
+    // swap the input back for a plain span instead of rebuilding the list: blur usually comes from
+    // a click on another row, and that row must survive to receive the click
+    const ta = el('mdEdNote');
+    ta.value = lines.join('\n');
+    autoGrowTextarea(ta);
+    const fresh = document.createElement('span');
+    fresh.className = 'chk-text md' + (cur.done ? ' done' : '');
+    fresh.title = 'edit the text';
+    fresh.innerHTML = mdInline(v);            // same rendering as buildChkRows — v is escaped in there
+    fresh.onclick = () => startChkEdit(lineIdx, fresh);
+    inp.replaceWith(fresh);
+    updateChkCounts();
+    if (addNext) addChkItem(lineIdx);
+  };
+  inp.addEventListener('blur', () => finish(true));
+  inp.addEventListener('keydown', e => {
+    // Ctrl+Enter: the item ticked off ⇄ back, the editing goes on (the text is written on finish, with this state)
+    if (isChkToggleKey(e)) {
+      e.preventDefault();
+      const lines = ieNoteLines(), cur = parseChkLine(lines[lineIdx]);
+      if (!cur) return;
+      lines[lineIdx] = chkLine(cur.indent, !cur.done, cur.text);
+      const ta = el('mdEdNote');
+      ta.value = lines.join('\n');
+      autoGrowTextarea(ta);
+      const cb = inp.closest('.chk-row')?.querySelector('.chk-box');
+      if (cb) cb.checked = !cur.done;
+      updateChkCounts();
+      return;
+    }
+    // Tab / Shift+Tab: the item (with the ones under it) one level deeper / back, and the typing goes on.
+    // The text so far rides along as it is — even empty, so "+ add item → Tab → type" makes a sub-item.
+    if (e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      e.preventDefault();
+      const lines = ieNoteLines(), cur = parseChkLine(lines[lineIdx]);
+      if (!cur) return;
+      const at = inp.selectionStart, text = inp.value.replace(/\s*\n\s*/g, ' ');
+      lines[lineIdx] = chkLine(cur.indent, cur.done, text);
+      const r = noteIndentRun(lines, lineIdx, lineIdx, e.shiftKey ? -1 : 1);
+      if (!r) { if (!e.shiftKey) showStatusMsg(NEST_NONE, 2400); return; }
+      closed = true;                          // no commit on the blur of the redraw — a new edit takes over
+      const ta = el('mdEdNote');
+      ta.value = r.lines.join('\n');
+      autoGrowTextarea(ta);
+      renderChkList();
+      const fresh = el('mdEdChkList').querySelector('.chk-row[data-idx="' + lineIdx + '"] .chk-text');
+      if (fresh) startChkEdit(lineIdx, fresh, at);
+      return;
+    }
+    if (e.key === 'Enter' || isChkAddKey(e)) { e.preventDefault(); addNext = true; finish(true); }
+    else if (e.key === 'Escape') { e.stopPropagation(); finish(false); }   // don't let the modal close
+  });
+}
+
+// Text tab: Ctrl/⌘+B and Ctrl/⌘+I wrap the selection in the mark — pressing the same
+// keys on an already wrapped selection takes it back off. Without a selection the marks
+// go in and the caret lands between them.
+function mdWrapSelection(ta, mark) {
+  if (!ta) return;                                             // live mode with no line open
+  const val = ta.value, a = ta.selectionStart, b = ta.selectionEnd, n = mark.length;
+  const inside = val.slice(a, b);
+  if (inside.length > 2 * n && inside.startsWith(mark) && inside.endsWith(mark)) {
+    ta.setRangeText(inside.slice(n, -n), a, b, 'select');       // marks sit inside the selection
+  } else if (val.slice(a - n, a) === mark && val.slice(b, b + n) === mark) {
+    ta.setRangeText(inside, a - n, b + n, 'select');            // …or just outside it
+  } else {
+    ta.setRangeText(mark + inside + mark, a, b, 'select');
+    if (!inside) ta.selectionStart = ta.selectionEnd = a + n;   // empty → type between the marks
+  }
+  noteFieldChanged(ta);
+  ta.focus();                                                  // clicking the B / I button blurred it
+}
+
+// H1 / H2: the line the caret is on becomes "# text" / "## text"; the same button again takes it
+// back off, and another level replaces it. A list marker on the line gives way — a heading is not
+// a checklist item.
+function mdHeadingLine(f, level) {
+  if (!f) return;
+  const val = f.value;
+  const from = val.lastIndexOf('\n', f.selectionStart - 1) + 1;
+  let to = val.indexOf('\n', f.selectionStart);
+  if (to < 0) to = val.length;
+  const m = /^(\s*)(#{1,3})?\s*(.*)$/.exec(val.slice(from, to));
+  const indent = m[1], cur = m[2] ? m[2].length : 0;
+  let body = m[3];
+  const chk = parseChkLine(body);
+  if (chk) body = chk.text;                                    // "- [ ] x" → "x"
+  else { const b = BULLET_RE.exec(body); if (b) body = b[2]; }  // "- x" → "x"
+  f.setRangeText(cur === level ? indent + body : indent + '#'.repeat(level) + ' ' + body, from, to, 'end');
+  noteFieldChanged(f);
+  f.focus();
+}
+// Ctrl+H steps the current line through the levels: plain → # → ## → plain. One key instead of
+// Ctrl+1/2, which the browser takes for its tabs and which needs Shift on a Czech layout anyway.
+function mdCycleHeading(f) {
+  if (!f) return;
+  const val = f.value;
+  const from = val.lastIndexOf('\n', f.selectionStart - 1) + 1;
+  let to = val.indexOf('\n', f.selectionStart);
+  if (to < 0) to = val.length;
+  const m = /^\s*(#{1,3})?\s/.exec(val.slice(from, to) + ' ');
+  const cur = m && m[1] ? m[1].length : 0;
+  mdHeadingLine(f, cur === 0 ? 1 : (cur === 1 ? 2 : cur));   // at ## (or deeper) the level comes off
+}
+
+// Ctrl+B / Ctrl+I / Ctrl+L / Ctrl+H act on whichever field is being typed in — the one open line
+// in live mode, the whole note in source mode. Shift is excluded on purpose: Ctrl+Shift+B / +I
+// belong to the browser (bookmarks bar, dev tools) and must not format the text on their way out.
+function mdShortcut(e, f) {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.length !== 1) return false;
+  const k = e.key.toLowerCase();
+  if (k === 'b' || k === 'i') { e.preventDefault(); mdWrapSelection(f, k === 'b' ? '**' : '_'); return true; }
+  if (k === 'l')              { e.preventDefault(); toggleChkOnSelection(f); return true; }
+  if (k === 'h')              { e.preventDefault(); mdCycleHeading(f); return true; }
+  return false;
+}
+
+// Source mode: Enter on a list line continues the list (an empty item ends it); Shift+Backspace
+// deletes the whole line, as in the formatted view
+function noteKeydown(e, ta) {
+  if (mdShortcut(e, ta)) return;
+  if (isUndoKey(e) || isRedoKey(e)) { e.preventDefault(); noteHistGo(isUndoKey(e) ? -1 : 1); return; }
+  if (e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey) {   // nest the line(s) deeper / back
+    e.preventDefault();
+    if (taIndentLines(ta, e.shiftKey ? -1 : 1)) noteFieldChanged(ta);
+    return;
+  }
+  if (isChkToggleKey(e)) {
+    e.preventDefault();
+    if (taToggleChk(ta)) noteFieldChanged(ta); else showStatusMsg(CHK_TOGGLE_NONE, 2200);
+    return;
+  }
+  if (e.key === 'Backspace' && e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    e.preventDefault();
+    if (taDeleteLines(ta)) noteFieldChanged(ta);
+    return;
+  }
+  if (e.key !== 'Enter' || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
+  const pos = ta.selectionStart;
+  if (pos !== ta.selectionEnd) return;                       // a selection → plain Enter
+  const val = ta.value;
+  const from = val.lastIndexOf('\n', pos - 1) + 1;
+  let to = val.indexOf('\n', pos); if (to < 0) to = val.length;
+  const lc = listCont(val.slice(from, pos));                 // the marker before the caret (at the line's start → plain Enter)
+  if (!lc) return;
+  e.preventDefault();
+  if (lc.empty && !val.slice(pos, to).trim()) ta.setRangeText('', from, to, 'end');   // empty item → drop the marker, end the list
+  else ta.setRangeText('\n' + lc.next, pos, pos, 'end');
+  noteFieldChanged(ta);
+}
+// Text tab button: current line (or every selected line) plain text ⇄ checklist item.
+// In live mode that field is the one open line, in source mode the whole note.
+function toggleChkOnSelection(ta = noteField()) {
+  if (!ta) return;
+  const val = ta.value;
+  const from = val.lastIndexOf('\n', ta.selectionStart - 1) + 1;
+  let to = val.indexOf('\n', Math.max(ta.selectionStart, ta.selectionEnd));
+  if (to < 0) to = val.length;
+  const seg = val.slice(from, to).split('\n');
+  if (seg.length === 1 && !seg[0].trim()) {                         // empty line → start an item right there
+    ta.setRangeText(chkLine(seg[0], false, ''), from, to, 'end');
+    noteFieldChanged(ta); ta.focus(); return;
+  }
+  const toItems = seg.some(ln => ln.trim() && !parseChkLine(ln));   // any plain line → make items, else strip
+  ta.setRangeText(seg.map(ln => {
+    const it = parseChkLine(ln);
+    if (toItems) {
+      if (it || !ln.trim()) return ln;
+      const m = BULLET_RE.exec(ln);                                 // an existing bullet becomes the marker
+      return chkLine(m[1], false, m[2]);
+    }
+    return it ? it.indent + it.text : ln;
+  }).join('\n'), from, to, 'end');
+  noteFieldChanged(ta);
+  ta.focus();
+}
+// • button: current line (or every selected line) plain text ⇄ bullet "- text"; a checklist item or a heading
+// becomes a bullet. Like ☑, it acts on the open line (live mode) or the whole note (source mode).
+const NOTE_BUL_RE = /^(\s*)[-*•](?:\s+|$)/;
+function toggleBulletOnSelection(ta = noteField()) {
+  if (!ta) return;
+  const val = ta.value;
+  const from = val.lastIndexOf('\n', ta.selectionStart - 1) + 1;
+  let to = val.indexOf('\n', Math.max(ta.selectionStart, ta.selectionEnd));
+  if (to < 0) to = val.length;
+  const seg = val.slice(from, to).split('\n');
+  if (seg.length === 1 && !seg[0].trim()) {                         // empty line → start a bullet right there
+    ta.setRangeText(seg[0] + '- ', from, to, 'end');
+    noteFieldChanged(ta); ta.focus(); return;
+  }
+  const isB = ln => !parseChkLine(ln) && NOTE_BUL_RE.test(ln);
+  const toB = seg.some(ln => ln.trim() && !isB(ln));                // any line not a bullet → make bullets, else strip
+  ta.setRangeText(seg.map(ln => {
+    if (!ln.trim()) return ln;
+    if (!toB) return ln.replace(NOTE_BUL_RE, '$1');
+    if (isB(ln)) return ln;
+    const c = parseChkLine(ln); if (c) return c.indent + '- ' + c.text;
+    const h = MD_HEAD_RE.exec(ln); if (h) return h[1] + '- ' + h[3];
+    const m = BULLET_RE.exec(ln); return m[1] + '- ' + m[2];
+  }).join('\n'), from, to, 'end');
+  noteFieldChanged(ta);
+  ta.focus();
+}
+// Enter on a list line: what the next line starts with — a checklist item (unticked), the same bullet, the
+// next number ("1." → "2.") — and whether this one is still empty (then Enter ends the list). null = no list.
+function listCont(ln) {
+  const c = parseChkLine(ln);
+  if (c) return { next: c.indent + '- [ ] ', empty: !c.text.trim() };
+  const b = /^(\s*)([-*•])\s+(.*)$/.exec(ln);
+  if (b) return { next: b[1] + b[2] + ' ', empty: !b[3].trim() };
+  const n = /^(\s*)(\d{1,3})([.)])\s+(.*)$/.exec(ln);
+  if (n) return { next: n[1] + (+n[2] + 1) + n[3] + ' ', empty: !n[4].trim() };
+  return null;
+}
+
+// ── DRAG AND DROP (Pointer Events — mouse and touch/pen) ─────────────────────────
+// Native HTML5 drag does not work on touch → everything is done via pointer events:
+//   • mouse: drag after exceeding a movement threshold
+//   • touch/pen: drag after a short hold (long-press), to keep scrolling possible
+let _dndActive = false;   // true during a drag → globally blocks page scroll
+document.addEventListener('touchmove', e => { if (_dndActive && e.cancelable) e.preventDefault(); }, { passive: false });
+
+function _dndClearIndicators(container) {
+  container.querySelectorAll('.drag-over-top, .drag-over-bottom').forEach(r =>
+    r.classList.remove('drag-over-top', 'drag-over-bottom'));
+}
+
+// AUTO-SCROLL while dragging. A drag blocks page scrolling (touchmove is preventDefault-ed), so
+// without this the only reachable drop targets are the ones already on screen — on a phone that is
+// two or three rows, so a target further down could never be reached.
+// Holding the pointer near the top/bottom edge of the scrolling area scrolls it under the finger.
+// onStep runs after every scrolled frame: on touch no pointermove arrives while the finger is held
+// still, so the drop target has to be recomputed from the last known position — otherwise the list
+// scrolls under the finger while the indicator (and the drop) stays on whatever was there before.
+const DND_EDGE = 52;    // px from the edge where scrolling kicks in
+const DND_SPEED = 16;   // px per frame
+function dndScroller(container, onStep) {
+  let raf = null, dir = 0;
+  const scroller = () => scrollParentOf(container);   // container itself, a wrapper, or the page
+  const step = () => {
+    const s = scroller();
+    if (!s || !dir) { raf = null; return; }
+    const before = s.scrollTop;
+    s.scrollTop += dir * DND_SPEED;
+    if (s.scrollTop !== before && onStep) onStep();   // list moved → the target under the pointer changed
+    raf = requestAnimationFrame(step);
+  };
+  return {
+    update(y) {
+      const s = scroller();
+      if (!s) { dir = 0; return; }
+      const r = (s === document.scrollingElement || s === document.documentElement)
+        ? { top: 0, bottom: window.innerHeight } : s.getBoundingClientRect();
+      dir = y < r.top + DND_EDGE ? -1 : (y > r.bottom - DND_EDGE ? 1 : 0);
+      if (dir && !raf) raf = requestAnimationFrame(step);
+    },
+    stop() { dir = 0; if (raf) cancelAnimationFrame(raf); raf = null; },
+  };
+}
+
+// opts.grip = selector of a dedicated drag handle. Without it the whole row is draggable (a tap on a
+// control never starts a drag) and touch needs a long-press; with a grip the drag can only start there,
+// so on touch it begins immediately — the row itself stays scrollable and its fields stay editable.
+// opts.nearest = off every row but within the list's width → the row nearest in height is the target.
+// opts.onBegin(srcRow) / opts.onEnd() = around an actual drag (e.g. to dim rows that go along).
+// onDrop(src, final, raw, { src, dst, before }) — the last argument has the rows themselves.
+function initDnd(container, onDrop, opts = {}) {
+  const gripSel = opts.grip || null;
+  container.addEventListener('dragstart', e => e.preventDefault());   // suppress native drag
+
+  let srcRow = null, srcIdx = null, pointerId = null, dragging = false;
+  let startX = 0, startY = 0, holdTimer = null, lastX = 0, lastY = 0;
+  const autoScroll = dndScroller(container, () => { if (dragging) markTarget(); });
+  const MOUSE_THRESHOLD = 6;    // px of mouse movement → drag
+  const SCROLL_THRESHOLD = 12;  // px of movement before long-press (touch) → scroll, cancel
+  const TOUCH_HOLD = 180;       // ms hold (touch/pen) → drag
+
+  const nearestRow = (x, y) => {
+    const cr = container.getBoundingClientRect();
+    if (x < cr.left || x > cr.right) return null;
+    let best = null, bd = Infinity;
+    container.querySelectorAll('[draggable="true"]').forEach(r => {
+      if (r === srcRow || r.style.pointerEvents === 'none') return;   // the dragged row and what goes along
+      const b = r.getBoundingClientRect();
+      const d = y < b.top ? b.top - y : (y > b.bottom ? y - b.bottom : 0);
+      if (d < bd) { bd = d; best = r; }
+    });
+    return best;
+  };
+  const rowAt = (x, y) => {
+    const t = document.elementFromPoint(x, y);
+    const r = t && t.closest('[draggable="true"]');
+    if (r && container.contains(r)) return r;
+    return opts.nearest ? nearestRow(x, y) : null;
+  };
+  const beginDrag = () => {
+    if (dragging || !srcRow) return;
+    dragging = true; _dndActive = true;
+    srcRow.classList.add('dragging');
+    srcRow.style.pointerEvents = 'none';            // so elementFromPoint sees the row under the finger
+    document.body.style.userSelect = 'none';
+    if (opts.onBegin) opts.onBegin(srcRow);
+  };
+  // indicator for the row under the last known pointer position (also called while auto-scrolling)
+  const markTarget = () => {
+    _dndClearIndicators(container);
+    const row = rowAt(lastX, lastY);
+    if (!row) return;
+    const rect = row.getBoundingClientRect();
+    row.classList.add(lastY < rect.top + rect.height / 2 ? 'drag-over-top' : 'drag-over-bottom');
+  };
+  const end = () => {
+    clearTimeout(holdTimer); holdTimer = null;
+    autoScroll.stop();
+    _dndClearIndicators(container);
+    if (srcRow) { srcRow.classList.remove('dragging'); srcRow.style.pointerEvents = ''; }
+    if (dragging && opts.onEnd) opts.onEnd();
+    document.body.style.userSelect = '';
+    document.removeEventListener('pointermove', onMove, true);
+    document.removeEventListener('pointerup', onUp, true);
+    document.removeEventListener('pointercancel', onUp, true);
+    srcRow = null; srcIdx = null; pointerId = null; dragging = false; _dndActive = false;
+  };
+  const onMove = e => {
+    if (e.pointerId !== pointerId) return;
+    const dx = e.clientX - startX, dy = e.clientY - startY;
+    if (!dragging) {
+      if (e.pointerType === 'mouse') {
+        if (Math.abs(dx) + Math.abs(dy) > MOUSE_THRESHOLD) beginDrag(); else return;
+      } else {
+        if (Math.abs(dx) + Math.abs(dy) > SCROLL_THRESHOLD) end();   // movement before long-press = scroll
+        return;
+      }
+    }
+    if (!dragging) return;
+    if (e.cancelable) e.preventDefault();
+    lastX = e.clientX; lastY = e.clientY;
+    autoScroll.update(lastY);
+    markTarget();
+  };
+  const onUp = e => {
+    if (e.pointerId !== pointerId) return;
+    if (dragging) {
+      let dstRow = null, insertBefore = true;
+      container.querySelectorAll('.drag-over-top, .drag-over-bottom').forEach(r => {
+        insertBefore = r.classList.contains('drag-over-top'); dstRow = r;
+      });
+      const s = srcIdx, sRow = srcRow;
+      if (dstRow && s !== null) {
+        const dstIdx = parseInt(dstRow.dataset.idx);
+        const rawIdx = insertBefore ? dstIdx : dstIdx + 1;
+        let finalIdx = rawIdx; if (s < finalIdx) finalIdx--;
+        end();
+        if (finalIdx !== s) onDrop(s, finalIdx, rawIdx, { src: sRow, dst: dstRow, before: insertBefore });
+        return;
+      }
+    }
+    end();
+  };
+
+  container.addEventListener('pointerdown', e => {
+    if (e.button > 0) return;                          // primary button / touch only
+    let row;
+    if (gripSel) {
+      const grip = e.target.closest(gripSel);
+      row = grip && grip.closest('[draggable="true"]');
+    } else {
+      row = e.target.closest('[draggable="true"]');
+      // a tap on a control must not start a drag (buttons, checkbox, selects, editing…)
+      if (row && e.target.closest('button, input, textarea, select, a, [contenteditable="true"]')) return;
+    }
+    if (!row || !container.contains(row)) return;
+    srcRow = row; srcIdx = parseInt(row.dataset.idx);
+    startX = e.clientX; startY = e.clientY; pointerId = e.pointerId; dragging = false;
+    document.addEventListener('pointermove', onMove, true);
+    document.addEventListener('pointerup', onUp, true);
+    document.addEventListener('pointercancel', onUp, true);
+    if (e.pointerType !== 'mouse') { if (gripSel) beginDrag(); else holdTimer = setTimeout(beginDrag, TOUCH_HOLD); }
+  });
+}
+
+// ── TEXT EDITOR (dialog) ────────────────────────────────────────────────────────────────────
+// openMdEditor(spec) — one dialog for any text of the app. A text in a panel is shown rendered (mdViewHtml)
+// and a tap on it opens this, with the tapped line open (mdLineAt). Nothing is stored until "save";
+// "cancel" / Esc with changes asks first; a tap beside the dialog does nothing (no text is lost by a stray tap).
+//   spec.title — shown when there is no name field; spec.kind — a small tag at the end of the tab strip,
+//   spec.fields: [{ key, kind: 'name' | 'md', label, tab, hint, value, placeholder }] — one 'name' at most (one
+//                line at the top: Enter saves, or goes on into the text while that is still empty), any number
+//                of 'md' texts: one is the "Text" tab, several are tabs named by `tab` (else `label`); the
+//                Checklist tab shows the checklist of the text picked last,
+//   spec.focus: { key, line } — the field to start in; line = the source line to open (null = none; an empty
+//                text opens its first line),
+//   spec.viewKey — what the view memory of its texts is kept under (formatted / source, hide, folds, tab);
+//                none = nothing remembered,
+//   spec.onSave(values) — { key: text }, a name trimmed to one line, an md text with trailing blanks cut; called
+//                only when something changed,
+//   spec.onDelete() — optional → "delete"; asks itself, returns false when nothing was deleted,
+//   spec.actions: [{ label, title, fn }] — more buttons (the dialog saves first, then fn()),
+//   spec.history() — optional → "⏱ history" (once a gist exists): saves first, then opens openItemHistory.
+// The texts share the one engine above: the text shown is in #mdEdNote, the others wait in _mdEd.states with
+// their own undo history, restore strip, folds and mode.
+function openMdEditor(spec) {
+  if (_mdEd) mdEdClose();
+  spec = spec || {};
+  const fields = spec.fields || [];
+  const name = fields.find(f => f.kind === 'name') || null;
+  const mds = fields.filter(f => f.kind !== 'name');
+  const s = _mdEd = { spec, name, mds, states: {}, active: null, pane: 'text', base: null };
+  mds.forEach(f => {
+    const v = f.value == null ? '' : String(f.value), mem = textViewGet(f.key);
+    s.states[f.key] = { value: v, hist: { stack: [v], idx: 0, at: 0, group: null }, undo: [],
+      fold: new Set(Array.isArray(mem.fold) ? mem.fold : []), src: !!mem.src, hide: !!mem.hide };
+  });
+  el('mdEdTitle').textContent = name ? '' : (spec.title || '');
+  el('mdEdNameField').style.display = name ? '' : 'none';
+  const nm = el('mdEdName');
+  nm.value = name && name.value != null ? String(name.value) : '';       // .value: never through HTML
+  nm.placeholder = name ? (name.placeholder || name.label || 'Name') : '';
+  el('mdEdTextField').style.display = mds.length ? '' : 'none';
+  el('mdEdKind').textContent = spec.kind || '';
+  el('mdEdFieldTabs').innerHTML = mds.map(f => '<button class="notes-tab" data-key="' + esc(f.key) + '" onclick="mdEdTab(' + jsArg(String(f.key)) + ')">'
+    + esc(mds.length > 1 ? (f.tab || f.label || 'Text') : 'Text') + '</button>').join('');
+  s.base = mdEdValues();
+  el('mdEdDelBtn').style.display = spec.onDelete ? '' : 'none';
+  const ex = [];
+  if (spec.history && typeof window.revHistoryReady === 'function' && window.revHistoryReady())
+    ex.push('<button class="btn-io" onclick="mdEdHistory()" title="earlier versions of this text, found in the gist\'s history — look at one, put it back">⏱ history</button>');
+  (spec.actions || []).forEach((a, i) => ex.push('<button class="btn-io" onclick="mdEdAction(' + i + ')" title="' + esc(a.title || '') + '">' + esc(a.label) + '</button>'));
+  el('mdEdExtra').innerHTML = ex.join('');
+  el('mdEdModal').classList.add('open');       // visible first: the fields below measure themselves
+  el('mdEdScroll').scrollTop = 0;
+  autoGrowTextarea(nm);
+  const fo = spec.focus || {};
+  const onName = !!name && fo.key != null && String(fo.key) === String(name.key);
+  const key = fo.key != null && s.states[fo.key] ? fo.key : (mds[0] ? mds[0].key : null);
+  if (key != null) {
+    mdEdUse(key);
+    const line = fo.line != null && String(fo.key) === String(key) ? fo.line : null;
+    // a tapped line opens on the Text tab; otherwise the text opens the way it was left
+    mdEdPane(!onName && line == null && textViewGet(key).tab === 'list' ? 'list' : 'text', false);
+    if (!onName && s.pane === 'text' && (line != null || !el('mdEdNote').value.trim())) mdEdGoLine(line);
+  }
+  if (onName || (name && key == null)) {
+    try { nm.focus({ preventScroll: true }); } catch (_) { nm.focus(); }
+    nm.setSelectionRange(nm.value.length, nm.value.length);
+  }
+}
+// field `key` into the engine: its text, history, restore strip, folds and mode
+function mdEdUse(key) {
+  const s = _mdEd, st = s && s.states[key];
+  if (!st) return;
+  const f = s.mds.find(x => String(x.key) === String(key)) || {};
+  closeNoteToc(); closeLineEdit(false);
+  s.active = f.key != null ? f.key : key;
+  const ta = el('mdEdNote');
+  ta.value = st.value;
+  ta.placeholder = f.placeholder || NOTE_PH;
+  _hist = st.hist; _noteUndo = st.undo; _noteFold = st.fold; chkHideDone = st.hide; _noteTapLoc = null;
+  el('mdEdHint').textContent = f.hint || '';
+  el('mdEdChkOf').textContent = s.mds.length > 1 ? 'checklist of ' + (f.tab || f.label || 'the text') : '';
+  setNoteMode(st.src);
+  noteHistUi();
+  renderChkList();
+}
+// …and the engine's state back into the field, before another text takes the engine
+function mdEdStash() {
+  const s = _mdEd, st = s && s.states[s.active];
+  if (!st) return;
+  closeNoteToc(); closeLineEdit(false);
+  noteHistRecord();
+  Object.assign(st, { value: el('mdEdNote').value, hist: _hist, undo: _noteUndo, fold: _noteFold, src: _noteEditing, hide: chkHideDone });
+}
+// a text's tab: that text, on the Text pane
+function mdEdTab(key) {
+  const s = _mdEd;
+  if (!s || !s.states[key]) return;
+  if (String(key) !== String(s.active)) { mdEdFlushChk(); mdEdStash(); mdEdUse(key); }
+  mdEdPane('text', true);
+}
+// Text / Checklist pane; remember = picked by the user → the text opens there next time
+function mdEdPane(which, remember) {
+  const s = _mdEd, isList = which === 'list';
+  if (remember) textViewSet({ tab: isList ? 'list' : 'text' });
+  closeNoteToc();                            // it belongs to the bar of the pane being left
+  if (isList) closeLineEdit(false);          // an open line must not linger in a hidden pane
+  if (s) s.pane = isList ? 'list' : 'text';
+  el('mdEdTabList').classList.toggle('active', isList);
+  el('mdEdFieldTabs').querySelectorAll('.notes-tab').forEach(b => b.classList.toggle('active', !isList && !!s && b.dataset.key === String(s.active)));
+  el('mdEdPaneList').classList.toggle('active', isList);
+  el('mdEdPaneText').classList.toggle('active', !isList);
+  renderChkList();
+  // the pane was hidden → re-grow the field (or rebuild the view) now that it shows
+  if (!isList) { if (_noteEditing) autoGrowTextarea(el('mdEdNote')); else renderNoteView(); }
+}
+// the caret onto source line `line` (null = the last line): that line opens (formatted view), or the caret goes
+// to its end (⟨⟩ source)
+function mdEdGoLine(line) {
+  const ta = el('mdEdNote'), lines = ta.value.split('\n');
+  const ln = line == null ? lines.length - 1 : Math.max(0, Math.min(line, lines.length - 1));
+  if (!_noteEditing) { startLineEdit(ln, null); return; }
+  const pos = noteLineStart(lines, ln) + lines[ln].length;
+  try { ta.focus({ preventScroll: true }); } catch (_) { ta.focus(); }
+  ta.setSelectionRange(pos, pos);
+  const sc = el('mdEdScroll');
+  if (sc) sc.scrollTop += ta.getBoundingClientRect().top + taCaretTop(ta, pos) - sc.getBoundingClientRect().top - 60;
+}
+// an item being edited on the Checklist tab is written into the text on its blur → that now
+function mdEdFlushChk() {
+  const a = document.activeElement;
+  if (a && a.classList && a.classList.contains('chk-edit') && el('mdEdModal').contains(a)) a.blur();
+}
+function mdEdValues() {
+  const s = _mdEd, out = {};
+  if (!s) return out;
+  if (s.name) out[s.name.key] = el('mdEdName').value.replace(/\s*\n\s*/g, ' ').trim();
+  s.mds.forEach(f => {
+    const v = String(f.key) === String(s.active) ? el('mdEdNote').value : s.states[f.key].value;
+    out[f.key] = v.trim() ? v.replace(/\s+$/, '') : '';
+  });
+  return out;
+}
+function mdEdDirty() { mdEdFlushChk(); return !!_mdEd && JSON.stringify(mdEdValues()) !== JSON.stringify(_mdEd.base); }
+function mdEdClose() {
+  closeNoteToc();
+  _lineEdit = null;                // the blur of an open line must not redraw a dialog that is going away
+  _mdEd = null;
+  el('mdEdModal').classList.remove('open');
+}
+function mdEdSave() {
+  const s = _mdEd;
+  if (!s) { mdEdClose(); return; }
+  mdEdFlushChk();
+  const vals = mdEdValues(), changed = JSON.stringify(vals) !== JSON.stringify(s.base);
+  mdEdClose();
+  if (changed && s.spec.onSave) s.spec.onSave(vals);
+}
+async function mdEdCancel() {
+  const s = _mdEd;
+  if (!s) { mdEdClose(); return; }
+  if (mdEdDirty() && !await customConfirm('Discard what you changed in this text?', 'discard')) return;
+  if (_mdEd === s) mdEdClose();
+}
+async function mdEdDelete() {
+  const s = _mdEd;
+  if (!s || !s.spec.onDelete) return;
+  const r = await s.spec.onDelete();
+  if (r === false || _mdEd !== s) return;
+  mdEdClose();
+}
+function mdEdAction(i) {
+  const s = _mdEd, a = s && s.spec.actions && s.spec.actions[i];
+  if (!a) return;
+  mdEdSave();
+  a.fn();
+}
+function mdEdHistory() {
+  const s = _mdEd;
+  if (!s || !s.spec.history) return;
+  mdEdSave();                      // what was typed is the current version; closing the history opens the text again
+  s.spec.history();
+}
+// a field's text set as if typed (tests, an app filling a field in): the name, or one of the texts
+function mdEdSet(key, v) {
+  const s = _mdEd;
+  if (!s) return;
+  v = v == null ? '' : String(v);
+  if (s.name && String(key) === String(s.name.key)) { el('mdEdName').value = v; autoGrowTextarea(el('mdEdName')); return; }
+  const st = s.states[key];
+  if (!st) return;
+  if (String(key) === String(s.active)) noteSetText(v); else st.value = v;
+}
+(function initMdEditor() {
+  const nm = el('mdEdName');
+  if (!nm) return;
+  nm.addEventListener('input', () => autoGrowTextarea(nm));
+  nm.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.shiftKey || e.altKey || e.isComposing) return;
+    e.preventDefault();
+    // Enter: a text still empty → on into it (the name is written, then its text); otherwise / Ctrl+Enter → save
+    const s = _mdEd;
+    if (!(e.ctrlKey || e.metaKey) && s && s.active != null && !el('mdEdNote').value.trim()) {
+      if (s.pane !== 'text') mdEdPane('text', false);
+      mdEdGoLine(null);
+    } else mdEdSave();
+  });
+})();
+// Esc: the confirm on top cancels; the contents list closes; an open line / an item being edited closes itself
+// (their own Esc); else the text editor cancels (asks when something changed); help / history / trash close
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  const cm = el('confirmModal');
+  let id = null;
+  if (cm && cm.classList.contains('open')) { if (typeof _confirmResolve === 'function') _confirmResolve(false); id = 'confirmModal'; }
+  else {
+    const open = [...document.querySelectorAll('.modal-bg.open')], top = open[open.length - 1];
+    if (!top) return;
+    if (top.id === 'mdEdModal') {
+      if (_tocEl) closeNoteToc();
+      else {
+        const a = document.activeElement;
+        if ((_lineEdit && a === _lineEdit.box) || (a && a.classList && a.classList.contains('chk-edit'))) return;
+        mdEdCancel();
+      }
+    }
+    else if (top.id === 'mdHelpModal' || top.id === 'itemHistModal' || top.id === 'trashModal') closeModal(top.id);
+    else return;
+    id = top.id;
+  }
+  if (id) { e.preventDefault(); e.stopImmediatePropagation(); }   // an expanded panel underneath stays expanded
+}, true);
+// the editor's keys outside its own fields: Ctrl+S saves; on the Checklist tab Ctrl+L adds an item and Ctrl+Enter
+// ticks off the picked row; Ctrl+Z / Ctrl+Y step the text's history (the open line and the source field do that
+// themselves, an item being edited keeps its own undo)
+document.addEventListener('keydown', e => {
+  if (e.defaultPrevented || e.isComposing) return;
+  const open = document.querySelectorAll('.modal-bg.open'), top = open[open.length - 1];
+  if (!top || top.id !== 'mdEdModal' || !_mdEd) return;
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === 's' || e.key === 'S')) { e.preventDefault(); mdEdSave(); return; }
+  if (chkAddShortcut(e) || chkToggleShortcut(e)) return;
+  const a = document.activeElement;
+  if (a && a.matches && a.matches('input, textarea, select, [contenteditable="true"]')) return;
+  if (isUndoKey(e) || isRedoKey(e)) { e.preventDefault(); noteHistGo(isUndoKey(e) ? -1 : 1); }
+});
+// a text shown rendered (class md-click, tabindex 0) opens with Enter too, not only with a tap
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+  const t = e.target;
+  if (!t || !t.classList || !t.classList.contains('md-click') || document.querySelector('.modal-bg.open')) return;
+  e.preventDefault();
+  t.click();
+});
+
+// ── shared small helpers ──────────────────────────────────────────────────────────────────────
+// JSON with sorted keys — the same content gives the same text whatever order its fields were written in
+function canonJson(v) {
+  if (Array.isArray(v)) return '[' + v.map(canonJson).join(',') + ']';
+  if (v && typeof v === 'object') return '{' + Object.keys(v).sort().filter(k => v[k] !== undefined).map(k => JSON.stringify(k) + ':' + canonJson(v[k])).join(',') + '}';
+  return JSON.stringify(v === undefined ? null : v);
+}
+const hhmm = t => String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0');
+function isoOfDate(t) { return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); }
+// a day heading of the history / trash lists: "Monday 21 December" (+ the year when it is not this one)
+function dayLabel(iso) {
+  const d = iso ? new Date(iso + 'T12:00:00') : null;
+  if (!d || isNaN(d)) return 'unknown date';
+  const o = { weekday: 'long', day: 'numeric', month: 'long' };
+  if (d.getFullYear() !== new Date().getFullYear()) o.year = 'numeric';
+  return d.toLocaleDateString('en-GB', o);
+}
+// "text 5 lines" — tells versions / deleted items apart at a glance
+function textLines(s, what) { const t = String(s || '').trim(); if (!t) return ''; const n = t.split('\n').length; return (what || 'text') + ' ' + n + (n === 1 ? ' line' : ' lines'); }
+
+// ── LOCAL STORE (IndexedDB — this device only, never synced) ──────────────────────────────────
+// Not localStorage: its ~5 MB is shared by every app on this origin, and a deleted text or a cached
+// revision can be big. Without IndexedDB (private mode) the trash lasts only for the session and
+// revisions are read from GitHub every time — nothing else depends on it.
+const LOCAL_DB = 'APP_NAME-local';
+let _localDb = null;
+function localDb() {
+  if (_localDb) return _localDb;
+  _localDb = new Promise(resolve => {
+    let req;
+    try { req = indexedDB.open(LOCAL_DB, 1); } catch (e) { resolve(null); return; }
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains('trash')) db.createObjectStore('trash', { keyPath: 'k', autoIncrement: true });
+      if (!db.objectStoreNames.contains('revs')) db.createObjectStore('revs', { keyPath: 'k' }).createIndex('at', 'at');
+    };
+    req.onsuccess = () => { const db = req.result; db.onversionchange = () => db.close(); resolve(db); };
+    req.onerror = () => resolve(null);
+  });
+  return _localDb;
+}
+// one transaction: fn(store) makes the requests; resolves with the result of the request it returns (null on any failure)
+async function localTx(store, mode, fn) {
+  const db = await localDb();
+  if (!db) return null;
+  return new Promise(resolve => {
+    let out = null;
+    try {
+      const tx = db.transaction(store, mode);
+      const r = fn(tx.objectStore(store));
+      if (r) r.onsuccess = () => { out = r.result; };
+      tx.oncomplete = () => resolve(out);
+      tx.onerror = tx.onabort = () => resolve(null);
+    } catch (e) { resolve(null); }
+  });
+}
+// A gist revision never changes (its id is a commit hash): once read, it is kept here gzipped, and the item
+// history / version history take it from here instead of from GitHub (rate limit, mobile data).
+const REV_CACHE_MAX = 200;   // revisions kept — the ones stored first go first
+async function gzipText(s) {
+  if (typeof CompressionStream !== 'function') return s;
+  try { return await new Response(new Blob([s]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer(); }
+  catch (e) { return s; }
+}
+async function gunzipText(v) {
+  if (typeof v === 'string') return v;
+  return new Response(new Blob([v]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+}
+async function revCacheGet(gistId, version) {
+  const row = await localTx('revs', 'readonly', st => st.get(gistId + ':' + version));
+  if (!row || row.data == null) return null;
+  try { return await gunzipText(row.data); } catch (e) { return null; }
+}
+async function revCachePut(gistId, version, text) {
+  const data = await gzipText(text);
+  await localTx('revs', 'readwrite', st => { st.put({ k: gistId + ':' + version, at: Date.now(), data }); });
+  const n = await localTx('revs', 'readonly', st => st.count());
+  if (!(n > REV_CACHE_MAX)) return;
+  await localTx('revs', 'readwrite', st => {
+    let left = n - REV_CACHE_MAX;
+    const cur = st.index('at').openKeyCursor();
+    cur.onsuccess = () => { const c = cur.result; if (!c || left-- <= 0) return; st.delete(c.primaryKey); c.continue(); };
+  });
+}
+
+// ── ⏱ ITEM HISTORY (the versions of one item, from the gist's revisions) ─────────────────────
+// Every upload of the gist is a revision GitHub keeps, so an item's past versions are stored already —
+// nothing extra is written or synced for this. openItemHistory(spec) reads revisions (window.revLoad — from
+// the local cache when it can) and halves the stretch between two of them until the item's changes are
+// pinned down. Where the record holding the item carries the same mt at both ends, nothing in it changed in
+// between (every edit stamps a newer one), so that stretch is skipped unread. Restoring a version is an
+// ordinary edit (spec.restore), so it syncs like any other.
+//   spec.sub — the line under the title (what the item is, where it lives)
+//   spec.keyOf(rec) → { ok, present, rmt, sig, item } for one revision's payload: ok:false = unreadable,
+//       present:false = not in it, rmt = the mt of the record holding the item, sig = its content as one
+//       string (canonJson), item = that content (handed to line / summary / body / diff / restore)
+//   spec.nowSig() → the sig of the item as it is here now (null = gone)
+//   spec.line(item) → its name in one line · spec.summary(item) → ['text 3 lines', …] · spec.body(item) → HTML
+//   spec.diff(newer, older) → 'heading, text' · spec.restore(item) → true when put back · spec.onClose()
+//   spec.sigSpan — optional: also skip a stretch of at most this many revisions when the item reads the same at
+//       both ends, whatever rmt says. For an item inside a record that changes on almost every upload (a block of
+//       a vision), where the rmt rule alone would read nearly every revision. The price: a version that lived for
+//       less than sigSpan uploads and was then changed back exactly (A → B → A) can be missed.
+const IH_BATCH = 30;   // revisions read from GitHub per run (cached ones are free) — then "continue"
+const IH_PAGES = 3;    // pages of the revision list (100 each) per reach back
+let _ih = null;        // the open history
+function openItemHistory(spec) {
+  if (!(typeof window.revHistoryReady === 'function' && window.revHistoryReady())) { showStatusMsg('⚠ the history needs a gist — set up sync via ⚙', 3000); if (spec && spec.onClose) spec.onClose(); return; }
+  const s = { spec, revs: [], seen: new Set(), page: 1, allPages: false, keys: new Map(), stack: [], cur: null, vers: [],
+              running: false, paused: false, err: '', fails: 0, batch: 0, open: new Set() };
+  _ih = s;
+  el('ihSub').textContent = spec.sub || '';
+  el('ihList').innerHTML = '<p class="ih-wait">looking for versions…</p>';
+  el('ihStatus').innerHTML = '';
+  el('itemHistModal').classList.add('open');
+  return ihContinue();
+}
+// the revision list, newest first — a revision pushed meanwhile shifts the pages, so one seen already is skipped
+async function ihMorePages(s) {
+  for (let n = 0; n < IH_PAGES && !s.allPages; n++) {
+    const batch = await window.revCommitsPage(s.page);
+    if (_ih !== s) return;
+    s.page++;
+    batch.forEach(r => { if (!s.seen.has(r.version)) { s.seen.add(r.version); s.revs.push(r); } });
+    if (batch.length < 100) s.allPages = true;
+  }
+}
+async function ihKey(s, i) {
+  if (s.keys.has(i)) return s.keys.get(i);
+  let rec = null;
+  try {
+    const r = await window.revLoad(s.revs[i].version);
+    if (r.net) s.batch++;
+    rec = r.rec;
+    s.fails = 0;
+  } catch (e) {
+    // offline / rate limit / one failing after another → stop and offer "try again"; a single bad revision is passed over
+    if (e.rate || !e.http || ++s.fails >= 3) throw e;
+  }
+  let k = { ok: false };
+  if (rec && typeof rec === 'object') {
+    try { k = s.spec.keyOf(rec) || { ok: false }; } catch (e) { k = { ok: false }; }
+    if (k.ok) k.device = typeof rec.device === 'string' ? rec.device : '';
+  }
+  s.keys.set(i, k);
+  return k;
+}
+// nothing changed between the two revisions / the item reads the same at both
+const ihSame = (a, b) => a.ok && b.ok && a.present === b.present && (!a.present || (a.rmt === b.rmt && a.sig === b.sig));
+const ihSameVersion = (a, b) => a.present === b.present && (!a.present || a.sig === b.sig);
+// the run of revisions s.cur holds one version of the item; b is the next older revision read
+function ihStep(s, b, kb) {
+  const cur = s.cur;
+  if (!kb.ok) { cur.oldest = b; return; }                                         // unreadable → passed over
+  if (!cur.k.ok) { s.cur = { k: kb, newest: cur.newest, oldest: b }; return; }
+  if (ihSameVersion(cur.k, kb)) { cur.oldest = b; return; }
+  s.vers.push(cur);
+  s.cur = { k: kb, newest: b, oldest: b };
+}
+async function ihRun(s) {
+  if (s.running || _ih !== s) return;
+  s.running = true; s.paused = false; s.err = ''; s.batch = 0;
+  ihStatus();
+  let shown = -1;
+  try {
+    if (!s.cur && s.revs.length) s.cur = { k: await ihKey(s, 0), newest: 0, oldest: 0 };
+    while (s.stack.length && _ih === s) {
+      if (s.batch >= IH_BATCH) { s.paused = true; break; }
+      const [a, b] = s.stack[s.stack.length - 1];
+      const ka = await ihKey(s, a), kb = await ihKey(s, b);
+      if (_ih !== s) return;
+      s.stack.pop();
+      const span = +s.spec.sigSpan || 0;
+      if (ihSame(ka, kb) || (span && b - a <= span && ka.ok && kb.ok && ihSameVersion(ka, kb)))
+        s.cur.oldest = b;                                                         // unchanged in between → skipped unread
+      else if (b - a <= 1) ihStep(s, b, kb);                                      // neighbours: it changed exactly at b
+      else { const m = (a + b) >> 1; s.stack.push([m, b], [a, m]); }              // the newer half first → newest versions show first
+      if (s.vers.length !== shown) { shown = s.vers.length; ihRender(); } else ihStatus();
+    }
+  } catch (e) { if (_ih === s) s.err = e && e.rate ? 'rate' : 'net'; }
+  finally { s.running = false; if (_ih === s) ihRender(); }
+}
+// first open, "continue", "try again"
+async function ihContinue() {
+  const s = _ih; if (!s || s.running) return;
+  if (!s.revs.length && !s.allPages) {
+    s.running = true; s.err = ''; ihStatus();
+    try { await ihMorePages(s); }
+    catch (e) { if (_ih === s) s.err = e && e.rate ? 'rate' : 'list'; }
+    finally { s.running = false; }
+    if (_ih !== s) return;
+    if (s.err || !s.revs.length) { ihRender(); return; }
+    s.stack.push([0, s.revs.length - 1]);
+  }
+  return ihRun(s);
+}
+// the oldest version read still exists at the end of the list → the next pages of revisions
+async function ihOlder() {
+  const s = _ih; if (!s || s.running || s.allPages) return;
+  const n0 = s.revs.length;
+  s.running = true; s.err = ''; ihStatus();
+  try { await ihMorePages(s); }
+  catch (e) { if (_ih === s) s.err = e && e.rate ? 'rate' : 'list'; }
+  finally { s.running = false; }
+  if (_ih !== s) return;
+  if (s.revs.length > n0) s.stack.push([n0 - 1, s.revs.length - 1]);
+  if (s.err || !s.stack.length) { ihRender(); return; }
+  return ihRun(s);
+}
+function ihWhen(s, idx) {
+  const rev = s.revs[idx], t = rev && rev.committed_at ? new Date(rev.committed_at) : null, ok = t && !isNaN(t);
+  return { day: ok ? isoOfDate(t) : '', time: ok ? hhmm(t) : '??:??', device: (s.keys.get(idx) || {}).device || '' };
+}
+function ihRuns(s) { return s.cur ? s.vers.concat([s.cur]) : s.vers.slice(); }
+function ihRender() {
+  const s = _ih; if (!s) return;
+  const sp = s.spec, runs = ihRuns(s);
+  let nowSig = null; try { nowSig = sp.nowSig(); } catch (e) {}
+  const finished = !s.stack.length && !s.running && !s.err;
+  let html = '', lastDay = null, any = false;
+  const first = runs.find(r => r.k.ok);
+  if (nowSig != null && first && first.k.present && first.k.sig !== nowSig)
+    html += '<div class="ih-gone">changed here since the last upload — the newest entry below is the copy in the cloud</div>';
+  runs.forEach((run, i) => {
+    const k = run.k, isLast = i === runs.length - 1;
+    if (!k.ok) return;
+    if (!k.present && isLast && finished) return;              // before the item existed
+    const w = ihWhen(s, run.oldest), early = isLast && !finished ? ' or earlier' : '';
+    if (w.day !== lastDay) { lastDay = w.day; html += '<div class="gh-day">' + esc(dayLabel(w.day)) + '</div>'; }
+    if (!k.present) { html += '<div class="ih-gone">' + esc(w.time + early) + ' — not in the cloud (deleted, or not uploaded yet)</div>'; return; }
+    any = true;
+    const older = runs.slice(i + 1).find(r => r.k.ok);
+    const chg = older ? (older.k.present ? 'changed: ' + sp.diff(k.item, older.k.item) : 'created') : (isLast && finished && s.allPages ? 'oldest version kept' : '');
+    const now = k.sig === nowSig, open = s.open.has(run.newest);
+    html += '<div class="gh-rev"><div class="gh-rev-meta">'
+      + '<span class="gh-rev-date">' + esc(w.time + early) + (w.device ? ' · ' + esc(w.device) : '') + (now ? '<span class="ih-tag">= now</span>' : '') + '</span>'
+      + '<span class="ih-text">' + esc(sp.line(k.item) || '—') + '</span>'
+      + '<span class="gh-rev-sum">' + esc((chg ? [chg] : []).concat(sp.summary(k.item) || []).filter(Boolean).join(' · ')) + '</span></div>'
+      + '<div class="gh-rev-btns"><button class="btn-io" onclick="ihToggle(' + i + ')">' + (open ? 'hide' : 'show') + '</button>'
+      + (now ? '' : '<button class="btn-io" onclick="ihRestore(' + i + ')" title="put this version back">restore</button>') + '</div>'
+      + (open ? '<div class="ih-body">' + sp.body(k.item) + '</div>' : '') + '</div>';
+  });
+  if (!any) {
+    const msg = s.err ? '' : !s.revs.length && !s.running ? 'The gist has no history yet.'
+      : finished ? 'No version of this in the cloud yet — it shows up here after its first upload.' : 'looking for versions…';
+    if (msg) html += '<p class="ih-wait">' + esc(msg) + '</p>';
+  }
+  el('ihList').innerHTML = html;
+  ihStatus();
+}
+function ihStatus() {
+  const s = _ih; if (!s) return;
+  const n = s.revs.length, read = s.keys.size;
+  const again = '<button class="btn-io" onclick="ihContinue()">try again</button>';
+  let h = '';
+  if (s.err === 'rate') h = '⚠ GitHub is pausing requests for a moment. ' + again;
+  else if (s.err === 'list') h = '⚠ The list of revisions did not load. ' + again;
+  else if (s.err === 'net') h = '⚠ Reading the history stopped (offline?). ' + again;
+  else if (s.running) h = n ? 'reading revisions… ' + read + ' of ' + n : 'loading the list of revisions…';
+  else if (s.paused) h = read + ' of ' + n + ' revisions read · <button class="btn-io" onclick="ihContinue()">continue</button>';
+  else if (n && s.cur && s.cur.k.ok && s.cur.k.present && !s.stack.length) {
+    const w = ihWhen(s, n - 1);
+    h = s.allPages ? 'The gist\'s history starts here.'
+      : 'Searched back to ' + esc(dayLabel(w.day)) + '. <button class="btn-io" onclick="ihOlder()">search older</button>';
+  }
+  el('ihStatus').innerHTML = h;
+}
+function ihToggle(i) {
+  const s = _ih, run = s && ihRuns(s)[i]; if (!run) return;
+  if (s.open.has(run.newest)) s.open.delete(run.newest); else s.open.add(run.newest);
+  ihRender();
+}
+async function ihRestore(i) {
+  const s = _ih, run = s && ihRuns(s)[i];
+  if (!run || !run.k.ok || !run.k.present) return;
+  let nowSig = null; try { nowSig = s.spec.nowSig(); } catch (e) {}
+  if (nowSig == null) { await customAlert('This is not here anymore — if it was deleted, it is in 🗑 deleted items (in the header).'); return; }
+  const w = ihWhen(s, run.oldest), when = (w.day ? dayLabel(w.day) + ' ' : '') + w.time;
+  if (!await customConfirm('Put back the version from ' + when + '?', 'restore')) return;
+  if (_ih !== s || !s.spec.restore(run.k.item)) return;
+  closeModal('itemHistModal');                                    // → itemHistClosed → the text opens again, with the version in it
+  showStatusMsg('⏱ version from ' + when + ' put back', 2600);
+}
+// closing the history (button, Esc, after a restore) stops the search and goes back to what it was opened from
+function itemHistClosed() {
+  const s = _ih; _ih = null;
+  if (s && s.spec.onClose) s.spec.onClose();
+}
+
+// ── 🗑 DELETED ITEMS (this device only) ──────────────────────────────────────────────────────
+// Whatever leaves the watched collections — deleted by hand, dropped by an undo / an import / a restored
+// version, or deleted on another device and removed here by sync — is kept here for TRASH_DAYS. It works by
+// comparison, not by hooking each way of deleting: after a save of a watched collection (trashWatch), the
+// app's trashSnapshot() is compared with the previous one and whatever is gone is stored with where it was.
+// Never synced — putting an item back is an ordinary edit, and that syncs.
+// Start it once after init(): trashWatch(['saveLibrary', …]) — the save functions of the watched collections —, then trashRebase().
+// APP LOGIC hooks (defined in the app part): trashSnapshot() → Map(key → { kind, key, pos, parent,
+// keep, item }) — key = where it lives (handed back to trashPutBack), parent = the snapshot key of what holds it
+// (when that leaves too, the child is not kept separately — the parent's item carries it), keep:false = nothing
+// worth keeping (an empty row) —, trashPutBack(entry) → true, trashPlace(entry), trashLine(entry),
+// trashSummary(entry) → [], trashBody(entry) → HTML.
+const TRASH_MAX = 300, TRASH_DAYS = 60;
+let _trashIdx = null;                 // the snapshot as of the last check
+let _trashTimer = null, _trashSync = false;
+let _trashMem = [], _trashMemK = 0;   // without IndexedDB: kept for this session only
+function trashRebase() { try { _trashIdx = trashSnapshot(); } catch (e) { _trashIdx = null; } }
+// every save of these (global functions) is followed by a comparison — the sync wraps the same functions later, both run
+function trashWatch(names) {
+  names.forEach(fn => {
+    const orig = window[fn];
+    if (typeof orig === 'function') window[fn] = function () { const r = orig.apply(this, arguments); try { trashSchedule(); } catch (e) {} return r; };
+  });
+}
+// after a save of a watched collection; a burst of saves → one comparison
+function trashSchedule() {
+  if (typeof window.syncApplyingRemote === 'function' && window.syncApplyingRemote()) _trashSync = true;
+  clearTimeout(_trashTimer);
+  _trashTimer = setTimeout(trashCheck, 250);
+}
+// the comparison still waiting, now — before a sync merge / opening the trash
+function trashFlush() { if (!_trashTimer) return null; clearTimeout(_trashTimer); return trashCheck(); }
+function trashCheck() {
+  _trashTimer = null;
+  const prev = _trashIdx, via = _trashSync ? 'sync' : '';
+  _trashSync = false;
+  if (!prev) { trashRebase(); return null; }
+  let now; try { now = trashSnapshot(); } catch (e) { return null; }
+  _trashIdx = now;
+  const goneKeys = new Set();
+  prev.forEach((v, k) => { if (!now.has(k)) goneKeys.add(k); });
+  if (!goneKeys.size) return null;
+  const at = Date.now(), entries = [];
+  goneKeys.forEach(k => {
+    const v = prev.get(k);
+    if (v.parent != null && goneKeys.has(v.parent)) return;   // leaves with what holds it
+    if (v.keep === false || !v.item || typeof v.item !== 'object') return;
+    entries.push({ at, via, kind: v.kind, key: v.key, pos: v.pos, item: JSON.parse(JSON.stringify(v.item)) });
+  });
+  return entries.length ? trashAdd(entries) : null;
+}
+async function trashAdd(entries) {
+  if (!(await localDb())) { entries.forEach(e => _trashMem.push({ ...e, k: ++_trashMemK })); _trashMem = _trashMem.slice(-TRASH_MAX); return; }
+  await localTx('trash', 'readwrite', st => { entries.forEach(e => st.add(e)); });
+  await trashPrune();
+}
+async function trashAll() {
+  if (!(await localDb())) return _trashMem.slice();
+  return (await localTx('trash', 'readonly', st => st.getAll())) || [];
+}
+async function trashRemove(keys) {
+  const ks = new Set(keys);
+  if (!(await localDb())) { _trashMem = _trashMem.filter(e => !ks.has(e.k)); return; }
+  await localTx('trash', 'readwrite', st => { ks.forEach(k => st.delete(k)); });
+}
+// older than TRASH_DAYS, and past the newest TRASH_MAX
+async function trashPrune() {
+  const all = (await trashAll()).sort((a, b) => (a.at - b.at) || (a.k - b.k));
+  const cutoff = Date.now() - TRASH_DAYS * 864e5;
+  const drop = all.filter((e, i) => !(e.at > cutoff) || i < all.length - TRASH_MAX).map(e => e.k);
+  if (drop.length) await trashRemove(drop);
+}
+// every string inside an entry — what the filter searches
+function trashStrings(v, out) {
+  out = out || [];
+  if (typeof v === 'string') out.push(v);
+  else if (Array.isArray(v)) v.forEach(x => trashStrings(x, out));
+  else if (v && typeof v === 'object') Object.keys(v).forEach(k => trashStrings(v[k], out));
+  return out;
+}
+let _trashList = [];             // the entries, newest first, as listed
+const _trashOpen = new Set();    // entries shown whole (by key)
+async function openTrash() {
+  await trashFlush();            // a deletion of the last moment belongs in the list
+  el('trashFilter').value = ''; _trashOpen.clear(); _trashList = [];
+  el('trashList').innerHTML = '<p class="ih-wait">loading…</p>';
+  el('trashModal').classList.add('open');
+  await trashPrune();
+  await trashReload();
+}
+async function trashReload() {
+  const all = await trashAll();
+  _trashList = all.filter(e => e && e.item && typeof e.item === 'object').sort((a, b) => (b.at - a.at) || (b.k - a.k));
+  renderTrash();
+}
+function renderTrash() {
+  const q = (el('trashFilter').value || '').trim().toLowerCase();
+  let lastDay = null;
+  const rows = _trashList.map((e, i) => {
+    if (q && !trashStrings(e.item).join('\n').toLowerCase().includes(q)) return '';
+    const t = new Date(e.at), ok = !isNaN(t), day = ok ? isoOfDate(t) : '';
+    let head = '';
+    if (day !== lastDay) { lastDay = day; head = '<div class="gh-day">deleted ' + esc(day ? dayLabel(day) : '— unknown date') + '</div>'; }
+    let place = '', line = '', sum = [], body = '';
+    try { place = trashPlace(e); line = trashLine(e); sum = trashSummary(e) || []; body = _trashOpen.has(e.k) ? trashBody(e) : ''; } catch (_) {}
+    const meta = [place].concat(sum, e.via === 'sync' ? ['removed by sync'] : []).filter(Boolean).join(' · ');
+    const open = _trashOpen.has(e.k);
+    return head + '<div class="gh-rev"><div class="gh-rev-meta">'
+      + '<span class="gh-rev-date">' + esc(ok ? hhmm(t) : '') + '</span>'
+      + '<span class="ih-text">' + esc(line || '—') + '</span>'
+      + '<span class="gh-rev-sum">' + esc(meta) + '</span></div>'
+      + '<div class="gh-rev-btns"><button class="btn-io" onclick="toggleTrashOpen(' + i + ')">' + (open ? 'hide' : 'show') + '</button>'
+      + '<button class="btn-io" onclick="restoreTrash(' + i + ')" title="put it back where it was">restore</button>'
+      + '<button class="btn-io" onclick="forgetTrash(' + i + ')" title="delete for good">✕</button></div>'
+      + (open ? '<div class="ih-body">' + body + '</div>' : '') + '</div>';
+  }).join('');
+  el('trashList').innerHTML = rows || '<p class="ih-wait">'
+    + (q ? 'Nothing deleted matches the filter.' : 'Nothing deleted here in the last ' + TRASH_DAYS + ' days.') + '</p>';
+}
+function toggleTrashOpen(i) {
+  const e = _trashList[i]; if (!e) return;
+  if (_trashOpen.has(e.k)) _trashOpen.delete(e.k); else _trashOpen.add(e.k);
+  renderTrash();
+}
+async function restoreTrash(i) {
+  const e = _trashList[i]; if (!e) return;
+  let ok = false;
+  try { ok = trashPutBack(e); } catch (err) { console.warn('[trash] put back failed', err); }
+  if (!ok) { showStatusMsg('⚠ could not put it back', 2600); return; }
+  await trashRemove([e.k]);
+  await trashReload();
+  let place = ''; try { place = trashPlace(e); } catch (_) {}
+  showStatusMsg('🗑 put back' + (place ? ' · ' + place : ''), 2600);
+}
+async function forgetTrash(i) {
+  const e = _trashList[i]; if (!e) return;
+  await trashRemove([e.k]);
+  await trashReload();
+}
+async function emptyTrash() {
+  if (!_trashList.length) return;
+  const n = _trashList.length;
+  if (!await customConfirm('Delete the ' + n + (n === 1 ? ' deleted item' : ' deleted items') + ' for good?', 'empty')) return;
+  await trashRemove(_trashList.map(e => e.k));
+  await trashReload();
+}
+// ══ end of the shared block ═══════════════════════════════════════════════════════════════════
+
 // ── INIT ──────────────────────────────────────────────────────────────────
 function init() {
   initFs();
@@ -927,8 +3928,13 @@ function init() {
   // APP LOGIC: add your event listeners here
 }
 init();
+// 🗑 deleted items: every save of these is compared with the state before (trashSnapshot below)
+// APP LOGIC: add the save functions of other collections you want watched
+trashWatch(['saveLibrary','saveArchive']);
+trashRebase();
 window.addEventListener('resize', updateAppGrid);
 document.addEventListener('keydown', e => {
+  if (document.querySelector('.modal-bg.open')) return;   // a dialog is open (the text editor has its own undo)
   if ((e.ctrlKey||e.metaKey) && (e.key==='y' || (e.key==='z' && e.shiftKey))) {
     const a = document.activeElement;
     if (!(a && (a.tagName==='INPUT' || a.tagName==='TEXTAREA'))) { e.preventDefault(); redo(); }
@@ -940,6 +3946,113 @@ document.addEventListener('keydown', e => {
 });
 
 // ── APP LOGIC: define your data model and rendering functions here ─────────
+
+// ── TEXTS IN THE EDITOR — example, adapt the fields to your data ─────────────
+// A text is shown rendered in a panel and a tap opens it in the text editor, on the tapped line:
+//   `<div class="md md-view md-click" tabindex="0" onclick="if(!mdLinkTapped(event))openLibItemEditor(${jsArg(e.id)},'note',mdLineAt(event))">${mdViewHtml(e.note, 'Write here…')}</div>`
+// Nothing is stored until "save"; save stamps mt (only when something changed — the editor calls onSave only then).
+function openLibItemEditor(id, focusKey, line) {
+  const e = library.find(x => String(x.id) === String(id)); if (!e) return;
+  openMdEditor({
+    title: e.name || 'Item', kind: 'item',
+    fields: [
+      { key:'name', kind:'name', label:'Name', value: e.name, placeholder:'Name…' },
+      { key:'note', kind:'md', label:'Note', value: e.note, placeholder:'Write here…' }
+    ],
+    focus: { key: focusKey || 'note', line },
+    viewKey: 'i:' + id,
+    onSave: v => {
+      const x = library.find(y => String(y.id) === String(id));
+      if (!x) { customAlert('This item is not here anymore (deleted on another device?) — copy your text:\n\n' + v.note); return; }
+      x.name = v.name; x.note = v.note; x.mt = Date.now();
+      saveLibrary(); renderLibrary(); showSave();
+      // APP LOGIC: the open item (activeLibId) → refresh its live buffer too (applySessionData)
+    },
+    onDelete: async () => {
+      if (!await customConfirm('Delete this item? It stays in 🗑 deleted items for ' + TRASH_DAYS + ' days.', 'delete')) return false;
+      library = library.filter(y => String(y.id) !== String(id));
+      saveLibrary(); renderLibrary();
+      return true;
+    },
+    history: () => openLibItemHistory(id, () => openLibItemEditor(id))
+  });
+}
+
+// ── 🗑 DELETED ITEMS — what is watched (APP LOGIC of the shared block) ───────
+// function declarations only: trashRebase() runs right after init(), before a const down here would exist
+function trashSnapshot() {
+  const m = new Map();
+  library.forEach((e, i) => { if (e && e.id != null) m.set('lib:' + e.id, { kind:'item', key:{ id:e.id }, pos:i, item:e }); });
+  archive.forEach((e, i) => { if (e && e.id != null) m.set('arc:' + e.id, { kind:'archived', key:{ id:e.id }, pos:i, item:e }); });
+  // APP LOGIC: more collections; a part inside a record (a row of a day…) gets parent: '<key of the record>' and
+  // keep: false when it holds nothing worth keeping
+  return m;
+}
+// put back = an ordinary edit, stamped now — so it wins over the deletion (tombstone) on the other devices too
+function trashPutBack(t) {
+  const x = JSON.parse(JSON.stringify(t.item));
+  if (t.kind === 'item') {
+    if (x.id == null || library.some(e => String(e.id) === String(x.id))) x.id = Date.now();   // id taken → as a copy
+    x.mt = Date.now();
+    library.splice(Math.max(0, Math.min(+t.pos || 0, library.length)), 0, x);
+    saveLibrary(); renderLibrary();
+    return true;
+  }
+  if (t.kind === 'archived') {
+    // the archive is append-only (union): an id with a tombstone never comes back on the other devices → a new id
+    x.id = Date.now(); x.mt = Date.now();
+    archive.push(x); saveArchive(); renderLibrary();
+    return true;
+  }
+  return false;
+}
+function trashPlace(t) { return t.kind === 'archived' ? 'archive' : 'library'; }
+function trashLine(t) { return String((t.item && t.item.name) || '').trim() || '(untitled)'; }
+function trashSummary(t) { return [textLines(t.item && t.item.note, 'note')]; }   // APP LOGIC: what tells two items apart
+function trashBody(t) { return libItemBody(t.item || {}); }
+// one item shown whole (trash, history) — APP LOGIC: show your fields
+function libItemBody(it) {
+  const rest = {};
+  Object.keys(it).forEach(k => { if (!['id', 'mt', 'name', 'note'].includes(k)) rest[k] = it[k]; });
+  return '<div class="ih-name">' + esc(String(it.name || '').trim() || '(untitled)') + '</div>'
+    + (String(it.note || '').trim() ? '<div class="ih-note md md-view">' + mdRender(it.note) + '</div>' : '')
+    + (Object.keys(rest).length ? '<div class="ih-note">' + esc(JSON.stringify(rest, null, 2)) + '</div>' : '');
+}
+
+// ── ⏱ ITEM HISTORY — the versions of one library item, from the gist's revisions ─────
+// rmt = the item's own mt: every change of the item stamps a newer one, so a stretch where it stays the same is
+// skipped unread (the item is the record — no sigSpan needed)
+function openLibItemHistory(id, onClose) {
+  const content = e => { const c = {}; Object.keys(e).forEach(k => { if (k !== 'id' && k !== 'mt') c[k] = e[k]; }); return c; };
+  const cur = () => library.find(x => String(x.id) === String(id)) || null;
+  const e0 = cur();
+  openItemHistory({
+    sub: (e0 ? (String(e0.name || '').trim() || '(untitled)') + ' · ' : '') + 'library',
+    keyOf: rec => {
+      const items = rec.items || rec.teas;
+      if (!Array.isArray(items)) return { ok: false };
+      const e = items.find(x => x && String(x.id) === String(id));
+      if (!e) return { ok: true, present: false };
+      const c = content(e);
+      return { ok: true, present: true, rmt: +e.mt || 0, sig: canonJson(c), item: c };
+    },
+    nowSig: () => { const e = cur(); return e ? canonJson(content(e)) : null; },
+    line: c => String(c.name || '').trim() || '(untitled)',
+    summary: c => [textLines(c.note, 'note')],
+    body: c => libItemBody(c),
+    diff: (a, b) => Object.keys(Object.assign({}, a, b)).filter(k => canonJson(a[k]) !== canonJson(b[k])).join(', ') || 'nothing',
+    restore: c => {
+      const e = cur(); if (!e) return false;
+      Object.keys(e).forEach(k => { if (k !== 'id' && k !== 'mt') delete e[k]; });
+      Object.assign(e, JSON.parse(JSON.stringify(c)));
+      e.mt = Date.now();                               // a put-back version is an edit → it syncs
+      saveLibrary(); renderLibrary();
+      // APP LOGIC: the open item (activeLibId) → refresh its live buffer too (applySessionData), or the next flush overwrites it
+      return true;
+    },
+    onClose
+  });
+}
 </script>
 
 <!-- Clear storage modal -->
@@ -1170,15 +4283,22 @@ document.addEventListener('keydown', e => {
   }
   // extracts the stored data (GIST_FILE content) from the GET response as an object; null = cannot read
   async function gistRecord(res) {
+    const content = await gistFileText(res);
+    if (!content) return null;
+    try { return JSON.parse(content); } catch(e) { return null; }
+  }
+  // the GIST_FILE text of a GET response (a gist or one of its revisions); null = cannot read
+  async function gistFileText(res) {
     let json; try { json = await res.json(); } catch(e) { return null; }
     const file = json && json.files && json.files[GIST_FILE];
     if (!file) return null;
     let content = file.content;
-    if (file.truncated && file.raw_url) {   // GitHub truncates content > ~1 MB → fetch it via raw_url
-      try { content = await (await fetch(file.raw_url, { mode:'cors', credentials:'omit' })).text(); } catch(e) {}
+    if (file.truncated) {                   // GitHub truncates content > ~1 MB → fetch it via raw_url
+      if (!file.raw_url) return null;       // a cut-off text is never handed on (it would be cached for good)
+      try { const r = await fetch(file.raw_url, { mode:'cors', credentials:'omit' }); if (!r.ok) return null; content = await r.text(); }
+      catch(e) { return null; }
     }
-    if (!content) return null;
-    try { return JSON.parse(content); } catch(e) { return null; }
+    return content || null;
   }
   function autosyncEnabled() { try { return !!localStorage.getItem(ASKEY); } catch(e) { return false; } }
   function hasToken() { try { return !!localStorage.getItem(GHTOKEN); } catch(e) { return false; } }   // a token is enough → sync creates the gist itself
@@ -1379,6 +4499,11 @@ document.addEventListener('keydown', e => {
   // silent two-way merge cloud → local
   function autoImportSilent(record) {
     if (!record || typeof record !== 'object') return;
+    // an edit still waiting for its debounced save is stored (and stamped) first — the merge would otherwise take
+    // the live buffer back to the stored state; and a deletion made here is put into 🗑 before the merge, so it
+    // is not labelled "removed by sync"
+    if (typeof flushPendingSave === 'function') flushPendingSave();
+    if (typeof trashFlush === 'function') trashFlush();
     applyingRemote = true;
     try {
     mergeCloudTombstones(record.tombstones);
@@ -1668,9 +4793,10 @@ document.addEventListener('keydown', e => {
       while (idx < N && !historyRateLimited) {
         const i = idx++;
         const rev = gistRevs[i]; if (!rev || !rev.version) continue;
-        const cached = rev.version in gistRevCache;
+        let net = true;
         try {
-          const rec = await fetchGistRevision(rev.version);
+          const r = await loadRevision(rev.version, true), rec = r.rec;
+          net = r.net;
           if (rec && rec.device) {
             rev._device = rec.device;
             const row = el('ghRev' + i); if (row) row.dataset.device = rec.device;
@@ -1678,7 +4804,7 @@ document.addEventListener('keydown', e => {
             updateDeviceFilter(); if (ghFilterDev) applyGhFilter();
           }
         } catch(_) { /* rate limit / error → historyRateLimited stops the loop */ }
-        if (!cached) await sleep(150);   // space network requests so we don't trip the secondary rate limit
+        if (net) await sleep(150);   // space network requests so we don't trip the secondary rate limit (cached ones are free)
       }
     };
     worker(); worker();   // 2 gentle parallel workers
@@ -1701,19 +4827,30 @@ document.addEventListener('keydown', e => {
       row.style.display = (!ghFilterDev || dev === ghFilterDev) ? '' : 'none';
     });
   }
-  // downloads the content of a specific revision → record (object) or null (cached per version)
-  async function fetchGistRevision(version) {
-    if (version in gistRevCache) return gistRevCache[version];
+  // the content of one revision → { rec, net }: rec = the record (null = unreadable), net = it really went to
+  // GitHub (callers pace only those). A revision never changes, so it is kept in the local cache
+  // (revCacheGet / revCachePut — IndexedDB, this device) and read from GitHub once. memo = also keep the parsed
+  // record in memory for this session (the version history list; the item history reads too many for that).
+  // Throws: .rate on 403/429, .http on another HTTP error, plain on a network error.
+  async function loadRevision(version, memo) {
+    if (gistRevCache[version]) return { rec: gistRevCache[version], net: false };
+    if (!/^[0-9a-f]{6,64}$/i.test(String(version || ''))) { const e = new Error('not a revision id'); e.http = 400; throw e; }   // it goes into the URL
     const token = localStorage.getItem(GHTOKEN), gistId = historyGistId();
-    const res = await fetch(gistUrl(gistId) + '/' + version, { mode:'cors', credentials:'omit', headers: ghHeaders(token, false) });
-    if (res.status === 403 || res.status === 429) { historyRateLimited = true; throw new Error('HTTP ' + res.status); }
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const json = await res.json();
-    const file = json && json.files && json.files[GIST_FILE];
-    const rec = (!file || !file.content) ? null : JSON.parse(file.content);
-    gistRevCache[version] = rec;
-    return rec;
+    let text = await revCacheGet(gistId, version), net = false;
+    if (text == null) {
+      net = true;
+      const res = await fetch(gistUrl(gistId) + '/' + version, { mode:'cors', credentials:'omit', headers: ghHeaders(token, false) });
+      if (res.status === 403 || res.status === 429) { historyRateLimited = true; const e = new Error('HTTP ' + res.status); e.rate = true; throw e; }
+      if (!res.ok) { const e = new Error('HTTP ' + res.status); e.http = res.status; throw e; }
+      text = await gistFileText(res);
+      if (text) revCachePut(gistId, version, text).catch(() => {});   // not awaited — caching never holds up the list
+    }
+    let rec = null;
+    if (text) { try { rec = JSON.parse(text); } catch(e) { rec = null; } }
+    if (rec && memo) gistRevCache[version] = rec;
+    return { rec, net };
   }
+  async function fetchGistRevision(version) { return (await loadRevision(version, true)).rec; }
   async function gistHistoryPreview(i) {
     const rev = gistRevs[i]; if (!rev) return;
     try {
@@ -1749,6 +4886,21 @@ document.addEventListener('keydown', e => {
   window.gistHistoryPreview   = gistHistoryPreview;
   window.gistHistoryRestore   = gistHistoryRestore;
   window.onGhDevFilter        = onGhDevFilter;
+  // ── for the ⏱ item history (main script): the gist's revisions, read only ──
+  window.revHistoryReady = function() { return hasToken() && gistIdOk(historyGistId()); };
+  // one page (100) of the revision list, newest first; throws .rate on 403/429
+  window.revCommitsPage = async function(page) {
+    const token = localStorage.getItem(GHTOKEN), gistId = historyGistId();
+    const res = await fetch(gistUrl(gistId) + '/commits?per_page=100&page=' + (+page || 1),
+                            { mode:'cors', credentials:'omit', cache:'no-cache', headers: ghHeaders(token, false) });   // no-cache: a push of a minute ago is in the list
+    if (res.status === 403 || res.status === 429) { const e = new Error('HTTP ' + res.status); e.rate = true; throw e; }
+    if (!res.ok) { const e = new Error('HTTP ' + res.status); e.http = res.status; throw e; }
+    const batch = await res.json();
+    return Array.isArray(batch) ? batch.filter(r => r && typeof r.version === 'string') : [];
+  };
+  window.revLoad = function(version) { return loadRevision(version, false); };
+  // a sync merge is being applied right now (🗑 marks what it removes "removed by sync")
+  window.syncApplyingRemote = function() { return applyingRemote; };
   window.openJsonBinSettings  = openJsonBinSettings;
   window.saveJsonBinSettings  = saveJsonBinSettings;
   window.doCloudUpload        = doCloudUpload;

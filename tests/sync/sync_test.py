@@ -35,7 +35,8 @@ APPS = {
                      mk="{ id: %ID%, name: %NAME%, data: entryData(), logs: [], mt: Date.now() }",
                      general=True),
     'vision':   dict(dir='vision-app', prefix='vision-',
-                     mk="{ id: %ID%, name: %NAME%, mt: Date.now(), data: JSON.parse(JSON.stringify(getSessionData())) }"),
+                     mk="{ id: %ID%, name: %NAME%, mt: Date.now(), data: JSON.parse(JSON.stringify(getSessionData())) }",
+                     texthist='vision'),   # text editor + ⏱ history of a block + 🗑 deleted items
     'todo':     dict(dir='todo-app', prefix='todo-app-',
                      mk="{ id: %ID%, name: %NAME%, type: 'day', data: (d => (d.items = stripDone(d.items), d))(getSessionData()), mt: Date.now() }",
                      itemhist=True),   # ⏱ item history (reads gist revisions) + 🗑 deleted items
@@ -43,7 +44,8 @@ APPS = {
                      mk="normSolution({ id: %ID%, name: %NAME%, desc: '', note: '', vars: [defaultVariant()], mt: Date.now() })",
                      encrypted=True),
     'template': dict(dir='_template', prefix='APP_NAME-',
-                     mk="{ id: %ID%, name: %NAME%, data: {}, mt: Date.now() }"),
+                     mk="{ id: %ID%, name: %NAME%, data: {}, mt: Date.now() }",
+                     texthist='template'),   # text editor + ⏱ history of a library item + 🗑 deleted items
 }
 
 # ── injected into the test copies ─────────────────────────────────────────────────────────────────
@@ -708,9 +710,11 @@ class AppRun:
         self.check('rate limit: the held-back upload goes out after the limit clears', sent and (enc or c2 == 'after 403'),
                    'uploaded: %s, cloud item 2 %r' % (sent, c2))
 
-        # 8b · todo-app: ⏱ item history (from the gist's revisions) and 🗑 deleted items
+        # 8b · ⏱ item history (from the gist's revisions) and 🗑 deleted items
         if self.app.get('itemhist'):
             self.item_history(gid, base)
+        elif self.app.get('texthist'):
+            self.text_history(gid, base, I1)
 
         # 9 · the cloud was written by a newer app version → this (older) build must not upload
         if not enc:
@@ -822,6 +826,147 @@ class AppRun:
         A.idle()
         errs = [e for d in (A, B) for e in (d.js('return window.__errs || [];') or [])]
         self.check('item history / deleted items: no page errors', not errs, ' | '.join(errs)[:300])
+
+    def text_history(self, gid, base, I1):
+        """vision-app / _template: the item deleted in step 7 is kept in 🗑 on both devices and put back from the
+        one the deletion reached by sync (past the tombstone); a text written in the text editor (a vision's block /
+        a library item) has its versions found in the gist's revisions — in vision-app the whole vision changes in
+        the fillers too, so the stretches are skipped by equal text (sigSpan) —, one is put back from ⏱, the editor
+        opens again, it syncs; deleted from the editor, it is kept in 🗑 on both devices and put back."""
+        A, B, hub, vis = self.A, self.B, self.hub, self.app['texthist'] == 'vision'
+        V = base + 50                       # vision-app: the vision holding the block · _template: the library item
+        kind_top, kind = ('vision', 'block') if vis else ('item', 'item')
+        trash = ('await __sleep(50); await trashFlush(); const ID = %s;'
+                 ' return (await trashAll()).filter(e => e.item && String(e.item.id) === String(ID)).map(e => e.via + ":" + e.kind);')
+        put_back = ('const ID = %s; await openTrash(); const i = _trashList.findIndex(e => String(e.item.id) === String(ID));'
+                    ' if (i < 0) throw new Error("not in the trash"); await restoreTrash(i); closeModal("trashModal"); return 1;')
+
+        # the item deleted on A in step 7
+        self.say('deleted items (step 7)')
+        ok = self.poll(lambda: A.js(trash % I1) == [':' + kind_top], 6)
+        self.check('deleted items: the device that deleted the item keeps it', ok, 'A has %r' % A.js(trash % I1))
+        ok = self.poll(lambda: B.js(trash % I1) == ['sync:' + kind_top], 6)
+        self.check('deleted items: a deletion that came by sync is kept too, marked so', ok, 'B has %r' % B.js(trash % I1))
+        m = hub.mark()
+        B.js(put_back % I1)
+        v, left = B.js(self.name_of(I1)), B.js(trash % I1)
+        self.check('deleted items: restore puts it back and takes it off the list', v is not None and left == [],
+                   'B has %r, trash %r' % (v, left))
+        self.wait_write(B, m)
+        B.idle()
+        self.pull(A)
+        v = A.js(self.name_of(I1))
+        self.check('deleted items: the restored item is back on the other device (past its tombstone)', v is not None, 'A has %r' % v)
+
+        # three versions of a text, each written in the text editor and uploaded
+        self.say('text history')
+        if vis:
+            m = hub.mark()
+            A.js(('library.push({ id: %d, name: "hist", mt: Date.now(), data: Object.assign(defaultVisionData(), { title: "hist", blocks: [] }) });'
+                  ' saveLibrary(); selectVision(%d); return 1;') % (V, V))
+            self.wait_write(A, m)
+            A.idle()
+            open_ed = 'selectVision(%d); openBlockEditor(%%s, null, null);' % V
+            fields = ('heading', 'text')
+            # the block as this device has it: the live buffer when its vision is open, else the stored vision
+            read = ('const ID = %%s, d = String(activeLibId) === String(%d) ? { blocks }'
+                    ' : ((library.find(x => String(x.id) === String(%d)) || {}).data || {});'
+                    ' const b = (d.blocks || []).find(x => String(x.id) === String(ID)); return b ? b.heading + "|" + b.text : null;') % (V, V)
+        else:
+            open_ed = 'openLibItemEditor(%s, null, null);'
+            fields = ('name', 'note')
+            read = 'const ID = %s, e = library.find(x => String(x.id) === String(ID)); return e ? e.name + "|" + e.note : null;'
+        tid = None
+        for i, (a, b) in enumerate((('h1', 'v1'), ('h1', 'v2'), ('h1b', 'v2'))):
+            m = hub.mark()
+            if i == 0 and vis:                  # a new block is made in the editor
+                tid = A.js(('openBlockEditor(null, null, null); mdEdSet("heading", %s); mdEdSet("text", %s); mdEdSave();'
+                            ' return blocks[blocks.length - 1].id;') % (js_str(a), js_str(b)))
+            elif i == 0:                        # _template: the item exists first, its texts are edited
+                tid = V
+                A.js('library.push({ id: %d, name: %s, note: %s, data: {}, mt: Date.now() }); saveLibrary(); renderLibrary(); return 1;'
+                     % (V, js_str(a), js_str(b)))
+            else:
+                A.js((open_ed % js_str(tid)) + ' mdEdSet(%s, %s); mdEdSet(%s, %s); mdEdSave(); return 1;'
+                     % (js_str(fields[0]), js_str(a), js_str(fields[1]), js_str(b)))
+            self.wait_write(A, m)
+            A.idle()
+        tjs = js_str(tid)
+        v = A.js(read % tjs)
+        self.check('text editor: what is saved in the editor is stored', v == 'h1b|v2', 'A has %r' % v)
+        for k in range(60):                     # 60 revisions in which the text does not change
+            if vis:                             # … while its vision does (title, mt): the vision is one synced record
+                def fill(r, k=k):
+                    for x in r.get('items') or []:
+                        if x.get('id') == V:
+                            x['mt'] = int(time.time() * 1000) + k
+                            x.setdefault('data', {})['title'] = 'filler %d' % k
+                hub.edit_record(gid, fill)
+            else:
+                hub.edit_record(gid, lambda r, k=k: r.__setitem__('filler', k))
+        self.pull(B)
+        total = len(hub.gists[gid]['commits'])
+        hist = (open_ed % tjs) + ' if (!_mdEd) throw new Error("no editor"); mdEdHistory(); return 1;'
+        done = 'return !!_ih && !_ih.running && (!_ih.stack.length || _ih.paused || !!_ih.err);'
+        state = ('return { err: _ih.err, paused: _ih.paused, vers: ihRuns(_ih).filter(r => r.k.ok && r.k.present)'
+                 '.map(r => r.k.item[%s] + "|" + r.k.item[%s]) };') % (js_str(fields[0]), js_str(fields[1]))
+        m = hub.mark()
+        B.js(hist)
+        self.wait(lambda: B.js(done), 60, 'the text history on B')
+        st = B.js(state)
+        nread = hub.count(B.name, 'GET', m, kind='rev')
+        self.check('text history: the three versions, newest first', st['vers'] == ['h1b|v2', 'h1|v2', 'h1|v1'] and not st['err'],
+                   'B lists %r (error %r, paused %r)' % (st['vers'], st['err'], st['paused']))
+        self.check('text history: revisions where the text did not change are skipped unread', 0 < nread <= total // 3,
+                   '%d of %d revisions read' % (nread, total))
+        time.sleep(1)                           # the cache writes are not awaited
+        B.js('closeModal("itemHistModal"); mdEdClose(); return 1;')
+        m = hub.mark()
+        B.js(hist)
+        self.wait(lambda: B.js(done), 60, 'the text history on B, second look')
+        n2, st2 = hub.count(B.name, 'GET', m, kind='rev'), B.js(state)
+        self.check('text history: a second look reads no revision from GitHub (local cache)', n2 == 0 and st2['vers'] == st['vers'],
+                   '%d revision(s) read, lists %r' % (n2, st2['vers']))
+        m = hub.mark()
+        B.js('const i = ihRuns(_ih).findIndex(r => r.k.ok && r.k.present && r.k.item[%s] === "v1"); await ihRestore(i); return 1;'
+             % js_str(fields[1]))
+        v = B.js(read % tjs)
+        back = B.js('return el("mdEdModal").classList.contains("open") && !el("itemHistModal").classList.contains("open");')
+        self.check('text history: restore puts the old version back, the editor opens again', v == 'h1|v1' and back,
+                   'B has %r, editor open again: %s' % (v, back))
+        B.js('mdEdClose(); return 1;')
+        self.wait_write(B, m)
+        B.idle()
+        self.pull(A)
+        v = A.js(read % tjs)
+        self.check('text history: the restored version reaches the other device', v == 'h1|v1', 'A has %r' % v)
+
+        # deleted from the editor → 🗑 on both devices → put back
+        self.say('deleted items (editor)')
+        m = hub.mark()
+        B.js((open_ed % tjs) + ' await mdEdDelete(); return 1;')
+        gone = B.js(read % tjs) is None and not B.js('return !!_mdEd;')
+        ok = self.poll(lambda: B.js(trash % tjs) == [':' + kind], 6)
+        self.check('deleted items: deleted in the editor, it is gone and kept in the trash', gone and ok,
+                   'gone: %s, B has %r' % (gone, B.js(trash % tjs)))
+        self.wait_write(B, m)
+        B.idle()
+        self.pull(A)
+        ok = self.poll(lambda: A.js(trash % tjs) == ['sync:' + kind], 6)
+        v = A.js(read % tjs)
+        self.check('deleted items: the other device gets the deletion and keeps it, marked so', ok and v is None,
+                   'A has %r in the trash, %r in place' % (A.js(trash % tjs), v))
+        m = hub.mark()
+        A.js(put_back % tjs)
+        v, left = A.js(read % tjs), A.js(trash % tjs)
+        self.check('deleted items: restore puts the text back where it was', v == 'h1|v1' and left == [], 'A has %r, trash %r' % (v, left))
+        self.wait_write(A, m)
+        A.idle()
+        self.pull(B)
+        v = B.js(read % tjs)
+        self.check('deleted items: the put-back text is back on the other device', v == 'h1|v1', 'B has %r' % v)
+        errs = [e for d in (A, B) for e in (d.js('return window.__errs || [];') or [])]
+        self.check('text editor / history / deleted items: no page errors', not errs, ' | '.join(errs)[:300])
 
 
 # ── main ──────────────────────────────────────────────────────────────────────────────────────────

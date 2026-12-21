@@ -33,6 +33,8 @@ tokeny i data jsou falešné. Návratový kód 0 = vše zelené.
 | rate limit | při 403 na čtení se nic nenahraje naslepo, appka nezkouší čtení dokola, odložený push odejde po uvolnění limitu |
 | item history (jen `todo`) | ⏱ historie položky najde v revizích gistu její tři verze (nejnovější první), revize bez změny položky přeskočí nečtené (60 „cizích“ revizí → čte se zlomek), podruhé nečte z GitHubu nic (cache v IndexedDB), obnovená verze se nahraje a dorazí na druhé zařízení |
 | deleted items (jen `todo`) | 🗑 koš drží položku na zařízení, které ji smazalo, i na tom, kam smazání dorazilo syncem („removed by sync“); obnova z koše ji vrátí a projde i přes tombstone na druhé zařízení; blok jde do koše i zpět se svými úkoly |
+| text history (`vision`, `template`) | text uložený v textovém editoru (`openMdEditor`, pole plní `mdEdSet`; ve `vision` blok vize, v šabloně položka knihovny) se uloží; ⏱ historie (otevřená z editoru) najde jeho tři verze, revize bez změny textu přeskočí nečtené — ve `vision` se v 60 „cizích“ revizích mění celá vize (`mt`, název), takže to stojí na `sigSpan` —, podruhé nečte z GitHubu nic, obnova vrátí verzi a znovu otevře editor, verze dorazí na druhé zařízení |
+| deleted items (`vision`, `template`) | položka smazaná v kroku „delete“ je v 🗑 na A i na B („removed by sync“), obnova z B projde přes tombstone na A; text smazaný z editoru (delete) je v koši na obou zařízeních a obnova ho vrátí na místo i na druhé zařízení |
 | newer schema | starší build nenahraje nic, když v cloudu je `schema` novější verze |
 
 `dip-app` má gist šifrovaný → kontroly obsahu gistu se u něj přeskakují a ověřuje se stav zařízení;
@@ -69,3 +71,11 @@ Historie položky + koš (todo, 12 kontrol navíc, 2026-12-18): zelené (histori
 běhy — bez přeskakování úseků se stejným `mt` (`--mutate "if (ihSame(ka, kb)) s.cur.oldest = b; =>if (false) s.cur.oldest = b; "`)
 historie po 30 čteních stojí a nenajde starší verze; bez čtení z cache (`revCacheGet` → `null`) druhé otevření čte 12 revizí;
 bez štítku syncu (`_trashSync = true;` → `;`) se smazání ze syncu tváří jako místní.
+
+Textový editor + historie textu + koš (vision, template, 15 kontrol navíc u každé, 2026-12-21): všech 126 kontrol
+zelených; kontrolní běhy — vision bez `sigSpan` (`--mutate "sigSpan: 24,=>"`) historie po 30 čteních ze 75 revizí
+stojí a najde jen nejnovější verzi (5 selhání); bez štítku syncu (`--mutate "if (typeof window.syncApplyingRemote ===
+'function' && window.syncApplyingRemote()) _trashSync = true;=>"`) se smazání ze syncu tváří jako místní (2 + 2 selhání).
+
+Textový editor nahrazený editorem popisu z `todo-app` (živá editace po řádcích, záložka Checklist; vision, template,
+2026-12-21): test plní pole přes `mdEdSet` místo přímého zápisu do textarea; všech 126 kontrol zelených.

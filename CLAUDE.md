@@ -85,6 +85,7 @@ Klíče v šabloně používají prefix `APP_NAME` — při kopírování nahrad
 
 Pozn.: dřívější `APP_NAME-autosave` (přepínač ⟳ + tlačítko ✓ save changes) byl odstraněn — změny načtené položky se do knihovny ukládají vždy automaticky (debounced přes `schedSave`).
 - `APP_NAME-autosync` · `APP_NAME-tombstones` · `APP_NAME-syncknown` (auto-sync — viz níže)
+- `APP_NAME-text-view` (jak byl který text v textovém editoru naposled zobrazen — jen toto zařízení, nesynchronizuje se; viz „Texty — textový editor“)
 
 ---
 
@@ -156,6 +157,10 @@ Globální A± i per-panel ± zoom škálují přes `zoom` / `--fs`, ale bílé 
 ### Checkbox
 `.check-item` `.check-box` `.check-mark` — toggle s vizuálním stavem
 
+### Texty (markdown) — `vision-app`, `_template`
+`.md .md-view .md-click` + `mdViewHtml(text, placeholder)` — vykreslený text v panelu, klik otevře textový editor (viz „Texty — textový editor“)
+`#trashBtn` 🗑 v hlavičce — koš smazaných položek (viz „Historie položky a koš smazaných“)
+
 ### Modaly
 `.modal-bg` `.modal` `.modal-row` `.modal-btn` `.modal-btn.primary` `.modal-btn.danger` `.modal-foot`
 
@@ -182,6 +187,13 @@ toggleDark()                      // přepínač dark mode
 esc(value)                        // každá datová hodnota v HTML (text i atribut)
 jsArg(value)                      // datová hodnota jako argument inline handleru
 idOk(v) / okRecs(arr, key)        // kontrola ID / klíče záznamů zvenku (sync, import)
+// vision-app + _template (sdílený blok, v todo-app vlastní varianty):
+openMdEditor(spec)                // textový editor (markdown) — viz „Texty — textový editor“
+mdEdSet(key, text)                // hodnota pole otevřeného editoru jako by ji napsal uživatel (testy)
+mdViewHtml(text, ph) · mdRender(text)   // text → HTML (escapuje sám; odkazy jen http(s)/mailto)
+mdLineAt(event) · mdLinkTapped(event)   // řádek zdroje pod klikem · klik byl na odkaz (pak editor neotvírat)
+openItemHistory(spec)             // ⏱ verze jedné položky z revizí gistu
+trashWatch([...]) · trashRebase() · openTrash()   // 🗑 koš smazaných
 ```
 
 ---
@@ -200,7 +212,7 @@ Appky skládají HTML ze stringů (`innerHTML`). Data ze syncu / importu jsou **
    - **Při načtení z localStorage se nefiltruje** (záměrně): zahozený záznam by `reconcileTombstones()` vzal jako smazání a tombstone by ho smazal na všech zařízeních.
    - **Nový generátor ID / klíče** musí dávat hodnoty, které `idOk` pustí — jinak se záznam nikdy nenasynchronizuje (příjemce ho zahodí a zařízení si ho budou přepisovat tam a zpět).
 
-Další místa téže chyby: `err.message` v hlášce (text chyby `JSON.parse` obsahuje kus vstupu → `esc()`), URL z dat v `href` (jen `http(s):` / `mailto:` — `sellerHref` v `tea-app`, `MD_LINK_RE` v `todo-app`), zástupné značky v textu (`mdInline` v `todo-app` parkuje odkazy za znak NUL → NUL ze vstupu se předem zahazuje). Porovnání `el.innerHTML === html` nepoužívej — prohlížeč vrací escapované znaky jinak, než byly zapsány; pamatuj si naposledy zapsaný string.
+Další místa téže chyby: `err.message` v hlášce (text chyby `JSON.parse` obsahuje kus vstupu → `esc()`), URL z dat v `href` (jen `http(s):` / `mailto:` — `sellerHref` v `tea-app`, `MD_LINK_RE` v `todo-app`, `vision-app` a `_template`), zástupné značky v textu (`mdInline` v `todo-app`, `vision-app` a `_template` parkuje odkazy za znak NUL → NUL ze vstupu se předem zahazuje). Porovnání `el.innerHTML === html` nepoužívej — prohlížeč vrací escapované znaky jinak, než byly zapsány; pamatuj si naposledy zapsaný string.
 
 **Kontrola bez prohlížeče:** po větším zásahu do renderování projdi šablony, jestli každé `${…}` v HTML je `esc(…)` / `jsArg(…)`, literál, spočítané číslo, nebo ověřený kus HTML. `dip-app` má navíc vlastní přísnější normalizéry (`numId` / `refId`) — ty nerozvolňuj.
 
@@ -222,7 +234,7 @@ Když řeknu „přidej drag and drop" / „ať jdou … přetahovat", použij *
 - `srcRow.style.pointerEvents='none'` během tažení → `elementFromPoint` vidí řádek pod prstem. Globální `touchmove` s `preventDefault` (`{passive:false}`) dokud `dndActive`, aby tažení nescrollovalo stránku. Úchyt-grip má `touch-action:none`.
 - `pointermove`/`pointerup`/`pointercancel` se věší na `document` (capture) při `pointerdown` a odvěšují v `end()`.
 
-**Úchyt vs. celý řádek:** je-li řádek plný editovatelných polí (textarea/input — např. bloky ve vision-app), přidej **vyhrazený grip** (`⠿`, 6-dot SVG) a drag spouštěj jen z něj (`e.target.closest('.grip')`); jinak (řádky bez editace — todo-app) může být tažný celý řádek a `pointerdown` ignoruje start na `button, input, textarea, select, a, [contenteditable]`. V `todo-app` to umí sdílený `initDnd(container, onDrop, { grip: '.selector' })` — s gripem navíc dotyk startuje tah **hned** (long-press netřeba, řádek zůstává scrollovatelný a editovatelný). Volitelně `nearest: true` (ukazatel mimo všechny řádky, ale v šířce seznamu → svisle nejbližší řádek) a `onBegin(srcRow)` / `onEnd()` (např. ztlumit řádky, které jedou s taženým); `onDrop` dostane jako 4. argument `{ src, dst, before }` (samotné řádky). Příklad: řádky popisu položky v `todo-app` (`initNoteDnd`, `initChkDnd`) — řádek táhne s sebou, co pod něj patří (`noteGroupEnd`: hlouběji odsazené řádky, seznam hned pod obyčejným řádkem, celá sekce nadpisu); položka seznamu si při puštění hloubku jen „opraví“, když by jinak převzala cizí pod-položky nebo visela pod ničím (`noteReindent`). Při zavření otevřeného řádku pozor: překreslení na `mousedown` odpojí prvek pod ukazatelem a prohlížeč pak `click` vůbec nepošle (`noteViewMouseDown`).
+**Úchyt vs. celý řádek:** je-li řádek plný editovatelných polí nebo textu, na který se kliká (textarea/input, text otevírající editor — např. bloky ve vision-app), přidej **vyhrazený grip** (`⠿`, 6-dot SVG) a drag spouštěj jen z něj (`e.target.closest('.grip')`); jinak (řádky bez editace — todo-app) může být tažný celý řádek a `pointerdown` ignoruje start na `button, input, textarea, select, a, [contenteditable]`. V `todo-app` to umí sdílený `initDnd(container, onDrop, { grip: '.selector' })` — s gripem navíc dotyk startuje tah **hned** (long-press netřeba, řádek zůstává scrollovatelný a editovatelný). Volitelně `nearest: true` (ukazatel mimo všechny řádky, ale v šířce seznamu → svisle nejbližší řádek) a `onBegin(srcRow)` / `onEnd()` (např. ztlumit řádky, které jedou s taženým); `onDrop` dostane jako 4. argument `{ src, dst, before }` (samotné řádky). Příklad: řádky popisu položky v `todo-app` (`initNoteDnd`, `initChkDnd`) — řádek táhne s sebou, co pod něj patří (`noteGroupEnd`: hlouběji odsazené řádky, seznam hned pod obyčejným řádkem, celá sekce nadpisu); položka seznamu si při puštění hloubku jen „opraví“, když by jinak převzala cizí pod-položky nebo visela pod ničím (`noteReindent`). Při zavření otevřeného řádku pozor: překreslení na `mousedown` odpojí prvek pod ukazatelem a prohlížeč pak `click` vůbec nepošle (`noteViewMouseDown`).
 
 **Šipky ↑/↓ nech** jako spolehlivou alternativu (Boox e-ink: pomalý refresh, tah je nepřesný).
 
@@ -236,7 +248,7 @@ Tah blokuje scroll (`touchmove` + `preventDefault`), takže **pustit jde jen na 
 
 **Sbalené skupiny spring-loadem:** co není v DOM, na to se nedá pustit (v Later je sbalený každý rok kromě letošního). Podržení taženého prvku nad hlavičkou skupiny ~550 ms ji rozbalí; po překreslení si **znovu vezmi referenci na tažený řádek** (`list.querySelector('[data-idx=…]')`) a vrať mu `.dragging` + `pointerEvents:'none'`, jinak tah dojede „naslepo".
 
-**Referenční implementace:** `todo-app/index.html` → `initDnd()` + `applyDndReorder()` (tažný celý řádek, long-press na dotyku, volitelný grip), `dndScroller()` (auto-scroll), `initLaterDnd()` (přesun mezi měsíci: zóny + spring-load + nejbližší cíl). `vision-app/index.html` → `initBlockDnd()` + `reorderBlocks()` (tažení za grip, dotyk startuje hned). `_template` zatím nemá — portovat na pokyn.
+**Referenční implementace:** `todo-app/index.html` → `initDnd()` + `applyDndReorder()` (tažný celý řádek, long-press na dotyku, volitelný grip), `dndScroller()` (auto-scroll), `initLaterDnd()` (přesun mezi měsíci: zóny + spring-load + nejbližší cíl). `vision-app/index.html` → `initBlockDnd()` + `reorderBlocks()` (tažení za grip, dotyk startuje hned). `vision-app` a `_template` mají `initDnd()` + `dndScroller()` z `todo-app` ve sdíleném bloku textového editoru (řádky textu a checklist v dialogu); pro seznamy v panelech šablony zatím nic — portovat na pokyn.
 
 ---
 
@@ -250,7 +262,23 @@ Víceřádkové `textarea` se **primárně dělají jako auto-rostoucí** — po
 1. **`flex:0 0 auto` na textarea**, je-li uvnitř sloupcového flex kontejneru. Globální `textarea{flex:1}` jinak nastaví `flex-basis:0` a **inline výšku z autoGrow ignoruje** → pole zkolabuje na ~2 řádky. (Přesně tahle past byla u `.vis-ta` i `.q-block textarea`.) Dál `resize:none; overflow:hidden`.
 2. **`autoGrow(this)` volej z `oninput`** a navíc vždy, když se pole **zviditelní** (přepnutí záložky, expand panelu, po načtení dat) — skryté pole má `offsetParent === null` a autoGrow se na něm vyhodnotí na nulu, takže ho po zobrazení znovu „přerosti".
 
-**Referenční implementace:** `vision-app/index.html` → `autoGrow()`, bloky (`.vis-ta`) i Strengths (`.q-block textarea`, helper `growStrengths()`). `_template` zatím nemá — portovat na pokyn.
+**Referenční implementace:** `vision-app/index.html` → `autoGrow()` (editor průvodce, `.guide-eitem`); pole textového editoru `autoGrowTextarea()` s `data-nocap` (z `todo-app`, ve `vision-app` i `_template`: pole roste celé, scrolluje dialog — jeden posuvník). Delší texty v panelech se dnes ve `vision-app` a `_template` nepíšou do textarea přímo, ale přes textový editor (další sekce).
+
+---
+
+## Texty — textový editor (markdown) — `vision-app`, `_template`
+
+Delší text (ve `vision-app` blok vize, odpověď ve Strengths, pole projektu; v šabloně poznámka položky) se v panelu **ukazuje vykreslený** (`mdViewHtml` v `.md .md-view .md-click`) a **klik na něj otevře dialog textového editoru** (`openMdEditor`), v němž je otevřený řádek, na který se kliklo (`mdLineAt`). Klik na odkaz v textu otevře odkaz, editor ne (`mdLinkTapped`). Vzor handleru: `onclick="if(!mdLinkTapped(event))openX(${jsArg(id)},'field',mdLineAt(event))"`.
+
+- **Editor = editor popisu položky z `todo-app`**, přenesený celý (sdílený blok ve `vision-app` a `_template`, s todo ho drž v souladu): text vykreslený, klepnutý řádek se změní na svůj markdown (živá editace po řádcích), ⠿ táhne řádek i s tím, co pod něj patří, ▲▼ ×, ↶ restore, ↩ ↪ (vlastní historie dialogu), sbalitelné nadpisy + obsah ≡, ⟨⟩ celý zdroj, záložka Checklist. Lišta **dole** (sticky), v obou appkách stejné ikony: H1 H2 ☑ • B I ↩ ↪ ≡ ⟨⟩ ? (todo má navíc 📌 / all). Enter pokračuje seznamem (checklist, odrážka, `1.` → `2.`; prázdná položka seznam ukončí) — `listCont()`, totéž v `todo-app`. Nápověda `#mdHelpModal` (`openMdHelp`).
+- **spec:** `title` (jen když není pole `name`), `kind` (štítek na konci lišty záložek), `fields: [{ key, kind: 'name' | 'md', label, tab, hint, value, placeholder }]` (nejvýš jedno `name` = jeden řádek nahoře: Enter uloží, nebo při prázdném textu skočí do textu; víc polí `md` = víc záložek pojmenovaných `tab`, jinak `label` — každé má vlastní historii, sbalení a režim, Checklist ukazuje naposled vybrané), `focus: { key, line }` (`line` = řádek, který se otevře; prázdný text otevře první řádek), `viewKey` (pod čím si zařízení pamatuje zobrazení textů: ⟨⟩, skrytí hotových, sbalené nadpisy, záložka — v `APP_NAME-text-view`, nesynchronizuje se; bez `viewKey` nic), `onSave(values)` (volá se jen při změně), volitelně `onDelete()` (ptá se sama, vrací `false`, když nesmazala), `actions`, `history()` (tlačítko ⏱ jen když je nastavený gist).
+- **Nic se neukládá do „save“** (i Ctrl+S); „cancel“ / Esc se změnami se zeptá, klik vedle dialogu nedělá nic (text se omylem neztratí). Esc nejdřív zavře obsah ≡ / otevřený řádek / editovanou položku checklistu, až pak ruší dialog. Hodnoty jdou do polí přes `.value`, nikdy přes HTML. Rozpracovaná položka checklistu se před uložením zapíše (`mdEdFlushChk`).
+- **Uložení = jedna editace:** `pushUndo()`, razítko `mt` jen při skutečné změně, zápis hned (ve `vision-app` `editVision()`: aktivní vize přes živý buffer + `flushEdit()`, jiná vize přes uložený záznam). Když záznam mezitím zmizel (smazaný na jiném zařízení), text se potichu nezahodí (`lostText` → `customAlert` s textem).
+- **Nová položka vzniká v editoru** (`addBlock()` → `openBlockEditor(null, …)`); prázdná se nevytvoří.
+- Mobil: `meta viewport … interactive-widget=resizes-content` + `--vvh` (`trackVisualViewport`, drží otevřený řádek nad klávesnicí) → modal se vejde nad klávesnici.
+- Jednořádková pole, která se píšou pořád (název vize), a editor průvodce ve `vision-app` zůstávají inline.
+- Změna v enginu editoru (`startLineEdit`, `noteGroupEnd`, `renderChkList`, …) patří do **obou** míst: `todo-app` (dialog položky, id `itemEdit…` / `ie…`) i sdílený blok (id `mdEd…`, stejné funkce). Sdílený blok nemá části vázané na todo (úkoly bloku, délky, pin).
+- Šablona: příklad `openLibItemEditor()` v APP LOGIC (pole name + note) — při kopírování uprav pole podle dat appky a obnov i živý buffer otevřené položky (komentář `APP LOGIC` v `onSave`).
 
 ---
 
@@ -295,7 +323,7 @@ API tvar (GET `…/gists/{id}` → `files['APP_NAME-sync.json'].content`; PATCH 
 | pracovní dny | week key | union (zatím) |
 | ukazatele hodnocení (`evalMetrics` v `todo-app`, v `settings`) | — | **LWW celého seznamu** (jeden `mt` na `{ list, mt }`, bez tombstonů — odebrání = novější seznam). Do payloadu jde až po první úpravě (`mt > 0`); ukazatel drží `key` i přes přejmenování, odebraný jen zmizí z nabídky, hodnoty v `evals` zůstávají |
 | pořadí typů bloků (`blockTypeOrder`) | — | **nesynchronizuje se** (kosmetické) |
-| zobrazení popisu položky v `todo-app` (⟨⟩ zdroj, skrýt hotové, záložka Text/Checklist, sbalené nadpisy `fold` — klíč = úroveň + text nadpisu + pořadí shodných) | `i:<id>` / `r:<recurId>` | **nesynchronizuje se** (kosmetické, jen `todo-app-v1-item-view` v localStorage) — na položce by přepnutí záložky razítkovalo `mt` celého dne a LWW by mohlo přebít skutečnou editaci z jiného zařízení |
+| zobrazení popisu položky v `todo-app` (⟨⟩ zdroj, skrýt hotové, záložka Text/Checklist, sbalené nadpisy `fold` — klíč = úroveň + text nadpisu + pořadí shodných) | `i:<id>` / `r:<recurId>` | **nesynchronizuje se** (kosmetické, jen `todo-app-v1-item-view` v localStorage) — na položce by přepnutí záložky razítkovalo `mt` celého dne a LWW by mohlo přebít skutečnou editaci z jiného zařízení. Totéž v textovém editoru `vision-app` / `_template` (`APP_NAME-text-view`, klíč `viewKey|pole`) |
 | připnutí položky do hlavičky v `todo-app` (`pin: { all, at }` na položce inboxu / Later / dne) | — | **synchronizuje se s položkou** (součást jejího obsahu → inbox LWW po položce, den/měsíc LWW celého záznamu; pin je vědomá a vzácná akce, ne kosmetika). Kopie (duplikát, šablona, plán) pin nedědí. `all` = vidět ve všech oknech: cizí okna se čtou přímo z jejich localStorage a klik otevře detail **v aktuálním okně, bez přepnutí** (`openForeignPin` + `FXCTX`). Záznam (položka inboxu / měsíc / den) se před otevřením dotáhne z gistu cizího okna (`foreignPull` — lokální kopie je jen tak čerstvá jako poslední návštěva okna), uložení ho zapíše do localStorage toho okna a samostatně patchne **jen ten záznam** do jeho gistu (`foreignPush`: GET → LWW po záznamu → PATCH, zbytek gistu beze změny; co neprojde, odejde s vlastním syncem okna při jeho otevření). Tombstony/baseline cizího okna se nedotýká — detail proto záznam nepřidá, nesmaže ani nepřesune: smazat, přesunout, pravidlo opakování a typ bloku jen ve vlastním okně (tlačítko ↗ v detailu) |
 | značka „⧉ copy as text“ ve `workout-app` (`copyMarks`, volba „new since copy“ v logu a body) | druh (`log` / `body`) | **LWW po druhu** (`mt` = čas kopírování). Obsah = **ID záznamů**, které poslední kopírování pokrylo, ne čas — „nové“ je, co v seznamu chybí, takže záznam, který se z druhého zařízení dosynchronizuje až po kopírování, je pořád nový. Úprava už zkopírovaného záznamu nový záznam nedělá (přejmenování cviku razítkuje `mt` u mnoha záznamů logu). Při kopírování se k ID tohoto zařízení přidají ID z předchozí značky, která tu ještě nejsou (do měsíce od vzniku), aby LWW nezahodilo, co pokrylo druhé zařízení. Značku posune jen kopírování, které vzalo vše až do teď (ne s hledáním, ▤ ani s rozsahem body končícím v minulosti). Zvolený rozsah (`workout-copy-range`) se **nesynchronizuje** |
 
@@ -364,13 +392,18 @@ GitHub gist drží historii revizí (každý push = revize). Tlačítko „⏱ v
 
 **Mapování force-overwrite je per-app:** `todo-app` přes společný `importRecordWins()`/`importStamp()` (ve force režimu vrací vždy `true` / `now`); `tea-app` přes vlastní `doRestoreImport()` (overwrite by id — jeho běžný import jinak jede přes name-dedup + merge akce, ne LWW); `dip-app` přes běžný `doImport()`, který tam nahrazuje podle `id` a razítkuje `mt = now` vždy — restore režim (`importForceRestore`) mění jen nadpis, nápovědu a hlášku, shodné záznamy se nerazítkují (`sameRec`). `_template` má prohlížení + preview + filtr, ale **force-restore mapování zatím ne** — portovat na pokyn.
 
-### Historie položky a koš smazaných (jen `todo-app`)
+### Historie položky a koš smazaných (`todo-app`, `vision-app`, `_template`)
+
+Body níže popisují `todo-app`. `vision-app` a `_template` mají totéž jako **sdílený blok** (stejný kód v obou, liší se jen `LOCAL_DB` a texty) s háčky v APP LOGIC:
+- **⏱ historie** = obecné `openItemHistory(spec)`: `keyOf(rec)` → `{ ok, present, rmt, sig, item }` (rmt = `mt` záznamu, který položku drží; sig = `canonJson` obsahu), `nowSig`, `line` / `summary` / `body` / `diff`, `restore(item)` (obyčejná editace, razítkuje), `onClose` (vrátí se tam, odkud se otevřela — editor). Otevírá se tlačítkem ⏱ v textovém editoru. Volitelné **`sigSpan`**: úsek nejvýš tolika revizí se přeskočí nečtený i při jiném `rmt`, když text na obou koncích sedí — `vision-app` (24), protože vize je jeden synchronizovaný záznam a její `mt` se mění skoro s každým uploadem (bez toho se čte skoro každá revize). Cena: verze, která žila kratší dobu a pak se vrátila přesně zpět (A → B → A), se může přehlédnout. V šabloně je položka sama záznamem → `sigSpan` netřeba.
+- **🗑 koš:** po `init()` `trashWatch(['saveLibrary', 'saveArchive'])` (obalí save-funkce sledovaných kolekcí) + `trashRebase()`; háčky `trashSnapshot()` (Map klíč → `{ kind, key, pos, parent, keep, item }` — `parent` = část záznamu odchází s ním, `keep:false` = prázdné, neukládat), `trashPutBack(entry)`, `trashPlace` / `trashLine` / `trashSummary` / `trashBody`. Vrácení = obyčejná editace s `mt = now` (projde přes tombstone); obsazené `id` → kopie s novým `id`; archiv v šabloně vrací vždy s novým `id` (append-only union + tombstone by staré `id` zase smazal). `vision-app` hlídá vize, jejich bloky a projekty a uložené verze.
+- **Sync IIFE** exportuje `window.revHistoryReady` / `revCommitsPage` / `revLoad` / `syncApplyingRemote`; `autoImportSilent` na začátku volá `flushPendingSave()` (čekající debounced uložení by jinak po mergi vrátilo živý buffer na starý stav) a `trashFlush()`. IndexedDB `<app>-local` (`vision-local`, `APP_NAME-local`).
 
 - **⏱ history v detailu položky** (Inbox, den, Later, záznam v Done; ne cizí okno, šablona ani stand-in) = verze **jedné položky** z revizí gistu aktivního okna — nic se kvůli tomu neukládá ani nesynchronizuje navíc. Revize se půlí (`ihRun`): kde má záznam držící položku na obou koncích úseku **stejné `mt`** (položka inboxu: její vlastní `mt` + jejích úkolů; den / plán / měsíc: `mt` záznamu), úsek se přeskočí nečtený. Proto **každá změna záznamu musí razítkovat `mt`** (to už vyžaduje LWW) — cesta, která by obsah změnila bez razítka, by v historii položky tiše chyběla. Verze = obsah po `normItem` bez `id` / `mt` / `pin` (`ihSig`, klíče seřazené), blok nese i své úkoly. Restore (`ihApplyVersion`) je obyčejná editace přes `ctx` (razítkuje, synchronizuje se); `id`, místo v bloku, `recurId` a pin zůstávají současné.
 - **Revize v IndexedDB** (`todo-app-local` → `revs`, gzip, max. `REV_CACHE_MAX`): revize se nemění, takže se z GitHubu čte jednou (`loadRevision` v sync IIFE — používá ji i ⏱ version history). Obsah gistu nad 1 MB (`truncated`) se dočítá přes `raw_url`, useknutý text se nikdy nevrátí ani neuloží (`gistFileText`).
 - **🗑 koš** (hlavička; IndexedDB `todo-app-local` → `trash`, jen toto zařízení, per okno, 60 dní / 300 položek): porovnání, ne háčky na každé mazání — po uložení inboxu / dnů / Later (`saveInbox` / `saveWeek` / `saveLater` jsou obalené) se položky, které zmizely **všude** (podle `id`), uloží s místem, odkud zmizely; blok jako jedna položka se svými úkoly. Smazání přijaté syncem se označí „removed by sync“ (`window.syncApplyingRemote`). Plány a šablony se nehlídají (jsou to kopie).
 - **Pasti koše:** přesun přes `→ … .del` dává kopii nové `id` → zdroje se přeskočí (`_trashSkip` v `deleteSentSources`); jiný nový přesun s novým `id` musí udělat totéž, jinak skončí v koši jako smazaný. Před výměnou okna `trashFlush()` (poslední smazání patří do koše odcházejícího okna) a po načtení `trashRebase()` — nový kód, který přepíná okno nebo hromadně mění kolekce mimo `activateWindow`, musí baseline taky přenastavit, jinak se vše, co „zmizelo“, uloží do koše. Před slučováním syncu se čekající porovnání provede hned (`trashFlush` v `autoImportSilent`), aby místní smazání nedostalo štítek „by sync“.
-- Test: krok „item history / deleted items“ v `tests/sync/sync_test.py` (jen todo).
+- Test: krok „item history / deleted items“ (todo) a „text history / deleted items“ (vision, template) v `tests/sync/sync_test.py`.
 
 ---
 
