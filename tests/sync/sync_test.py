@@ -36,6 +36,7 @@ APPS = {
                      general=True),
     'vision':   dict(dir='vision-app', prefix='vision-',
                      mk="{ id: %ID%, name: %NAME%, mt: Date.now(), data: JSON.parse(JSON.stringify(getSessionData())) }",
+                     general=True,
                      texthist='vision'),   # text editor + ⏱ history of a block + 🗑 deleted items
     'todo':     dict(dir='todo-app', prefix='todo-app-',
                      mk="{ id: %ID%, name: %NAME%, type: 'day', data: (d => (d.items = stripDone(d.items), d))(getSessionData()), mt: Date.now() }",

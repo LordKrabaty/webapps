@@ -25,7 +25,7 @@ tokeny i data jsou falešné. Návratový kód 0 = vše zelené.
 | join | B se připojí ke stejnému gistu a při startu data stáhne |
 | fresh read | B po editaci na A čte opravdu ze serveru (ne z HTTP cache prohlížeče) a změnu vidí hned |
 | no echo | pull, který přinesl jen data z cloudu, nic nenahrává (jinak přepíše, co mezitím nahrálo druhé zařízení) |
-| general notes | text obecných poznámek z A dorazí na B (`workout`, `tea` — původně nahlášený případ) |
+| general notes | text obecných poznámek z A dorazí na B (`workout`, `tea` — původně nahlášený případ; `vision`) |
 | reload | B načte cloud i po F5 (sessionStorage přežije reload) |
 | read before push | B po zastaralém čtení nejdřív stáhne a sloučí, teprve pak nahraje — editace z A v cloudu zůstane |
 | hidden page | skrytá stránka s čekajícím pushem ho pošle hned (telefon může tab zmrazit) |

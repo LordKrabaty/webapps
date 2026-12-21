@@ -343,6 +343,8 @@ textarea::placeholder{color:var(--mid)}
 .q-block label{font-size:.8rem;font-weight:600;color:var(--black);letter-spacing:.03em}
 .q-hint{font-size:.78rem;color:var(--muted);line-height:1.5;font-style:italic}
 .q-body{font-size:.9rem;line-height:max(1.4,calc(1.7/var(--pzc,1)));color:var(--black);border:var(--b);border-radius:var(--r);padding:calc(.55rem/var(--pzc,1)) calc(.6rem/var(--pzc,1));min-height:4.5rem}
+.gen-body{min-height:12rem}   /* the General tab's notebook — a bigger target to tap into than one answer */
+.imp-peek{font-size:.76rem;color:var(--muted);margin:.15rem 0 0 1.6rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}   /* import: the start of the general notes in the file */
 
 /* project pool */
 .proj-sec-h{font-size:.72rem;font-weight:600;color:var(--muted);letter-spacing:.07em;text-transform:uppercase;margin:.7rem 0 .45rem}
@@ -839,16 +841,25 @@ input.proj-done-date:focus-visible{color:var(--black);border-bottom:1.5px solid 
         <svg viewBox="0 0 24 24"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
       </button>
     </div>
-    <div class="card-title"><span class="card-title-text">Versions</span></div>
+    <div class="card-title"><span class="card-title-text" id="notesTitle">Versions</span></div>
+    <div class="notes-tabs">
+      <button class="notes-tab active" id="ntab-library" onclick="switchNotesTab('library')">Versions</button>
+      <button class="notes-tab" id="ntab-general" onclick="switchNotesTab('general')" title="general notes — one notebook shared by all visions (synced)">General</button>
+    </div>
     <!-- VERSIONS / VISIONS -->
     <div class="notes-pane active" id="npane-library" style="overflow-y:auto">
       <div class="lib-cat-header">VISIONS</div>
       <div id="visionList"></div>
       <button class="btn-lib" onclick="newVision()" style="margin:.4rem 0 .2rem">+ new vision</button>
+      <button class="btn-lib primary" onclick="saveVersion()" style="margin:.2rem 0 .2rem">📸 save version</button>
       <div class="lib-cat-header">VERSIONS <span class="ver-hdr-dot" id="verHdrDot" style="display:none"></span></div>
       <div id="versionStatus"></div>
       <div id="versionList"></div>
-      <button class="btn-lib primary" onclick="saveVersion()" style="margin-top:.4rem">📸 save version</button>
+    </div>
+    <!-- GENERAL — one markdown notebook shared by all visions, synced as one record (general = { text, mt }) -->
+    <div class="notes-pane" id="npane-general" style="overflow-y:auto">
+      <p class="q-hint">One notebook for all visions — ideas, notes, what to read or try. It is not part of a vision nor of its saved versions.</p>
+      <div id="generalBody"></div>
     </div>
   </div>
 </div>
@@ -865,6 +876,9 @@ input.proj-done-date:focus-visible{color:var(--black);border-bottom:1.5px solid 
     <div class="modal-list" id="exportArchList"></div>
     <label style="display:flex;align-items:center;gap:.5rem;margin-top:.7rem;font-size:.82rem;color:var(--black);cursor:pointer">
       <input type="checkbox" id="exportGuideCb" checked onchange="exportGuide=this.checked"> Include the guide
+    </label>
+    <label style="display:flex;align-items:center;gap:.5rem;margin-top:.35rem;font-size:.82rem;color:var(--black);cursor:pointer">
+      <input type="checkbox" id="exportGeneralCb" checked onchange="exportGeneral=this.checked"> Include the general notes
     </label>
     <div style="margin-top:.8rem">
       <label style="font-size:.78rem;color:var(--muted)">File name</label>
@@ -976,6 +990,13 @@ input.proj-done-date:focus-visible{color:var(--black);border-bottom:1.5px solid 
       <label style="display:flex;align-items:center;gap:.5rem;margin-top:.4rem;font-size:.82rem;color:var(--black);cursor:pointer">
         <input type="checkbox" id="importGuideCb" checked> Import the guide <span style="color:var(--muted)">(replaces yours)</span>
       </label>
+    </div>
+    <!-- general notes: offered only when the file's text differs from ours (parseImportJson) -->
+    <div id="importGeneralSection" style="display:none">
+      <label style="display:flex;align-items:center;gap:.5rem;margin-top:.4rem;font-size:.82rem;color:var(--black);cursor:pointer">
+        <input type="checkbox" id="importGeneralCb"> Import the general notes <span style="color:var(--muted)" id="importGeneralState"></span>
+      </label>
+      <p class="imp-peek" id="importGeneralPeek"></p>
     </div>
     <div class="modal-row modal-foot" id="importActions" style="display:none">
       <button class="modal-btn" onclick="closeModal('importModal')">cancel</button>
@@ -1137,7 +1158,8 @@ input.proj-done-date:focus-visible{color:var(--black);border-bottom:1.5px solid 
 // merge keeps whole objects (identity normalize) → additive fields round-trip
 // losslessly; if you add a whitelisting normalizer, spread the original first
 // ({ ...it, …known }) so it never strips unknown/newer fields.
-const APP_SCHEMA = 6;   // v6: vision data carries project categories (data.cats, a project's cats) — older clients rebuild data without data.cats and would drop it on push
+const APP_SCHEMA = 7;   // v7: general notes (general = { text, mt }) synced as a single LWW object — older clients lack it and would drop it on push
+                        // v6: vision data carries project categories (data.cats, a project's cats) — older clients rebuild data without data.cats and would drop it on push
                         // v5: date of birth (mmbirth) synced as a single LWW object — older clients lack it and would drop it on push
                         // v4: vision data carries a per-vision project pool (data.projects) — older clients rebuild data without it and would drop it on push
                         // v3: editable guide synced as a single LWW object — older clients lack it and would drop it on push
@@ -1149,6 +1171,7 @@ const ARCHIVE_KEY = 'vision-v1-archive';
 const GUIDE_KEY   = 'vision-v1-guide';
 const COLLAPSED_KEY = 'vision-collapsed';   // ids collapsed to their name — per-device UI pref, not synced
 const MMBIRTH_KEY = 'vision-v1-mmbirth';    // date of birth (synced LWW object { mt, birth })
+const GENERAL_KEY = 'vision-v1-general';    // general notes — one notebook for all visions (synced LWW object { text, mt })
 
 // ── STATE ──────────────────────────────────────────────────────────────────
 let library = [], activeLibId = null;
@@ -1171,6 +1194,8 @@ function saveCollapsed() { try { localStorage.setItem(COLLAPSED_KEY, JSON.string
 let guide = null;                // editable guide rail: { mt, sections:[{h, items:[...]}] }
 let guideEditing = false;
 let mmBirth = '', mmBirthMt = 0; // memento-mori date of birth (YYYY-MM-DD) — synced as a single LWW object { mt, birth }
+let general = { text:'', mt:0 }; // General tab: one markdown notebook shared by all visions — synced as a single LWW object
+const GENERAL_PH = 'One notebook for all visions — ideas, notes, what to read or try… Tap to write; markdown works (? in the editor for help).';
 let previewId = null;            // id of the snapshot currently previewed (null = editing)
 let _focusSnap = null, _pushedThisFocus = false;   // undo coalescing across a typing session
 let strengths = { q1:'', q2:'', q3:'' };   // live answers of the Strengths tab (markdown texts)
@@ -1468,7 +1493,7 @@ function updateUndoBtn() {
 // ── CLEAR STORAGE ─────────────────────────────────────────────────────────
 function clearStorage() { el('clearStorageModal').classList.add('open'); }
 function toggleAllClear() {
-  const boxes = ['clr-session','clr-library','clr-archive','clr-guide','clr-appearance'].map(id => el(id));
+  const boxes = ['clr-session','clr-library','clr-archive','clr-guide','clr-general','clr-appearance'].map(id => el(id));
   const anyUnchecked = boxes.some(b => !b.checked);
   boxes.forEach(b => b.checked = anyUnchecked);
 }
@@ -1478,19 +1503,20 @@ async function doSelectiveClear() {
   if (el('clr-library').checked)    toDelete.push('vision-v1-library');
   if (el('clr-archive').checked)    toDelete.push('vision-v1-archive');
   if (el('clr-appearance').checked) toDelete.push('vision-fs','vision-dark','vision-panel-fs','vision-collapsed');
-  const clearGuide = el('clr-guide').checked;
+  const clearGuide = el('clr-guide').checked, clearGeneral = el('clr-general').checked;
   // clearing a synced collection → reset the sync baseline so the state is cleanly downloaded from the cloud after reload
   // (otherwise stale knownIds would generate mass tombstones and delete data on other devices too)
   if (el('clr-library').checked || el('clr-archive').checked) {
     toDelete.push('vision-syncknown');
     try { sessionStorage.removeItem('vision-cloud-checked'); } catch(e) {}
   }
-  if (!toDelete.length && !clearGuide) { closeModal('clearStorageModal'); return; }
+  if (!toDelete.length && !clearGuide && !clearGeneral) { closeModal('clearStorageModal'); return; }
   closeModal('clearStorageModal');
   if (!await customConfirm('Really delete the selected data?','delete')) return;
   // guide is a single LWW object: empty it with a fresh mt so the deletion wins and propagates,
   // instead of just dropping the local key (the cloud would re-fill it on the next sync)
   if (clearGuide) { guide = { mt: Date.now(), sections: [] }; saveGuide(); }
+  if (clearGeneral) { general = { ...general, text: '', mt: Date.now() }; saveGeneral(); }   // the same for the general notes
   try { toDelete.forEach(k => localStorage.removeItem(k)); } catch(e) {}
   location.reload();
 }
@@ -1686,12 +1712,13 @@ function toggleNewMenu(e) {
 function closeNewMenu() { const m = el('newMenu'); if (m) m.style.display = 'none'; }
 
 // ── EXPORT ────────────────────────────────────────────────────────────────
-let exportSelected = new Set(), exportArchSelected = new Set(), exportGuide = true;
+let exportSelected = new Set(), exportArchSelected = new Set(), exportGuide = true, exportGeneral = true;
 function openExportModal() {
   exportSelected = new Set(library.map(e => e.id));
   exportArchSelected = new Set(archive.map(e => e.id));
-  exportGuide = true;
+  exportGuide = true; exportGeneral = true;
   const gcb = el('exportGuideCb'); if (gcb) gcb.checked = true;
+  const ncb = el('exportGeneralCb'); if (ncb) ncb.checked = true;
   el('exportList').innerHTML = library.length
     ? library.map(e => `<label class="modal-item sel" id="ei-${esc(e.id)}"><input type="checkbox" checked onchange="toggleExportSel(${jsArg(e.id)},this.checked)" />${esc(e.name||String(e.id))}</label>`).join('')
     : '<p style="padding:.2rem;font-size:.82rem;color:var(--muted)">Library is empty.</p>';
@@ -1727,7 +1754,7 @@ function doExport() {
   const items = library.filter(e => exportSelected.has(e.id));
   const archItems = archive.filter(e => exportArchSelected.has(e.id));
   if (!items.length && !archItems.length) { customAlert('Nothing is selected.'); return; }
-  const json = JSON.stringify({v:1, schema: APP_SCHEMA, items, archive: archItems, ...(exportGuide ? { guide } : {}), mmbirth: { mt: mmBirthMt, birth: mmBirth }}, null, 2);
+  const json = JSON.stringify({v:1, schema: APP_SCHEMA, items, archive: archItems, ...(exportGuide ? { guide } : {}), ...(exportGeneral ? { general } : {}), mmbirth: { mt: mmBirthMt, birth: mmBirth }}, null, 2);
   const rawName = (el('exportFilename').value.trim() || 'export');
   const fname = rawName.endsWith('.json') ? rawName : rawName+'.json';
   let downloaded = false;
@@ -1757,14 +1784,15 @@ function copyExportText() {
 }
 
 // ── IMPORT ────────────────────────────────────────────────────────────────
-let importData = [], importSelected = new Set(), importArchiveData = [], importGuideData = null, importMmbirth = null;
+let importData = [], importSelected = new Set(), importArchiveData = [], importGuideData = null, importMmbirth = null, importGeneralData = null;
 function openImportModal() {
-  importData = []; importSelected = new Set(); importGuideData = null; importMmbirth = null;
+  importData = []; importSelected = new Set(); importGuideData = null; importMmbirth = null; importGeneralData = null;
   el('importModal').classList.remove('from-cloud');
   el('importModal').querySelector('h2').textContent = 'Import';
   el('importFile').value = ''; el('importPaste').value = '';
   el('importList').innerHTML = ''; el('importItemSection').style.display = 'none';
   el('importGuideSection').style.display = 'none';
+  el('importGeneralSection').style.display = 'none';
   el('importActions').style.display = 'none';
   el('importCancel').style.display = 'flex';
   el('importModal').classList.add('open');
@@ -1787,6 +1815,16 @@ function parseImportJson(text) {
     el('importItemSection').style.display = 'block';
     const gSec = el('importGuideSection'), gCb = el('importGuideCb');
     if (importGuideData) { gSec.style.display = 'block'; if (gCb) gCb.checked = true; } else { gSec.style.display = 'none'; }
+    // general notes are ONE text: offered only when the file's differs from ours, ticked when ours is empty or older
+    const gn = parsed.general;
+    importGeneralData = (gn && typeof gn === 'object' && typeof gn.text === 'string' && gn.text.trim() && gn.text !== general.text) ? normGeneral(gn) : null;
+    if (importGeneralData) {
+      const st = !general.text.trim() ? 'new' : importGeneralData.mt > (+general.mt || 0) ? 'newer' : 'older';
+      el('importGeneralCb').checked = st !== 'older';
+      el('importGeneralState').textContent = st === 'new' ? '(you have none)' : '(replaces yours — the file’s are ' + st + ')';
+      el('importGeneralPeek').textContent = importGeneralData.text.trim().replace(/\s+/g, ' ').slice(0, 200);   // .textContent: never through HTML
+      el('importGeneralSection').style.display = 'block';
+    } else el('importGeneralSection').style.display = 'none';
     el('importActions').style.display = 'flex';
     el('importCancel').style.display = 'none';
   } catch(err) {
@@ -1803,7 +1841,8 @@ function previewImport() {
 function toggleImportSel(id, on) { on ? importSelected.add(id) : importSelected.delete(id); el('ii-'+id)?.classList.toggle('sel', on); }
 function doImport() {
   const toAdd = importData.filter(x => importSelected.has(x.id));
-  if (!toAdd.length) { customAlert('Nothing is selected.'); return; }
+  const wantGeneral = !!importGeneralData && el('importGeneralCb').checked;
+  if (!toAdd.length && !wantGeneral) { customAlert('Nothing is selected.'); return; }
   // dedup by id — update an existing item in place, do not duplicate; mt = now (import wins on sync)
   let added = 0, updated = 0;
   toAdd.forEach(t => {
@@ -1836,13 +1875,15 @@ function doImport() {
     mmBirth = importMmbirth.birth || ''; mmBirthMt = +importMmbirth.mt || 0;
     saveBirth(); renderMemento();
   }
+  // general notes — a chosen import replaces ours, stamped mt=now so it also propagates (an explicit choice beats the local copy)
+  if (wantGeneral) { general = { ...importGeneralData, mt: Date.now() }; saveGeneral(); renderGeneral(); }
   // if the active vision was overwritten by the import, refresh the live editor buffer
   const ae = library.find(e => String(e.id) === String(activeLibId));
   if (ae) applySessionData(ae.data);
   exitPreview();
   renderLibrary();
   closeModal('importModal');
-  showSave('↓ imported: ' + (added + updated) + ' vision' + ((added+updated)!==1?'s':'') + (updated ? ' (' + updated + ' updated)' : '') + (arcAdded ? ' + ' + arcAdded + ' versions' : '') + (guideImported ? ' + guide' : ''));
+  showSave('↓ imported: ' + (added + updated) + ' vision' + ((added+updated)!==1?'s':'') + (updated ? ' (' + updated + ' updated)' : '') + (arcAdded ? ' + ' + arcAdded + ' versions' : '') + (guideImported ? ' + guide' : '') + (wantGeneral ? ' + general notes' : ''));
 }
 
 // ══ TEXT EDITOR (markdown) · LOCAL STORE · ⏱ ITEM HISTORY · 🗑 DELETED ITEMS ═════════════════
@@ -4501,6 +4542,7 @@ function init() {
   loadArchive();
   loadCollapsed();
   loadBirth();
+  loadGeneral(); renderGeneral();
   loadGuide(); renderGuide();
   initBlockDnd();
   const restored = loadSession();
@@ -4597,6 +4639,56 @@ function applySessionData(d) {
   renderCurrentProjects();
   renderStrengths();
   updateMainTitle();
+}
+
+// ── general notes — the General tab: one markdown notebook shared by all visions (as in workout-app / tea-app) ──
+// Stored and synced as ONE object { text, mt }: whole-object LWW by mt, like the date of birth. Not part of a vision,
+// so neither its undo nor its saved versions hold it — the ⏱ history of the text (gist revisions) does.
+function generalTextOf(g) { return (g && typeof g === 'object' && typeof g.text === 'string') ? g.text : ''; }
+function normGeneral(g) { return (g && typeof g === 'object') ? { ...g, text: generalTextOf(g), mt: +g.mt || 0 } : { text:'', mt:0 }; }   // spread → unknown/newer fields survive
+function loadGeneral() { let g = null; try { g = JSON.parse(localStorage.getItem(GENERAL_KEY) || 'null'); } catch(e) {} general = normGeneral(g); }
+function saveGeneral() { try { localStorage.setItem(GENERAL_KEY, JSON.stringify(general)); } catch(e) {} }   // wrapped → autoSyncOnSave
+// a new text from the editor (or a version put back): stamped and stored at once — it syncs like any other edit.
+// → false when it is the text there already (nothing stamped, so an unchanged save never beats a newer cloud copy)
+function setGeneralText(v) {
+  v = v == null ? '' : String(v);
+  if (v === general.text) return false;
+  general = { ...general, text: v, mt: Date.now() };
+  saveGeneral(); renderGeneral();
+  return true;
+}
+function renderGeneral() {
+  const w = el('generalBody'); if (!w) return;
+  w.innerHTML = `<div class="q-body gen-body md md-view md-click" tabindex="0" onclick="if(!mdLinkTapped(event))openGeneralEditor(mdLineAt(event))">${mdViewHtml(general.text, GENERAL_PH)}</div>`;
+}
+function openGeneralEditor(line) {
+  openMdEditor({
+    title: 'General', kind: 'general notes',
+    fields: [{ key:'text', kind:'md', hint:'One notebook for all visions — not part of a vision nor of its saved versions.', value: general.text, placeholder: GENERAL_PH }],
+    focus: { key:'text', line },
+    viewKey: 'general',
+    onSave: v => { if (setGeneralText(v.text)) showSave('✓ saved'); },
+    history: () => openGeneralHistory(() => openGeneralEditor(null))
+  });
+}
+// ⏱ the versions of the general notes, from the gist's revisions — the object's own mt tells which stretches to skip
+function openGeneralHistory(onClose) {
+  const itemOf = g => (g && typeof g === 'object' && typeof g.text === 'string') ? { text: g.text } : null;
+  openItemHistory({
+    sub: 'general notes · one notebook for all visions',
+    keyOf: rec => {
+      if (!rec || typeof rec !== 'object') return { ok: false };
+      const it = itemOf(rec.general);   // a revision without them: written before they existed
+      return it ? { ok: true, present: true, rmt: +rec.general.mt || 0, sig: canonJson(it), item: it } : { ok: true, present: false };
+    },
+    nowSig: () => canonJson({ text: general.text }),
+    line: it => textHistLine('general', it),
+    summary: it => [textLines(it.text)],
+    body: it => textHistBody('general', it),
+    diff: (a, b) => String(a.text || '') !== String(b.text || '') ? 'text' : 'nothing',
+    restore: it => { setGeneralText(it.text); return true; },   // an ordinary edit: stamped, synced; the history says "put back"
+    onClose
+  });
 }
 
 // ── memento mori — life in weeks ──
@@ -5307,6 +5399,16 @@ function switchMainTab(t) {
   });
   if (t === 'memento') renderMemento();
 }
+// the right panel: Versions (the visions + their saved versions) / General (the shared notebook)
+function switchNotesTab(t) {
+  ['library','general'].forEach(x => {
+    const tab = el('ntab-'+x), pane = el('npane-'+x);
+    if (tab) tab.classList.toggle('active', x===t);
+    if (pane) pane.classList.toggle('active', x===t);
+  });
+  const ti = el('notesTitle'); if (ti) ti.textContent = t === 'general' ? 'General' : 'Versions';
+  if (t === 'general') renderGeneral();
+}
 
 // ── visions list ──
 function renderVisions() {
@@ -5860,6 +5962,7 @@ function openTextHistory(t, onClose) {
       <label class="modal-item"><input type="checkbox" id="clr-library" checked><span>visions</span></label>
       <label class="modal-item"><input type="checkbox" id="clr-archive" checked><span>saved versions</span></label>
       <label class="modal-item"><input type="checkbox" id="clr-guide"><span>guide (clears it everywhere)</span></label>
+      <label class="modal-item"><input type="checkbox" id="clr-general"><span>general notes (clears them everywhere)</span></label>
       <label class="modal-item"><input type="checkbox" id="clr-appearance"><span>appearance settings (font, dark mode)</span></label>
     </div>
     <div class="modal-row" style="margin-top:.25rem">
@@ -6129,15 +6232,16 @@ function openTextHistory(t, onClose) {
     return removed;
   }
   // summary signature of the state (incl. mt and tombstones) to detect a cloud↔local difference
-  function sigOf(items, arch, tomb, gd, bMt) {
+  function sigOf(items, arch, tomb, gd, bMt, gn) {
     const idS  = arr => arr.map(x => String((x && x.id) || '') + '@' + ((x && x.mt) || 0)).sort().join(',') + ':' + arr.length;
     const tS   = o => Object.keys(o || {}).sort().join(',');
     // APP LOGIC: add other synced collections to the signature (always with mt!), otherwise their edits will not be pulled
-    // archive is LWW too (incl. mt) so version renames/notes propagate; guide + date-of-birth are single LWW objects
-    return [idS(items), idS(arch), tS(tomb), 'g' + ((gd && gd.mt) || 0), 'b' + (bMt || 0)].join('||');
+    // archive is LWW too (incl. mt) so version renames/notes propagate; guide, date of birth and general notes are single
+    // LWW objects (general notes missing from a payload — an older build — count as mt 0, like never-edited ones)
+    return [idS(items), idS(arch), tS(tomb), 'g' + ((gd && gd.mt) || 0), 'b' + (bMt || 0), 'n' + ((gn && +gn.mt) || 0)].join('||');
   }
-  function localSig() { return sigOf(library, archive, tombstones, guide, mmBirthMt); }
-  function cloudSig(r) { return sigOf(r.items || r.teas || [], r.archive || [], r.tombstones || {}, r.guide, r.mmbirth && r.mmbirth.mt); }
+  function localSig() { return sigOf(library, archive, tombstones, guide, mmBirthMt, general); }
+  function cloudSig(r) { return sigOf(r.items || r.teas || [], r.archive || [], r.tombstones || {}, r.guide, r.mmbirth && r.mmbirth.mt, r.general); }
 
   // the toolbar button is also a status indicator
   function updateAutoSyncBtn() {
@@ -6179,7 +6283,7 @@ function openTextHistory(t, onClose) {
   // autosync uploads the whole state + tombstones (not a selection like doCloudUpload)
   function buildAutoPayload() {
     // APP LOGIC: add other synced collections (settings, days, inbox…)
-    return { v:1, schema: APP_SCHEMA, items: library, archive: archive, guide: guide, mmbirth: { mt: mmBirthMt, birth: mmBirth }, tombstones: tombstones, device: getDeviceName() };
+    return { v:1, schema: APP_SCHEMA, items: library, archive: archive, guide: guide, mmbirth: { mt: mmBirthMt, birth: mmBirth }, general: general, tombstones: tombstones, device: getDeviceName() };
   }
   function scheduleAutoPush() {
     if (!autosyncEnabled() || !hasToken()) return;
@@ -6312,6 +6416,13 @@ function openTextHistory(t, onClose) {
       mmBirth = record.mmbirth.birth || ''; mmBirthMt = +record.mmbirth.mt || 0;
       birthChanged = true; updated++;
     }
+    // general notes — single LWW object (newer mt wins); a payload without them (older build) leaves ours alone
+    let generalChanged = false;
+    const cgn = record.general;
+    if (cgn && typeof cgn === 'object' && typeof cgn.text === 'string' && (+cgn.mt || 0) > (+general.mt || 0)) {
+      general = normGeneral(cgn);   // spread → unknown/newer fields survive
+      generalChanged = true; updated++;
+    }
     // APP LOGIC: merge other collections here — arrays by id/data via lwwMerge(...), object-maps (blocks) with a custom merge
 
     // if the merge changed the active vision (or it was deleted), refresh the live editor buffer,
@@ -6333,6 +6444,7 @@ function openTextHistory(t, onClose) {
     if (added || updated || removed) {
       saveLibrary(); saveArchive();
       if (guideChanged) { saveGuide(); renderGuide(); }
+      if (generalChanged) { saveGeneral(); renderGeneral(); }
       if (birthChanged) { saveBirth(); renderMemento(); }
       else { const mp = document.getElementById('mpane-memento'); if (mp && mp.classList.contains('active')) renderMemento(); }   // ★ / versions from another device
       if (typeof renderLibrary === 'function') renderLibrary();
@@ -6465,7 +6577,7 @@ function openTextHistory(t, onClose) {
     const items    = library.filter(e => exportSelected.has(e.id));
     const archItems = archive.filter(e => exportArchSelected.has(e.id));
     if (!items.length && !archItems.length) { customAlert('Nothing is selected.'); return; }
-    const payload = {v:1, schema: APP_SCHEMA, items, archive: archItems, ...(exportGuide ? { guide } : {}), mmbirth: { mt: mmBirthMt, birth: mmBirth }};
+    const payload = {v:1, schema: APP_SCHEMA, items, archive: archItems, ...(exportGuide ? { guide } : {}), ...(exportGeneral ? { general } : {}), mmbirth: { mt: mmBirthMt, birth: mmBirth }};
     if (gistId && !await manualUploadOk(gistId, token)) return;   // newer / unreadable cloud → ask first (the export modal stays open on "cancel")
     closeModal('exportModal');
     showSyncTooltip('↑ uploading…');
@@ -6722,7 +6834,7 @@ function openTextHistory(t, onClose) {
   loadTombstones(); loadKnownIds();
   // wrap the persistent save functions so deletions also trigger reconcile (tombstone) + push
   // APP LOGIC: add here the save functions of other synced collections (saveInbox, saveBlockTypes…)
-  ['saveLibrary','saveArchive','saveGuide','saveBirth'].forEach(fn => {
+  ['saveLibrary','saveArchive','saveGuide','saveBirth','saveGeneral'].forEach(fn => {
     const orig = window[fn];
     if (typeof orig === 'function') window[fn] = function() { const r = orig.apply(this, arguments); try { autoSyncOnSave(); } catch(e) {} return r; };
   });
