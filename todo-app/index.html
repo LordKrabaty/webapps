@@ -1447,6 +1447,7 @@ textarea::placeholder{color:var(--mid)}
               <button class="btn-io" id="ieBtnH1" onmousedown="event.preventDefault()" onclick="mdHeadingLine(noteField(),1)" title="heading — # text (press again to take it off; Ctrl+H steps # → ## → off)">H1</button>
               <button class="btn-io" id="ieBtnH2" onmousedown="event.preventDefault()" onclick="mdHeadingLine(noteField(),2)" title="sub-heading — ## text (press again to take it off; Ctrl+H steps # → ## → off)">H2</button>
               <button class="btn-io" id="ieBtnChk" onmousedown="event.preventDefault()" onclick="toggleChkOnSelection()" title="checklist item — - [ ] text, on the current line or the selected ones (Ctrl+L); Ctrl+Enter ticks it off / back">☑</button>
+              <button class="btn-io" id="ieBtnBul" onmousedown="event.preventDefault()" onclick="toggleBulletOnSelection()" title="bullet — - text, on the current line or the selected ones (press again to take it off)">•</button>
               <button class="btn-io" id="ieBtnBold" onmousedown="event.preventDefault()" onclick="mdWrapSelection(noteField(),'**')" title="bold — **text** (Ctrl+B)"><strong>B</strong></button>
               <button class="btn-io" id="ieBtnItal" onmousedown="event.preventDefault()" onclick="mdWrapSelection(noteField(),'_')" title="italic — _text_ (Ctrl+I)"><em>I</em></button>
             </span>
@@ -3521,7 +3522,7 @@ function noteFieldChanged(f) {
 }
 function updateNoteTools() {
   const on = !!noteField();
-  ['ieBtnH1', 'ieBtnH2', 'ieBtnChk', 'ieBtnBold', 'ieBtnItal']
+  ['ieBtnH1', 'ieBtnH2', 'ieBtnChk', 'ieBtnBul', 'ieBtnBold', 'ieBtnItal']
     .forEach(id => { const b = el(id); if (b) b.disabled = !on; });
 }
 
@@ -3733,19 +3734,19 @@ function lineEditJoin(dir) {
 }
 
 // Enter finishes this line: it snaps back to formatted and a fresh raw line opens under it,
-// carrying the checklist marker on (an empty item ends the list, like in the source field).
+// carrying a list on — checklist, bullet, "1." → "2." (an empty item ends the list, like in the source field).
 function lineEditEnter(box) {
   const start = _lineEdit.start, at = box.selectionStart;
   const before = box.value.slice(0, at), after = box.value.slice(at);
   const from = before.lastIndexOf('\n') + 1;
-  const it = parseChkLine(before.slice(from));
-  if (it && !it.text.trim()) {                       // empty item → drop the marker, stay put
+  const lc = listCont(before.slice(from));
+  if (lc && lc.empty && !after.split('\n')[0].trim()) {   // empty item → drop the marker, stay put
     box.value = before.slice(0, from) + after;
     syncLineEdit(); growLineEdit();
     box.setSelectionRange(from, from);
     return;
   }
-  const prefix = it ? it.indent + '- [ ] ' : '';
+  const prefix = lc ? lc.next : '';
   box.value = before + '\n' + prefix + after;
   syncLineEdit();
   startLineEdit(start + before.split('\n').length, prefix.length);
@@ -5081,7 +5082,7 @@ function mdShortcut(e, f) {
   return false;
 }
 
-// Source mode: Enter on an item line continues the list (an empty item ends it); Shift+Backspace
+// Source mode: Enter on a list line continues the list (an empty item ends it); Shift+Backspace
 // deletes the whole line, as in the formatted view
 function noteKeydown(e, ta) {
   if (mdShortcut(e, ta)) return;
@@ -5106,13 +5107,12 @@ function noteKeydown(e, ta) {
   if (pos !== ta.selectionEnd) return;                       // a selection → plain Enter
   const val = ta.value;
   const from = val.lastIndexOf('\n', pos - 1) + 1;
-  const nl = val.indexOf('\n', pos);
-  const line = val.slice(from, nl < 0 ? val.length : nl);
-  const it = parseChkLine(line);
-  if (!it) return;
+  let to = val.indexOf('\n', pos); if (to < 0) to = val.length;
+  const lc = listCont(val.slice(from, pos));                 // the marker before the caret (at the line's start → plain Enter)
+  if (!lc) return;
   e.preventDefault();
-  if (it.text.trim()) ta.setRangeText('\n' + it.indent + '- [ ] ', pos, pos, 'end');
-  else ta.setRangeText('', from, from + line.length, 'end');  // empty item → drop the marker, end the list
+  if (lc.empty && !val.slice(pos, to).trim()) ta.setRangeText('', from, to, 'end');   // empty item → drop the marker, end the list
+  else ta.setRangeText('\n' + lc.next, pos, pos, 'end');
   noteFieldChanged(ta);
 }
 // Text tab button: current line (or every selected line) plain text ⇄ checklist item.
@@ -5141,6 +5141,44 @@ function toggleChkOnSelection(ta = noteField()) {
   }).join('\n'), from, to, 'end');
   noteFieldChanged(ta);
   ta.focus();
+}
+// • button: current line (or every selected line) plain text ⇄ bullet "- text"; a checklist item or a heading
+// becomes a bullet. Like ☑, it acts on the open line (live mode) or the whole note (source mode).
+const NOTE_BUL_RE = /^(\s*)[-*•](?:\s+|$)/;
+function toggleBulletOnSelection(ta = noteField()) {
+  if (!ta) return;
+  const val = ta.value;
+  const from = val.lastIndexOf('\n', ta.selectionStart - 1) + 1;
+  let to = val.indexOf('\n', Math.max(ta.selectionStart, ta.selectionEnd));
+  if (to < 0) to = val.length;
+  const seg = val.slice(from, to).split('\n');
+  if (seg.length === 1 && !seg[0].trim()) {                         // empty line → start a bullet right there
+    ta.setRangeText(seg[0] + '- ', from, to, 'end');
+    noteFieldChanged(ta); ta.focus(); return;
+  }
+  const isB = ln => !parseChkLine(ln) && NOTE_BUL_RE.test(ln);
+  const toB = seg.some(ln => ln.trim() && !isB(ln));                // any line not a bullet → make bullets, else strip
+  ta.setRangeText(seg.map(ln => {
+    if (!ln.trim()) return ln;
+    if (!toB) return ln.replace(NOTE_BUL_RE, '$1');
+    if (isB(ln)) return ln;
+    const c = parseChkLine(ln); if (c) return c.indent + '- ' + c.text;
+    const h = MD_HEAD_RE.exec(ln); if (h) return h[1] + '- ' + h[3];
+    const m = BULLET_RE.exec(ln); return m[1] + '- ' + m[2];
+  }).join('\n'), from, to, 'end');
+  noteFieldChanged(ta);
+  ta.focus();
+}
+// Enter on a list line: what the next line starts with — a checklist item (unticked), the same bullet, the
+// next number ("1." → "2.") — and whether this one is still empty (then Enter ends the list). null = no list.
+function listCont(ln) {
+  const c = parseChkLine(ln);
+  if (c) return { next: c.indent + '- [ ] ', empty: !c.text.trim() };
+  const b = /^(\s*)([-*•])\s+(.*)$/.exec(ln);
+  if (b) return { next: b[1] + b[2] + ' ', empty: !b[3].trim() };
+  const n = /^(\s*)(\d{1,3})([.)])\s+(.*)$/.exec(ln);
+  if (n) return { next: n[1] + (+n[2] + 1) + n[3] + ' ', empty: !n[4].trim() };
+  return null;
 }
 
 // ☑ next to a preset-note field of the block editor. Typing in it → the current line flips like
@@ -14245,7 +14283,7 @@ window.addEventListener('resize', updateAppGrid);
   <div class="modal" style="max-width:620px;gap:.6rem;max-height:90vh;overflow:hidden">
     <h2>Formatting a description</h2>
     <p>The description stays plain text — the marks below only change how it is <b>shown</b>. Nothing extra is stored, so sync, export and an older version of the app see the same note as always.</p>
-    <p>The text is shown formatted and <b>the line you tap turns into its own markdown</b>, the rest stays formatted; Enter finishes the line and opens the next one, ↑/↓ step between lines, Esc closes the line. <b>Tab</b> nests the line one level deeper under the line above it, <b>Shift+Tab</b> brings it back — the lines indented under it go along (in the ⟨⟩ source field Tab indents the line or every selected one; on the Checklist tab it works while editing an item). <b>⠿</b> in front of a line drags it somewhere else, and what belongs under it goes along: the lines indented deeper under it, the list right under a plain line (<code>Shopping</code> + <code>- milk</code>), a heading’s whole section up to the next heading of its level. A list item dropped into another list takes its depth. The open line also has <b>▲▼</b> (Alt+↑/↓) and <b>×</b>; on the Checklist tab ⠿ and ▲▼ also move an item with the items under it. <b>Shift+Backspace</b> deletes the whole line (in the source field too); a deleted line leaves a <b>↶ restore</b> strip where it was, and Ctrl+Z brings it back as well. <b>▾</b> next to a heading collapses everything under it, up to the next heading of its level (on both tabs, remembered for the item on this device); a collapsed heading shows how many of its items are ticked off, e.g. <code>2/5</code>. The <b>contents</b> button lists the headings — a tap jumps there — and collapses or expands them all. On the Checklist tab the box next to a heading ticks off / unticks everything under it. <b>↩ ↪</b> (Ctrl+Z / Ctrl+Y) undo and redo the changes of the description step by step — typing, deleted or moved lines, ticks, Tab — on both tabs, until the dialog is closed. The <b>⟨⟩ source</b> button puts the whole description into one raw field. Every item remembers on its own how it was left — formatted or source, ticked-off items hidden or shown, Text or Checklist tab (on this device).</p>
+    <p>The text is shown formatted and <b>the line you tap turns into its own markdown</b>, the rest stays formatted; Enter finishes the line and opens the next one (a list goes on: checklist, bullet, <code>1.</code> → <code>2.</code>; an empty item ends it), ↑/↓ step between lines, Esc closes the line. <b>Tab</b> nests the line one level deeper under the line above it, <b>Shift+Tab</b> brings it back — the lines indented under it go along (in the ⟨⟩ source field Tab indents the line or every selected one; on the Checklist tab it works while editing an item). <b>⠿</b> in front of a line drags it somewhere else, and what belongs under it goes along: the lines indented deeper under it, the list right under a plain line (<code>Shopping</code> + <code>- milk</code>), a heading’s whole section up to the next heading of its level. A list item dropped into another list takes its depth. The open line also has <b>▲▼</b> (Alt+↑/↓) and <b>×</b>; on the Checklist tab ⠿ and ▲▼ also move an item with the items under it. <b>Shift+Backspace</b> deletes the whole line (in the source field too); a deleted line leaves a <b>↶ restore</b> strip where it was, and Ctrl+Z brings it back as well. <b>▾</b> next to a heading collapses everything under it, up to the next heading of its level (on both tabs, remembered for the item on this device); a collapsed heading shows how many of its items are ticked off, e.g. <code>2/5</code>. The <b>contents</b> button lists the headings — a tap jumps there — and collapses or expands them all. On the Checklist tab the box next to a heading ticks off / unticks everything under it. <b>↩ ↪</b> (Ctrl+Z / Ctrl+Y) undo and redo the changes of the description step by step — typing, deleted or moved lines, ticks, Tab — on both tabs, until the dialog is closed. The <b>⟨⟩ source</b> button puts the whole description into one raw field. Every item remembers on its own how it was left — formatted or source, ticked-off items hidden or shown, Text or Checklist tab (on this device).</p>
     <div class="modal-scroll">
       <div class="sc-legend">
         <h3>Inside a line</h3>
@@ -14261,8 +14299,8 @@ window.addEventListener('resize', updateAppGrid);
         <table>
           <tr><td><code># Heading</code></td><td>heading — larger, with a rule under it (the <b>H1</b> button, or <b>Ctrl+H</b>)</td></tr>
           <tr><td><code>## Heading</code></td><td>sub-heading — a small spaced-out uppercase label (the <b>H2</b> button; <b>Ctrl+H</b> steps the line <code>#</code> → <code>##</code> → off)</td></tr>
-          <tr><td><code>- text</code></td><td>bullet. Indented under another line (<b>Tab</b>, back with <b>Shift+Tab</b>) it is a sub-item: it moves together with that line.</td></tr>
-          <tr><td><code>[] milk</code> · <code>- [ ] milk</code></td><td>checklist item. Enter continues the list, an empty item ends it; <b>Ctrl+L</b> — or the “☑ checklist line” button — turns the current line (or the selected ones) into items and back. On the Checklist tab <b>Ctrl+L</b> adds a new item.</td></tr>
+          <tr><td><code>- text</code></td><td>bullet — the <b>•</b> button. Indented under another line (<b>Tab</b>, back with <b>Shift+Tab</b>) it is a sub-item: it moves together with that line.</td></tr>
+          <tr><td><code>[] milk</code> · <code>- [ ] milk</code></td><td>checklist item. <b>Ctrl+L</b> — or the <b>☑</b> button — turns the current line (or the selected ones) into items and back. On the Checklist tab <b>Ctrl+L</b> adds a new item.</td></tr>
           <tr><td><code>- [x] milk</code></td><td>a ticked item. <b>Ctrl+Enter</b> ticks off the item the caret is on, and unticks a ticked one (several selected lines at once; also while editing an item, or with a row picked, on the Checklist tab). Items are counted in the <code>2/6</code> badge on the row and can be ticked off, reordered and deleted on the <b>Checklist</b> tab.</td></tr>
         </table>
         <h3>In a block</h3>
