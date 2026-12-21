@@ -375,6 +375,10 @@ textarea::placeholder{color:var(--mid)}
 .proj-card.done .proj-head{align-items:center}
 .proj-done-name{flex:1;min-width:0;font-size:.84rem;color:var(--dark);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .proj-done-date{font-family:'DM Mono',monospace;font-size:.7rem;color:var(--muted);flex-shrink:0}
+/* on a done card the date is a field: a tap opens the date picker (setProjDoneDate) */
+input.proj-done-date{border:none;border-bottom:1px dotted var(--mid);border-radius:0;background:transparent;padding:0 .1rem;margin:0;min-width:0;width:auto;cursor:pointer;outline:none}
+@media(hover:hover){input.proj-done-date:hover{color:var(--black);border-bottom-color:var(--black)}}
+input.proj-done-date:focus-visible{color:var(--black);border-bottom:1.5px solid var(--black)}
 .proj-done-outcome{font-size:.76rem;color:var(--muted);line-height:1.4;margin-top:.3rem;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;word-break:break-word;white-space:pre-wrap}
 .proj-done-hint{font-size:.72rem;color:var(--mid);font-style:italic;margin-top:.25rem}
 /* current projects (read-only) on the Vision tab */
@@ -387,9 +391,7 @@ textarea::placeholder{color:var(--mid)}
 /* version list */
 .ver-hdr-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--black);vertical-align:middle;margin-left:.15rem;animation:blink 1s step-end infinite}
 .ver-status{font-size:.72rem;line-height:1.35;padding:.3rem .55rem;border-radius:var(--r);margin-bottom:.25rem}
-.ver-status.dirty{color:var(--black);background:var(--off);border:var(--b);cursor:pointer;display:flex;align-items:center;gap:.4rem}
-.ver-status.dirty:active{background:var(--light)}
-@media(hover:hover){.ver-status.dirty:hover{background:var(--light)}}
+.ver-status.dirty{color:var(--black);background:var(--off);border:var(--b);display:flex;align-items:center;gap:.4rem}
 .ver-status.clean{color:var(--muted)}
 .ver-status-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--black);flex-shrink:0;animation:blink 1s step-end infinite}
 .ver-item{display:flex;align-items:center;gap:.4rem;padding:.42rem .55rem;border-radius:var(--r);border:1.5px solid transparent;cursor:pointer;min-width:0}
@@ -410,15 +412,6 @@ textarea::placeholder{color:var(--mid)}
 .ver-item.active .ver-exp,.ver-item.active .ver-edit{color:var(--w);opacity:.7}
 @media(hover:hover){.ver-exp:hover,.ver-edit:hover{opacity:1}}
 
-/* compare */
-.cmp-sec{margin-bottom:1rem}
-.cmp-h{font-size:.7rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:.4rem;padding-bottom:.2rem;border-bottom:1.5px solid var(--light)}
-.cmp-row{padding:.4rem 0;border-bottom:1px solid var(--off)}
-.cmp-tag{font-family:'DM Mono',monospace;font-size:.66rem;font-weight:500;padding:.05rem .32rem;border:var(--b);border-radius:3px;margin-right:.4rem;white-space:nowrap}
-.cmp-name{font-size:.86rem;font-weight:600;color:var(--black)}
-.cmp-old{font-size:.82rem;color:var(--muted);line-height:1.5;margin-top:.3rem;text-decoration:line-through;white-space:pre-wrap}
-.cmp-new{font-size:.82rem;color:var(--black);line-height:1.5;margin-top:.3rem;white-space:pre-wrap}
-.cmp-empty{font-size:.84rem;color:var(--muted);font-style:italic;line-height:1.5}
 
 /* guide (left rail) */
 .guide-sec{margin-bottom:1rem}
@@ -443,14 +436,13 @@ textarea::placeholder{color:var(--mid)}
 @media(hover:hover){.guide-edit-btn:hover{background:var(--off)}}
 @media(hover:hover){.guide-edit-btn.on:hover{background:var(--black)}}
 
-/* snapshot preview */
-.snap-bar{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;padding:.5rem .6rem;border:var(--bh);border-radius:var(--r);margin-bottom:.85rem;background:var(--off)}
+/* a saved version looked at in the main panel: the same tabs, read-only, under a bar with ↩ restore / ✕ exit */
+.snap-bar{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;padding:calc(.5rem/var(--pzc,1)) calc(.6rem/var(--pzc,1));border:var(--bh);border-radius:var(--r);margin-bottom:calc(.6rem/var(--pzc,1));background:var(--off)}
 .snap-bar-label{font-size:.82rem;color:var(--black);flex:1;min-width:120px}
 .snap-bar-label b{font-family:'DM Mono',monospace}
-.snap-block{margin-bottom:.85rem}
-.snap-block-h{font-weight:600;font-size:.92rem;color:var(--black);margin-bottom:.25rem}
-.snap-block-t{font-size:.88rem;line-height:1.65;color:var(--dark);white-space:pre-wrap}
-.snap-title{font-family:'Cormorant Garamond',serif;font-size:1.3rem;font-weight:600;color:var(--black);margin-bottom:.7rem}
+.vis-title-ro{display:none;font-family:'Cormorant Garamond',serif;font-size:1.3rem;font-weight:600;color:var(--black);letter-spacing:.01em;border-bottom:1.5px solid var(--light);padding:.35rem .1rem;word-break:break-word}
+#panel-main.previewing #visTitle,#panel-main.previewing .edit-only{display:none}
+#panel-main.previewing .vis-title-ro{display:block}
 /* ── TEXT EDITOR · MARKDOWN · ⏱ ITEM HISTORY · 🗑 DELETED ITEMS (shared block, same in _template and vision-app) ── */
 #confirmModal{z-index:200}   /* the universal confirm / alert always above the other dialogs (it asks on top of the editor) */
 /* simple markdown, only a rendering of the text — **bold**, _italic_, `code`, ~~strike~~, "# heading", lists, links, tables */
@@ -731,6 +723,8 @@ textarea::placeholder{color:var(--mid)}
     <div class="card-title"><span class="card-title-text" id="mainTitle">Vision</span></div>
 
     <div id="mainEditor">
+      <!-- a saved version is being looked at: its name, ↩ restore, ✕ exit (renderPreviewMode) -->
+      <div class="snap-bar" id="snapBar" style="display:none"></div>
       <div class="notes-tabs">
         <button class="notes-tab active" id="mtab-vision" onclick="switchMainTab('vision')">Vision</button>
         <button class="notes-tab" id="mtab-strengths" onclick="switchMainTab('strengths')">Strengths</button>
@@ -741,10 +735,11 @@ textarea::placeholder{color:var(--mid)}
       <!-- VISION TAB -->
       <div class="notes-pane active" id="mpane-vision">
         <input type="text" class="vis-title-input vis-edit" id="visTitle" placeholder="Title — e.g. How would my ideal self act?" oninput="onTitleInput()">
+        <div class="vis-title-ro" id="visTitleRo"></div>
         <div id="currentProjects"></div>
         <div class="collapse-bar"><button class="collapse-all-btn" id="collapseAllBlocks" onclick="toggleCollapseAll('blocks')" style="display:none">⊟ collapse all</button></div>
         <div id="blockList"></div>
-        <button class="btn-lib" onclick="addBlock()">+ add block</button>
+        <button class="btn-lib edit-only" onclick="addBlock()">+ add block</button>
       </div>
 
       <!-- PROJECTS TAB -->
@@ -753,7 +748,7 @@ textarea::placeholder{color:var(--mid)}
         <div class="collapse-bar"><button class="collapse-all-btn" id="collapseAllProjects" onclick="toggleCollapseAll('projects')" style="display:none">⊟ collapse all</button></div>
         <div id="projCurrentSec"></div>
         <div id="projPoolSec"></div>
-        <button class="btn-lib" onclick="addProject()">+ add project</button>
+        <button class="btn-lib edit-only" onclick="addProject()">+ add project</button>
         <div id="projDoneSec"></div>
       </div>
 
@@ -779,9 +774,6 @@ textarea::placeholder{color:var(--mid)}
         </div>
       </div>
     </div>
-
-    <!-- SNAPSHOT PREVIEW (read-only, shown when viewing a version) -->
-    <div id="snapPreview" style="display:none"></div>
   </div>
 </div>
 
@@ -798,11 +790,6 @@ textarea::placeholder{color:var(--mid)}
       </button>
     </div>
     <div class="card-title"><span class="card-title-text">Versions</span></div>
-    <div class="notes-tabs">
-      <button class="notes-tab active" id="ntab-library" onclick="switchNotesTab('library')">Versions</button>
-      <button class="notes-tab" id="ntab-compare" onclick="switchNotesTab('compare')">Compare</button>
-    </div>
-
     <!-- VERSIONS / VISIONS -->
     <div class="notes-pane active" id="npane-library" style="overflow-y:auto">
       <div class="lib-cat-header">VISIONS</div>
@@ -812,11 +799,6 @@ textarea::placeholder{color:var(--mid)}
       <div id="versionStatus"></div>
       <div id="versionList"></div>
       <button class="btn-lib primary" onclick="saveVersion()" style="margin-top:.4rem">📸 save version</button>
-    </div>
-
-    <!-- COMPARE -->
-    <div class="notes-pane" id="npane-compare" style="overflow-y:auto">
-      <div id="compareOut"></div>
     </div>
   </div>
 </div>
@@ -1374,6 +1356,7 @@ function pushUndo() {
 }
 function undo() {
   if (!undoStack.length) return;
+  exitPreview();                                   // it acts on the vision → that is what is shown
   redoStack.push(sessionSnap());
   const prev = JSON.parse(undoStack.pop());
   if (prev.activeLibId != null && library.some(e => String(e.id) === String(prev.activeLibId))) activeLibId = prev.activeLibId;
@@ -1382,6 +1365,7 @@ function undo() {
 }
 function redo() {
   if (!redoStack.length) return;
+  exitPreview();
   undoStack.push(sessionSnap());
   if (undoStack.length > UNDO_MAX) undoStack.shift();
   const next = JSON.parse(redoStack.pop());
@@ -4438,7 +4422,6 @@ function init() {
   if (activeLibId) markSaved();
   updateUndoBtn();
   if (restored) showSave('↓ restored');
-  renderCompare(null);
   // undo coalescing: snapshot the pre-edit state on focus, push it on the first keystroke of that session
   document.addEventListener('focusin', e => {
     const t = e.target;
@@ -4534,6 +4517,7 @@ function onBirthChange(v) {
 function renderMemento() {
   const grid = el('mmGrid'), stat = el('mmStat'), legend = el('mmLegend'); if (!grid) return;
   const inp = el('mmBirth'); if (inp && inp.value !== mmBirth) inp.value = mmBirth;
+  if (inp) inp.disabled = previewId != null;     // a saved version is looked at: nothing to change
   const birth = mmBirth ? new Date(mmBirth + 'T00:00:00') : null;
   if (!birth || isNaN(birth.getTime())) {
     grid.innerHTML = ''; if (legend) legend.style.display = 'none';
@@ -4563,9 +4547,18 @@ function projFind(id) { return projects.find(p => String(p.id) === String(id)); 
 // hoisted (not a const) — projCardHTML runs during init() before a const at this line would be initialized → TDZ
 function projGrip() { return '<span class="proj-grip" title="drag to reorder"><svg viewBox="0 0 8 12" aria-hidden="true"><circle cx="2" cy="2" r="1.1"/><circle cx="6" cy="2" r="1.1"/><circle cx="2" cy="6" r="1.1"/><circle cx="6" cy="6" r="1.1"/><circle cx="2" cy="10" r="1.1"/><circle cx="6" cy="10" r="1.1"/></svg></span>'; }
 // the texts are shown rendered — a tap opens the project in the text editor, on the tapped line
-function projCardHTML(p) {
+function projCardHTML(p, ro) {
   const cur = p.status === 'current', col = collapsed.has(p.id), id = jsArg(String(p.id));
   const name = String(p.name || '').trim();
+  // a saved version: shown as it was, nothing to edit or move (only collapsed / expanded)
+  if (ro) return `<div class="proj-card${col?' collapsed':''}" data-id="${esc(p.id)}">
+    <div class="proj-head">
+      <div class="proj-name${name ? '' : ' empty'}">${esc(name || 'Untitled project')}</div>
+      <button class="proj-btn" title="${col?'expand':'collapse'}" onclick="toggleCollapse(${id})">${col?'▸':'▾'}</button>
+    </div>
+    ${PROJ_FIELDS.filter(f => String(p[f.key] || '').trim()).map(f => `<label class="proj-lbl">${esc(f.label)}</label>
+    <div class="proj-body md md-view">${mdRender(p[f.key])}</div>`).join('')}
+  </div>`;
   return `<div class="proj-card${col?' collapsed':''}" data-id="${esc(p.id)}">
     <div class="proj-head">
       ${projGrip()}
@@ -4579,13 +4572,20 @@ function projCardHTML(p) {
     <div class="proj-body md md-view md-click" tabindex="0" onclick="if(!mdLinkTapped(event))openProjEditor(${id},${jsArg(f.key)},mdLineAt(event))">${mdViewHtml(p[f.key], f.placeholder)}</div>`).join('')}
   </div>`;
 }
-function projDoneHTML(p) {
+function projDoneHTML(p, ro) {
   const d = p.doneAt ? new Date(p.doneAt).toLocaleDateString('cs-CZ',{day:'2-digit',month:'2-digit',year:'numeric'}) : '';
   const outcome = String(p.outcome || '').trim(), id = jsArg(String(p.id));
-  return `<div class="proj-card done" data-id="${esc(p.id)}" tabindex="0" onclick="if(!mdLinkTapped(event))openProjEditor(${id},'outcome',null)" title="open details">
+  if (ro) return `<div class="proj-card done" data-id="${esc(p.id)}">
     <div class="proj-head">
       <span class="proj-done-name">${esc(String(p.name || '').trim() || 'Untitled project')}</span>
       ${d ? `<span class="proj-done-date">${esc(d)}</span>` : ''}
+    </div>
+    ${outcome ? `<div class="proj-done-outcome md">${mdRender(outcome)}</div>` : ''}
+  </div>`;
+  return `<div class="proj-card done" data-id="${esc(p.id)}" tabindex="0" onclick="if(!mdLinkTapped(event))openProjEditor(${id},'outcome',null)" title="open details">
+    <div class="proj-head">
+      <span class="proj-done-name">${esc(String(p.name || '').trim() || 'Untitled project')}</span>
+      <input type="date" class="proj-done-date" value="${esc(projDoneDay(p))}" max="${esc(isoOfDate(new Date()))}" title="when it was done — click to change" onclick="event.stopPropagation()" onchange="setProjDoneDate(${id},this.value)">
       <button class="proj-btn" title="reopen (back to pool)" onclick="event.stopPropagation();setProjStatus(${id},'pool')">↩</button>
       <button class="proj-btn danger" title="delete project" onclick="event.stopPropagation();delProject(${id})">✕</button>
     </div>
@@ -4595,19 +4595,20 @@ function projDoneHTML(p) {
 function renderProjects() {
   const curSec = el('projCurrentSec'), poolSec = el('projPoolSec'), doneSec = el('projDoneSec');
   if (!curSec || !poolSec || !doneSec) return;
-  const cur = projects.filter(p => p.status === 'current');
-  const pool = projects.filter(p => p.status === 'pool');
-  const done = projects.filter(p => p.status === 'done');
-  curSec.innerHTML  = cur.length  ? `<div class="proj-sec-h">Current focus</div>` + cur.map(projCardHTML).join('') : '';
-  poolSec.innerHTML = pool.length ? `<div class="proj-sec-h">Pool</div>` + pool.map(projCardHTML).join('')
-                    : (projects.length ? '' : '<p class="lib-empty">No projects yet — click "add project" to start.</p>');
-  doneSec.innerHTML = done.length ? `<div class="proj-sec-h">Done</div>` + done.map(projDoneHTML).join('') : '';
+  const v = viewSrc(), all = v.projects, card = p => projCardHTML(p, v.ro), doneCard = p => projDoneHTML(p, v.ro);
+  const cur = all.filter(p => p.status === 'current');
+  const pool = all.filter(p => p.status === 'pool');
+  const done = all.filter(p => p.status === 'done');
+  curSec.innerHTML  = cur.length  ? `<div class="proj-sec-h">Current focus</div>` + cur.map(card).join('') : '';
+  poolSec.innerHTML = pool.length ? `<div class="proj-sec-h">Pool</div>` + pool.map(card).join('')
+                    : (all.length ? '' : '<p class="lib-empty">' + (v.ro ? 'No projects in this version.' : 'No projects yet — click "add project" to start.') + '</p>');
+  doneSec.innerHTML = done.length ? `<div class="proj-sec-h">Done</div>` + done.map(doneCard).join('') : '';
   initProjDnd(curSec); initProjDnd(poolSec);
   updateCollapseAllBtn('projects');
 }
 function renderCurrentProjects() {
   const wrap = el('currentProjects'); if (!wrap) return;
-  const cur = projects.filter(p => p.status === 'current');
+  const cur = viewSrc().projects.filter(p => p.status === 'current');
   if (!cur.length) { wrap.innerHTML = ''; return; }
   // the next step's first line, formatted (it is a markdown text)
   const next = p => { const ln = String(p.nextStep || '').split('\n').find(l => l.trim()); return ln ? `<span class="cur-proj-next md">→ ${mdLine(ln.trim())}</span>` : ''; };
@@ -4652,12 +4653,12 @@ function saveProjEdit(vid, pid, v, isNew) {
 function toggleCollapse(id) {
   if (collapsed.has(id)) collapsed.delete(id); else collapsed.add(id);
   saveCollapsed();
-  if (blocks.some(b => String(b.id) === String(id))) renderBlocks();
-  else renderProjects();
+  renderBlocks(); renderProjects();
 }
 // collapsible items of a tab: all blocks / all projects that have a body (not done)
 function collapsibleIds(kind) {
-  return (kind === 'blocks' ? blocks : projects.filter(p => p.status !== 'done')).map(x => String(x.id));
+  const v = viewSrc();
+  return (kind === 'blocks' ? v.blocks : v.projects.filter(p => p.status !== 'done')).map(x => String(x.id));
 }
 function toggleCollapseAll(kind) {
   const ids = collapsibleIds(kind); if (!ids.length) return;
@@ -4673,13 +4674,34 @@ function updateCollapseAllBtn(kind) {
   const allCol = ids.length && ids.every(id => collapsed.has(id));
   btn.textContent = allCol ? '⊞ expand all' : '⊟ collapse all';
 }
-function setProjStatus(id, status) {
-  const p = projFind(id); if (!p) return;
+// done ⇄ back is a deliberate step, so it asks first: a stray tap must not move a project out of sight, nor drop
+// its done date
+async function setProjStatus(id, status) {
+  const p = projFind(id); if (!p || p.status === status) return;
+  const nm = String(p.name || '').trim() || 'this project';
+  if (status === 'done' && !await customConfirm('Mark “' + nm + '” as done? It moves to Done, dated today — the date can be changed there.', 'mark done')) return;
+  if (p.status === 'done') {
+    const d = p.doneAt ? new Date(p.doneAt).toLocaleDateString('cs-CZ',{day:'2-digit',month:'2-digit',year:'numeric'}) : '';
+    if (!await customConfirm('Reopen “' + nm + '”? It goes back to the pool' + (d ? ' and its done date (' + d + ') is dropped.' : '.'), 'reopen')) return;
+  }
+  const q = projFind(id); if (!q) return;          // gone meanwhile (sync)
   pushUndo();
-  p.status = status;
-  p.doneAt = status === 'done' ? Date.now() : null;
+  q.status = status;
+  q.doneAt = status === 'done' ? Date.now() : null;
   schedSave(); renderProjects(); renderCurrentProjects();
 }
+// the date a done project was done, set by hand (the date field on its card); v = "YYYY-MM-DD"
+function setProjDoneDate(id, v) {
+  const p = projFind(id); if (!p || p.status !== 'done') return;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || '');
+  if (!m) { renderProjects(); return; }            // emptied / not a date → the date it had stays
+  if (projDoneDay(p) === v) return;                // the same day
+  pushUndo();
+  p.doneAt = new Date(+m[1], +m[2] - 1, +m[3], 12).getTime();   // noon: the day stays the day in any time zone shift
+  schedSave(); renderProjects();
+  showSave('✓ done date changed');
+}
+function projDoneDay(p) { const x = p && p.doneAt ? new Date(+p.doneAt) : null; return x && !isNaN(x) ? isoOfDate(x) : ''; }
 // → true when deleted (the editor closes then); it stays in 🗑 deleted items
 async function delProject(id) {
   const p = projFind(id); if (!p) return false;
@@ -4757,7 +4779,21 @@ function initProjDnd(container) {
 // ── block editor ──
 function renderBlocks() {
   const wrap = el('blockList'); if (!wrap) return;
-  if (!blocks.length) { wrap.innerHTML = '<p class="lib-empty">No blocks yet — click "add block" to start.</p>'; updateCollapseAllBtn('blocks'); return; }
+  const v = viewSrc();
+  if (!v.blocks.length) { wrap.innerHTML = '<p class="lib-empty">' + (v.ro ? 'No blocks in this version.' : 'No blocks yet — click "add block" to start.') + '</p>'; updateCollapseAllBtn('blocks'); return; }
+  // a saved version: shown as it was, nothing to edit or move (only collapsed / expanded)
+  if (v.ro) {
+    wrap.innerHTML = v.blocks.map(b => { const col = collapsed.has(b.id), h = String(b.heading || '').trim(); return `
+    <div class="vis-block${col?' collapsed':''}" data-id="${esc(b.id)}">
+      <div class="vis-block-head">
+        <div class="vis-head${h ? '' : ' empty'}">${esc(h || 'Untitled')}</div>
+        <button class="vis-block-btn" title="${col?'expand':'collapse'}" onclick="toggleCollapse(${jsArg(String(b.id))})">${col?'▸':'▾'}</button>
+      </div>
+      <div class="vis-body md md-view">${mdViewHtml(b.text, 'No text.')}</div>
+    </div>`; }).join('');
+    updateCollapseAllBtn('blocks');
+    return;
+  }
   // heading and text shown rendered — a tap opens the block in the text editor, on the tapped line
   wrap.innerHTML = blocks.map((b,i) => { const col = collapsed.has(b.id), id = jsArg(String(b.id)), h = String(b.heading || '').trim(); return `
     <div class="vis-block${col?' collapsed':''}" data-id="${esc(b.id)}">
@@ -4823,10 +4859,12 @@ function saveBlockEdit(vid, bid, v, isNew) {
 // the Strengths answers, rendered — a tap opens the answer in the text editor
 function renderStrengths() {
   const w = el('strengthsList'); if (!w) return;
+  const v = viewSrc();
   w.innerHTML = STRENGTH_QS.map(q => `<div class="q-block">
       <label>${esc(q.label)}</label>
       <p class="q-hint">${esc(q.hint)}</p>
-      <div class="q-body md md-view md-click" tabindex="0" onclick="if(!mdLinkTapped(event))openStrengthEditor(${jsArg(q.key)},mdLineAt(event))">${mdViewHtml(strengths[q.key], 'Write here…')}</div>
+      ${v.ro ? `<div class="q-body md md-view">${mdViewHtml(v.strengths[q.key], 'No answer in this version.')}</div>`
+             : `<div class="q-body md md-view md-click" tabindex="0" onclick="if(!mdLinkTapped(event))openStrengthEditor(${jsArg(q.key)},mdLineAt(event))">${mdViewHtml(strengths[q.key], 'Write here…')}</div>`}
     </div>`).join('');
 }
 function openStrengthEditor(key, line) {
@@ -4963,7 +5001,7 @@ async function delBlockById(id) {
 }
 function updateMainTitle() {
   const t = el('mainTitle'); if (!t) return;
-  const v = el('visTitle') ? el('visTitle').value.trim() : '';
+  const v = viewSrc().title.trim();
   t.textContent = v || 'Vision';
 }
 
@@ -4975,13 +5013,6 @@ function switchMainTab(t) {
     if (pane) pane.classList.toggle('active', x===t);
   });
   if (t === 'memento') renderMemento();
-}
-function switchNotesTab(t) {
-  ['library','compare'].forEach(x => {
-    const tab = el('ntab-'+x), pane = el('npane-'+x);
-    if (tab) tab.classList.toggle('active', x===t);
-    if (pane) pane.classList.toggle('active', x===t);
-  });
 }
 
 // ── visions list ──
@@ -5220,25 +5251,19 @@ function versionDirtyState() {
       || (d.projects||[]).some(p => p.name || p.whyNow || p.whyPostpone || p.nextStep || p.outcome);
     return { dirty: !!has, latest: null, none: true };
   }
-  return { dirty: visionDiff(latest.data, d).any, latest, none: false };   // dirty ⟺ the Compare view has something to show
+  return { dirty: visionDiff(latest.data, d).any, latest, none: false };
 }
 function renderVersionStatus() {
   const st = el('versionStatus'), dot = el('verHdrDot'); if (!st) return;
   const { dirty, latest, none } = versionDirtyState();
   if (dot) dot.style.display = dirty ? '' : 'none';
   if (dirty) {
-    st.innerHTML = `<div class="ver-status dirty" onclick="showUnsavedDiff()" title="${none ? 'nothing saved as a version yet' : 'see what changed since the last version'}"><span class="ver-status-dot"></span>${none ? 'Not saved as a version yet' : 'Unsaved changes since last version'}</div>`;
+    st.innerHTML = `<div class="ver-status dirty"><span class="ver-status-dot"></span>${none ? 'Not saved as a version yet' : 'Unsaved changes since last version'}</div>`;
   } else if (latest) {
     st.innerHTML = `<div class="ver-status clean">✓ All changes saved in a version</div>`;
   } else {
     st.innerHTML = '';
   }
-}
-function showUnsavedDiff() {
-  const vers = versionsForActive();
-  if (!vers.length) { customAlert('Nothing saved as a version yet — click "📸 save version" to make the first checkpoint.'); return; }
-  renderCompare(vers[0].data, getSessionData(), vers[0]);   // changes since the newest version
-  switchNotesTab('compare');
 }
 function renderVersions() {
   renderVersionStatus();
@@ -5270,21 +5295,51 @@ function saveVersion() {
   const mp = el('mpane-memento'); if (mp && mp.classList.contains('active')) renderMemento();
   showSave('📸 version saved');
 }
+// A saved version is looked at in the main panel: the same tabs as the vision (Vision, Strengths, Projects, Life),
+// drawn from the version's data and read-only (viewSrc), under a bar with ↩ restore / ✕ exit. The live buffer
+// (blocks, projects, strengths, #visTitle) is never touched, so a save or a sync meanwhile can't mix the two.
 function viewSnapshot(id) {
   const s = archive.find(x => String(x.id) === String(id)); if (!s) return;
-  previewId = id;
-  renderSnapPreview(s);
-  renderCompare(s.data, getSessionData(), s);
-  switchNotesTab('compare');
+  previewId = s.id;
+  renderPreviewMode();
   renderVersions();
+  const bar = el('snapBar');                       // on a phone the versions sit under the main panel
+  if (bar) bar.scrollIntoView({ block: 'nearest' });
 }
 function exitPreview() {
   if (previewId == null) return;
   previewId = null;
-  const p = el('snapPreview'); if (p) { p.style.display = 'none'; p.innerHTML = ''; }
-  const ed = el('mainEditor'); if (ed) ed.style.display = '';
-  renderCompare(null);
+  renderPreviewMode();
   renderVersions();
+}
+function previewSnap() { return previewId != null ? archive.find(x => String(x.id) === String(previewId)) || null : null; }
+// what the main panel shows: the live vision, or the version being looked at (ro = nothing to edit)
+function viewSrc() {
+  const s = previewSnap();
+  if (!s) return { ro: false, title: el('visTitle') ? el('visTitle').value : '', blocks, projects, strengths };
+  const d = s.data || {}, st = d.strengths || {};
+  return {
+    ro: true, snap: s, title: String(d.title || ''),
+    blocks: (Array.isArray(d.blocks) ? d.blocks : []).filter(b => b && (b.heading || b.text))
+      .map(b => ({ id: b.id, heading: String(b.heading || ''), text: String(b.text || '') })),
+    projects: (Array.isArray(d.projects) ? d.projects : []).map(normProject).filter(projHasText),
+    strengths: { q1: String(st.q1 || ''), q2: String(st.q2 || ''), q3: String(st.q3 || '') }
+  };
+}
+// the main panel into / out of a version: the bar, the read-only title, every tab drawn again
+function renderPreviewMode() {
+  const s = previewSnap();
+  const pm = el('panel-main'); if (pm) pm.classList.toggle('previewing', !!s);
+  const bar = el('snapBar');
+  if (bar) {
+    bar.innerHTML = s ? `<span class="snap-bar-label">Viewing version <b>${esc(s.name || '')}</b> — read-only</span>`
+      + `<button class="btn-sm" onclick="restoreVersion(${jsArg(String(s.id))})" title="replace the current vision with this version">↩ restore</button>`
+      + `<button class="btn-sm" onclick="exitPreview()" title="back to the current vision">✕ exit</button>` : '';
+    bar.style.display = s ? '' : 'none';
+  }
+  const t = el('visTitleRo'); if (t) t.textContent = s ? (String((s.data || {}).title || '').trim() || 'Untitled') : '';
+  renderBlocks(); renderProjects(); renderCurrentProjects(); renderStrengths(); updateMainTitle();
+  const mp = el('mpane-memento'); if (mp && mp.classList.contains('active')) renderMemento();
 }
 async function restoreVersion(id) {
   const s = archive.find(x => String(x.id) === String(id)); if (!s) return;
@@ -5305,26 +5360,8 @@ async function deleteVersion(id) {
   saveArchive(); renderVersions();                 // wrapped → tombstone propagates the deletion
   showSave('✕ version deleted');
 }
-function renderSnapPreview(s) {
-  const ed = el('mainEditor'); if (ed) ed.style.display = 'none';
-  const p = el('snapPreview'); if (!p) return;
-  const d = s.data || {};
-  let html = `<div class="snap-bar"><span class="snap-bar-label">Viewing version <b>${esc(s.name||'')}</b> — read-only</span>`
-    + `<button class="btn-sm" onclick="restoreVersion(${jsArg(String(s.id))})" title="replace current vision with this version">↩ restore</button>`
-    + `<button class="btn-sm" onclick="exitPreview()">✕ exit</button></div>`;
-  if (d.title) html += `<div class="snap-title">${esc(d.title)}</div>`;
-  (d.blocks || []).forEach(b => { if (!(b.heading || b.text)) return;
-    html += `<div class="snap-block"><div class="snap-block-h">${esc(b.heading||'')}</div><div class="snap-block-t md">${mdRender(b.text||'')}</div></div>`; });
-  const st = d.strengths || {};
-  if (st.q1 || st.q2 || st.q3) {
-    html += `<div class="snap-block"><div class="snap-block-h">Strengths</div>`;
-    [st.q1,st.q2,st.q3].forEach((q,i) => { if (q) html += `<div class="snap-block-t md" style="margin-bottom:.45rem"><b>${i+1}.</b> ${mdRender(q)}</div>`; });
-    html += `</div>`;
-  }
-  p.innerHTML = html; p.style.display = '';
-}
 
-// shared diff between two vision snapshots — drives both the Compare view and the unsaved-changes indicator
+// diff between two vision snapshots — drives the unsaved-changes indicator of the versions
 function visionDiff(snap, cur) {
   snap = snap || {}; cur = cur || {};
   const sChanged = [];
@@ -5344,72 +5381,6 @@ function visionDiff(snap, cur) {
   snapP.forEach(o => { if (!cpMap.has(String(o.id)) && projHas(o)) pRemoved.push(o); });
   const any = !!(sChanged.length||added.length||removed.length||changed.length||titleChanged||pAdded.length||pRemoved.length||pChanged.length);
   return { sChanged, added, removed, changed, titleChanged, pAdded, pRemoved, pChanged, any };
-}
-// ── version comparison view (snapshot = old, current = new) ──
-function renderCompare(snap, cur, meta) {
-  const out = el('compareOut'); if (!out) return;
-  if (!snap) { out.innerHTML = '<p class="cmp-empty">Pick a saved version on the Versions tab to see what changed between it and your current vision.</p>'; return; }
-  cur = cur || getSessionData();
-  const sLabels = { q1:'Strengths & skills', q2:'Meaningful use', q3:'Flow activities' };
-  const { sChanged, added, removed, changed, titleChanged, pAdded, pRemoved, pChanged, any } = visionDiff(snap, cur);
-  if (!any) {
-    out.innerHTML = `<p class="cmp-empty">No differences — the version${meta?' from '+esc(meta.name):''} matches your current vision.</p>`;
-    return;
-  }
-  const tag = t => `<span class="cmp-tag">${t}</span>`;
-  const pname = p => esc(p.name || '(untitled project)');
-  let html = '';
-  const nAdded = added.length + pAdded.length, nRemoved = removed.length + pRemoved.length, nChanged = changed.length + sChanged.length + pChanged.length + (titleChanged?1:0);
-  if (meta) html += `<div class="cmp-sec"><div class="cmp-h">Changes since ${esc(meta.name)}</div>`
-    + `<p style="font-size:.78rem;color:var(--muted);line-height:1.5">+${nAdded} added · ~${nChanged} changed · −${nRemoved} removed</p></div>`;
-  if (titleChanged) html += `<div class="cmp-sec"><div class="cmp-h">Title</div><div class="cmp-row">${tag('~')}`
-    + (snap.title ? `<div class="cmp-old">${esc(snap.title)}</div>` : '') + (cur.title ? `<div class="cmp-new">${esc(cur.title)}</div>` : '') + `</div></div>`;
-  if (changed.length) {
-    html += '<div class="cmp-sec"><div class="cmp-h">Changed</div>';
-    changed.forEach(([o,c]) => {
-      html += `<div class="cmp-row">${tag('~')}<span class="cmp-name">${esc(c.heading||o.heading||'(untitled)')}</span>`;
-      if ((o.text||'') !== (c.text||'')) {
-        if (o.text) html += `<div class="cmp-old">${esc(o.text)}</div>`;
-        if (c.text) html += `<div class="cmp-new">${esc(c.text)}</div>`;
-      }
-      if ((o.heading||'') !== (c.heading||'')) html += `<div class="cmp-new">heading: ${esc(o.heading||'∅')} → ${esc(c.heading||'∅')}</div>`;
-      html += '</div>';
-    });
-    html += '</div>';
-  }
-  if (added.length) {
-    html += '<div class="cmp-sec"><div class="cmp-h">Added since</div>';
-    added.forEach(c => { html += `<div class="cmp-row">${tag('+')}<span class="cmp-name">${esc(c.heading||'(untitled)')}</span>` + (c.text?`<div class="cmp-new">${esc(c.text)}</div>`:'') + `</div>`; });
-    html += '</div>';
-  }
-  if (removed.length) {
-    html += '<div class="cmp-sec"><div class="cmp-h">Removed since</div>';
-    removed.forEach(o => { html += `<div class="cmp-row">${tag('−')}<span class="cmp-name">${esc(o.heading||'(untitled)')}</span>` + (o.text?`<div class="cmp-old">${esc(o.text)}</div>`:'') + `</div>`; });
-    html += '</div>';
-  }
-  if (sChanged.length) {
-    html += '<div class="cmp-sec"><div class="cmp-h">Strengths</div>';
-    sChanged.forEach(({k,a,b}) => {
-      html += `<div class="cmp-row">${tag('~')}<span class="cmp-name">${esc(sLabels[k])}</span>`;
-      if (a) html += `<div class="cmp-old">${esc(a)}</div>`;
-      if (b) html += `<div class="cmp-new">${esc(b)}</div>`;
-      html += '</div>';
-    });
-    html += '</div>';
-  }
-  if (pChanged.length || pAdded.length || pRemoved.length) {
-    html += '<div class="cmp-sec"><div class="cmp-h">Projects</div>';
-    pChanged.forEach(([o,c]) => {
-      html += `<div class="cmp-row">${tag('~')}<span class="cmp-name">${pname(c)}</span>`;
-      if ((o.status||'pool') !== (c.status||'pool')) html += `<div class="cmp-new">status: ${esc(o.status||'pool')} → ${esc(c.status||'pool')}</div>`;
-      ['whyNow','whyPostpone','nextStep','outcome'].forEach(f => { if ((o[f]||'') !== (c[f]||'') && c[f]) html += `<div class="cmp-new">${esc(f)}: ${esc(c[f])}</div>`; });
-      html += '</div>';
-    });
-    pAdded.forEach(c => { html += `<div class="cmp-row">${tag('+')}<span class="cmp-name">${pname(c)}</span></div>`; });
-    pRemoved.forEach(o => { html += `<div class="cmp-row">${tag('−')}<span class="cmp-name">${pname(o)}</span></div>`; });
-    html += '</div>';
-  }
-  out.innerHTML = html;
 }
 
 // ── 🗑 DELETED ITEMS + ⏱ TEXT HISTORY — the vision's part (APP LOGIC of the shared block) ─────────
@@ -6039,8 +6010,13 @@ function openTextHistory(t, onClose) {
       if (!e && library.length) { activeLibId = library[0].id; e = library[0]; }   // active vision was deleted remotely
       if (e && JSON.stringify(e.data) !== JSON.stringify(getSessionData())) {
         applySessionData(e.data);
-        if (typeof previewId !== 'undefined' && previewId == null && typeof renderCompare === 'function') renderCompare(null);
       }
+    }
+    // a version being looked at: deleted on another device (or its vision is no longer the open one) → back to the
+    // vision; else drawn again (renamed meanwhile)
+    if (typeof previewId !== 'undefined' && previewId != null && typeof renderPreviewMode === 'function') {
+      const ps = archive.find(s => String(s.id) === String(previewId));
+      if (ps && String(ps.srcId) === String(activeLibId)) renderPreviewMode(); else exitPreview();
     }
 
     if (added || updated || removed) {
