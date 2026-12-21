@@ -716,7 +716,7 @@ class AppRun:
         elif self.app.get('texthist'):
             self.text_history(gid, base, I1)
             if self.app['texthist'] == 'vision':
-                self.vision_cats(gid, base)
+                self.vision_edits(gid, base, self.vision_cats(gid, base))
 
         # 9 · the cloud was written by a newer app version → this (older) build must not upload
         if not enc:
@@ -1015,6 +1015,122 @@ class AppRun:
                    'cloud has future=%r, title=%r' % (d.get('future'), d.get('title')))
         errs = [e for d in (A, B) for e in (d.js('return window.__errs || [];') or [])]
         self.check('categories / unknown field: no page errors', not errs, ' | '.join(errs)[:300])
+        return pid
+
+    def vision_edits(self, gid, base, P1):
+        """vision-app: the everyday edits reach the other device — a saved version (new, renamed, its note, ★,
+        deleted while the other device is looking at it), a project (done + its date, reopened, its text, moved,
+        its categories), a category (made, renamed, deleted), a strengths answer, the vision's name and note, the
+        date of birth, the guide; the receiving device's open vision (live buffer) matches what it stores. Then
+        both devices change different records at once (a version's note / a project of the vision): both survive."""
+        A, B, hub = self.A, self.B, self.hub
+        V = base + 50                           # the vision of the text-history step (open on both devices)
+        read = ('const V = %d, S = %s, S2 = %s;'
+                ' const e = library.find(x => String(x.id) === String(V)); if (!e) return null;'
+                ' const live = String(activeLibId) === String(V), d = live ? getSessionData() : (e.data || {});'
+                ' const cn = id => ((d.cats || []).find(c => String(c.id) === String(id)) || {}).name || null;'
+                ' const ver = id => { const s = archive.find(x => String(x.id) === String(id));'
+                '   return s ? { name: s.name, note: s.note || "", star: !!s.star } : null; };'
+                ' return { flushed: !live || JSON.stringify(d) === JSON.stringify(e.data), vname: e.name, vnote: e.note || "",'
+                '   s1: ver(S), s2: ver(S2), cats: (d.cats || []).map(c => c.name),'
+                '   proj: (d.projects || []).map(p => ({ name: p.name, status: p.status, day: projDoneDay(p), next: p.nextStep || "",'
+                '     cats: (p.cats || []).map(cn).filter(Boolean) })),'
+                '   q1: (d.strengths || {}).q1 || "", birth: mmBirth, guide: guide && guide.sections[0] ? guide.sections[0].h : null,'
+                '   preview: previewId == null ? null : String(previewId) };')
+
+        def diff(got, want):
+            if not isinstance(got, dict):
+                return 'got %r' % (got,)
+            bad = ['%s: %r (want %r)' % (k, got.get(k), w) for k, w in want.items() if got.get(k) != w]
+            return '; '.join(bad)[:400]
+
+        # 1 · A changes a lot at once, B gets it all
+        self.say('vision edits A → B')
+        m = hub.mark()
+        S, S2, P2 = A.js(('const V = %d, P1 = %s; selectVision(V);'
+                          ' saveVersion(); const S = archive[archive.length - 1].id;'
+                          ' await __sleep(5); saveVersion(); const S2 = archive[archive.length - 1].id;'
+                          ' openItemEdit("version", S); el("itemEditName").value = "v-main"; el("itemEditNote").value = "note A"; saveItemEdit();'
+                          ' toggleVersionStar(S);'
+                          ' await setProjStatus(P1, "done"); setProjDoneDate(P1, "2026-03-15");'
+                          ' renameCategory(cats[0].id); el("catNameIn").value = "Fitness"; saveCatName();'
+                          ' el("catNewName").value = "Work"; addCategory();'
+                          ' openProjEditor(null, "name", null); mdEdSet("name", "Write a book"); mdEdSave();'
+                          ' const P2 = projects[projects.length - 1].id;'
+                          ' openProjCats(P2); toggleProjCat(cats.find(c => c.name === "Work").id); closeModal("catPickModal");'
+                          ' openStrengthEditor("q1", null); mdEdSet("text", "strong A"); mdEdSave();'
+                          ' onBirthChange("1985-06-01");'
+                          ' openItemEdit("vision", V); el("itemEditName").value = "Vision V"; el("itemEditNote").value = "vnote"; saveItemEdit();'
+                          ' onGuideHead(0, "G-A"); saveGuide();'
+                          ' flushEdit(); return [S, S2, P2];') % (V, js_str(P1)))
+        self.wait_write(A, m)
+        A.settle()
+        self.pull(B)
+        rd = read % (V, js_str(S), js_str(S2))
+        got = B.js(rd)
+        want = {'flushed': True, 'vname': 'Vision V', 'vnote': 'vnote', 'cats': ['Fitness', 'Work'],
+                'proj': [{'name': 'Run a marathon', 'status': 'done', 'day': '2026-03-15', 'next': '', 'cats': ['Fitness']},
+                         {'name': 'Write a book', 'status': 'pool', 'day': '', 'next': '', 'cats': ['Work']}]}
+        self.check('vision edits A → B: project done + its date, a category renamed / added, a new tagged project, the vision name / note',
+                   not diff(got, want), diff(got, want))
+        want = {'s1': {'name': 'v-main', 'note': 'note A', 'star': True}, 'q1': 'strong A', 'birth': '1985-06-01', 'guide': 'G-A'}
+        self.check('vision edits A → B: version name / note / ★, strengths answer, date of birth, guide',
+                   not diff(got, want) and isinstance(got, dict) and got.get('s2') is not None, diff(got, want) or 's2 %r' % (got or {}).get('s2'))
+        ui = B.js('const t = el("versionList").textContent, n = el("catStats").querySelector(".cat-nums");'
+                  ' return [t.includes("v-main") && t.includes("note A") && t.includes("★"), n ? n.textContent : null];')
+        self.check('vision edits A → B: shown on B (versions list with the note and ★, the Categories counts)',
+                   ui[0] and str(ui[1] or '').startswith('1 project · 0 current · 0 in pool · 1 done'), 'B shows %r' % (ui,))
+
+        # 2 · B changes them back and deletes; A is looking at the version B deletes
+        self.say('vision edits B → A')
+        A.js('viewSnapshot(%s); return 1;' % js_str(S2))
+        m = hub.mark()
+        B.js(('const P1 = %s, P2 = %s, S = %s, S2 = %s;'
+              ' openItemEdit("version", S); el("itemEditName").value = "v-main"; el("itemEditNote").value = "note B"; saveItemEdit();'
+              ' toggleVersionStar(S);'
+              ' await setProjStatus(P1, "pool");'
+              ' openProjEditor(P1, "nextStep", null); mdEdSet("nextStep", "step B"); mdEdSave();'
+              ' await deleteCategory(cats.find(c => c.name === "Work").id);'
+              ' reorderProjects(P2, P1, true);'
+              ' await deleteVersion(S2);'
+              ' flushEdit(); return 1;') % (js_str(P1), js_str(P2), js_str(S), js_str(S2)))
+        self.wait_write(B, m)
+        B.settle()
+        self.pull(A)
+        got = A.js(rd)
+        want = {'flushed': True, 'cats': ['Fitness'],
+                'proj': [{'name': 'Write a book', 'status': 'pool', 'day': '', 'next': '', 'cats': []},
+                         {'name': 'Run a marathon', 'status': 'pool', 'day': '', 'next': 'step B', 'cats': ['Fitness']}]}
+        self.check('vision edits B → A: project reopened, its text, moved; a category deleted (taken off its project)',
+                   not diff(got, want), diff(got, want))
+        want = {'s1': {'name': 'v-main', 'note': 'note B', 'star': False}, 's2': None, 'preview': None}
+        self.check('vision edits B → A: version note / ★ off; the deleted version is gone and A stops looking at it',
+                   not diff(got, want), diff(got, want))
+
+        # 3 · both at once, different records: A a version's note, B a project of the vision
+        self.say('vision edits at once')
+        time.sleep(STALE_READ_MS / 1000 + 0.4)  # both reads are stale now: each push reads the cloud first
+        ma, mb = hub.mark(), hub.mark()
+        A.js(('openItemEdit("version", %s); el("itemEditName").value = "v-main"; el("itemEditNote").value = "note A2"; saveItemEdit();'
+              ' return 1;') % js_str(S))
+        B.js(('openProjEditor(%s, "name", null); mdEdSet("name", "Run B"); mdEdSave(); flushEdit(); return 1;') % js_str(P1))
+        self.wait_write(A, ma)
+        self.wait_write(B, mb)
+        A.settle(); B.settle()
+        self.pull(A); A.settle()
+        self.pull(B); B.settle()
+        ga, gb = A.js(rd), B.js(rd)
+        rec = hub.record(gid) or {}
+        cs = next((x for x in rec.get('archive') or [] if str(x.get('id')) == str(S)), {})
+        cv = next(((x.get('data') or {}) for x in rec.get('items') or [] if str(x.get('id')) == str(V)), {})
+        cp = next((p for p in cv.get('projects') or [] if str(p.get('id')) == str(P1)), {})
+        ok = all(isinstance(g, dict) and (g.get('s1') or {}).get('note') == 'note A2'
+                 and any(p.get('name') == 'Run B' for p in g.get('proj') or []) for g in (ga, gb))
+        self.check('vision edits at once: a version note (A) and a project (B) both reach both devices and the cloud',
+                   ok and cs.get('note') == 'note A2' and cp.get('name') == 'Run B',
+                   'A %r / B %r / cloud note %r, project %r' % ((ga or {}).get('s1'), (gb or {}).get('s1'), cs.get('note'), cp.get('name')))
+        errs = [e for d in (A, B) for e in (d.js('return window.__errs || [];') or [])]
+        self.check('vision edits: no page errors', not errs, ' | '.join(errs)[:300])
 
 
 # ── main ──────────────────────────────────────────────────────────────────────────────────────────

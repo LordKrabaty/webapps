@@ -36,6 +36,7 @@ tokeny i data jsou falešné. Návratový kód 0 = vše zelené.
 | text history (`vision`, `template`) | text uložený v textovém editoru (`openMdEditor`, pole plní `mdEdSet`; ve `vision` blok vize, v šabloně položka knihovny) se uloží; ⏱ historie (otevřená z editoru) najde jeho tři verze, revize bez změny textu přeskočí nečtené — ve `vision` se v 60 „cizích“ revizích mění celá vize (`mt`, název), takže to stojí na `sigSpan` —, podruhé nečte z GitHubu nic, obnova vrátí verzi a znovu otevře editor, verze dorazí na druhé zařízení |
 | deleted items (`vision`, `template`) | položka smazaná v kroku „delete“ je v 🗑 na A i na B („removed by sync“), obnova z B projde přes tombstone na A; text smazaný z editoru (delete) je v koši na obou zařízeních a obnova ho vrátí na místo i na druhé zařízení |
 | categories + unknown field (jen `vision`) | kategorie vytvořená na A a projekt s ní dorazí na B, záložka Categories ho započítá; pole dat vize, které build nezná (zapsal ho novější build), se po samotném pullu nenahrává zpátky a přežije editaci vize i upload (preserve-unknown v `getSessionData`) |
+| vision edits (jen `vision`) | běžné úpravy dorazí na druhé zařízení oběma směry: uložená verze (nová, název, poznámka, ★, smazaná, zatímco ji druhé zařízení prohlíží → prohlížení skončí), projekt (hotový + datum, znovu otevřený, text, přesun, kategorie), kategorie (nová, přejmenovaná, smazaná), odpověď ve Strengths, název a poznámka vize, datum narození, průvodce; otevřená vize na přijímacím zařízení (živý buffer) sedí s uloženou; seznam verzí a záložka Categories to ukážou. Pak obě zařízení naráz mění různé záznamy (poznámka verze / projekt vize) — obojí přežije na obou zařízeních i v cloudu |
 | newer schema | starší build nenahraje nic, když v cloudu je `schema` novější verze |
 
 `dip-app` má gist šifrovaný → kontroly obsahu gistu se u něj přeskakují a ověřuje se stav zařízení;
@@ -84,3 +85,8 @@ Textový editor nahrazený editorem popisu z `todo-app` (živá editace po řád
 Kategorie projektů + neznámé pole dat vize (vision, 5 kontrol navíc, 2026-12-21): vision 34 kontrol zelených;
 kontrolní běh bez zachování neznámých polí (`--mutate "else if (k in visExtra) d[k] = JSON.parse(JSON.stringify(visExtra[k]));=>"`)
 nahraje vizi bez pole (1 selhání).
+
+Běžné úpravy vize (vision, 7 kontrol navíc, 2026-12-21): vision 41 kontrol zelených; kontrolní běh bez razítka `mt`
+u poznámky verze (`--mutate "if (name) s.name = name; s.note = note; s.mt = Date.now(); saveArchive();=>if (name) s.name = name;
+s.note = note; saveArchive();"`) — poznámka napsaná naráz s úpravou projektu na druhém zařízení se ztratí (1 selhání; v krocích 1–2
+ji „zachrání“ ★, které hned po ní razítkuje verzi).
